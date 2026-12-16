@@ -37,7 +37,7 @@ GPS.length = len;
 // what the GPS should lead to right now
 GPS.pick = (job, loot, stashes, px, pz) => {
   if (GPS.way) return { x: GPS.way.x, z: GPS.way.z, name: GPS.way.name || 'Waypoint', way: true };
-  if (job && job.dest) return { x: job.dest.x, z: job.dest.z, name: 'Job' };
+  if (job && job.dest) return { x: job.dest.x, z: job.dest.z, name: job.name || 'Job' };
   if (loot > 0 && stashes.length) { let b = null, bd = 1e18; for (const s of stashes) { const d = G.d2(s.x, s.z, px, pz); if (d < bd) { bd = d; b = s; } } return { x: b.x, z: b.z, name: 'Stash the loot' }; }
   return null;
 };

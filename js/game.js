@@ -197,7 +197,7 @@ const updatePhone = (dt) => {
     else if (phone.offer.t <= 0 || game.job || game.over > 0) { phone.skip = phone.offer.k; hidePhone(25); }
     return;
   }
-  if (game.job || game.heat > 0 || game.over > 0 || G.crime.job || G.shops.open || G.arcade.open || G.palace.busy) return;
+  if (!phoneOn() || game.job || game.heat > 0 || game.over > 0 || G.crime.job || G.shops.open || G.arcade.open || G.palace.busy) return;
   phone.wait -= dt;
   if (phone.wait <= 0) showPhone(nextOffer());
 };
@@ -210,26 +210,49 @@ const roadPoint = (minD, maxD, fx, fz) => {
   }
   return { x: W.SIZE / 2, z: W.SIZE / 2 };
 };
-const startJob = (k) => {
-  const def = JOBS[k], pl = G.player, px = pl.car ? pl.car.x : pl.x, pz = pl.car ? pl.car.z : pl.z;
+const startJob = (k, def = JOBS[k]) => {
+  const pl = G.player, px = pl.car ? pl.car.x : pl.x, pz = pl.car ? pl.car.z : pl.z;
   const job = game.job = { def, k, stage: 0, t: 0 };
   if (def.kind === 'deliver') { const p = roadPoint(250, 520, px, pz); job.dest = mkMarker(p.x, p.z, 0x3ccf6e, 3); job.t = Math.round(Math.hypot(p.x - px, p.z - pz) / 9 * def.time + 12); }
   if (def.kind === 'getaway') { const p = roadPoint(120, 260, px, pz); job.dest = mkMarker(p.x, p.z, 0x5ab0ff, 3); }
-  if (def.kind === 'collect') { job.dest = mkMarker(W.specials.garage.x, W.specials.garage.z, 0x3ccf6e, 4); const s = roadPoint(60, 140, px, pz); const c = V.spawn('sports', s.x, s.z, Math.random() * 6); c.parked = true; }
+  if (def.kind === 'collect') { job.dest = mkMarker(W.specials.garage.x, W.specials.garage.z, 0x3ccf6e, 4); if (def.want) { const s = roadPoint(60, 140, px, pz); const c = V.spawn(def.want, s.x, s.z, Math.random() * 6); c.parked = true; } }
   if (def.kind === 'race') { job.cps = []; let fx = px, fz = pz; for (let n = 0; n < 6; n++) { const p = roadPoint(110, 190, fx, fz); job.cps.push(p); fx = p.x; fz = p.z; } job.dest = mkMarker(job.cps[0].x, job.cps[0].z, 0xff5d4a, 4); job.t = 75; }
   big(def.title, def.give); G.audio.sfx('job');
 };
 const endJob = (ok, msg) => {
   const j = game.job; if (!j) return;
   rmMarker(j.dest); game.job = null;
-  if (ok) game.done[j.k] = true;
+  const st = j.def.starter;
+  if (ok && !st) game.done[j.k] = true;
   const left = JOBS.filter((x, k) => !game.done[k]).length;
   showJobs();
-  if (ok && !left) toast('Every job done! Your contacts will text you for replays');
-  phone.skip = j.k; phone.wait = ok ? 15 : 25;
+  if (ok && !left && !st) toast('Every job done! Your contacts will text you for replays');
+  if (!st) phone.skip = j.k;
+  phone.wait = ok ? 15 : 25;
   if (ok) { addMoney(j.def.pay); game.jobsDone++; big('Job done!', `${msg || j.def.title} · +${G.fmt(j.def.pay)}`); G.audio.sfx('job'); }
   else { big('Job failed', msg); G.audio.sfx('fail'); }
+  if (ok && st && phoneOn()) { phone.wait = 8; toast('Word is out. Your phone will buzz when there\'s work'); }
   save();
+};
+// ---------- starter missions: the job texts only start once a couple of jobs are done ----------
+const STARTERS = [
+  { title: 'Test Drive', give: 'Dex wants to see you drive. Reach the green marker before the clock runs out.', kind: 'deliver', pay: 150, time: 1.6, starter: true },
+  { title: 'First Wheels', give: 'Dex has a buyer waiting. Bring him any car, just not your own.', kind: 'collect', pay: 300, starter: true },
+];
+const phoneOn = () => game.jobsDone >= STARTERS.length;
+const starter = { m: null, i: -1 };
+const updateStarter = () => {
+  const want = phoneOn() || game.job ? -1 : game.jobsDone;
+  if (starter.i !== want) {
+    rmMarker(starter.m); starter.m = null; starter.i = want;
+    if (want >= 0) { const gz = W.specials.garage, s = want === 0 ? roadPoint(25, 80, gz.x, gz.z) : roadPoint(140, 260, gz.x, gz.z); starter.m = mkMarker(s.x, s.z, 0xffcc00, 3); }
+  }
+  const m = starter.m; if (!m) return '';
+  const pl = G.player, px = pl.car ? pl.car.x : pl.x, pz = pl.car ? pl.car.z : pl.z;
+  if (G.d2(px, pz, m.x, m.z) > (m.r + 1.5) ** 2) return '';
+  if (game.heat > 0) return 'Lose the cops before you start a job';
+  if (game.over > 0 || G.crime.job) return '';
+  startJob(-1, STARTERS[starter.i]); return '';
 };
 const updateJob = (dt) => {
   const j = game.job; if (!j) return;
@@ -246,8 +269,9 @@ const updateJob = (dt) => {
     else { objective('Drop the crew at <b>Dex\'s Garage</b>'); if (at(j.dest)) endJob(true, 'Clean getaway'); }
     if (!car && j.stage > 0) endJob(false, 'You ditched the crew.');
   } else if (d.kind === 'collect') {
-    objective(`Bring a <b>Viento GT</b> to Dex's Garage${car && car.type === 'sports' ? ` · condition ${Math.round(car.health)}%` : ''}`);
-    if (at(j.dest) && car && car.type === 'sports') { endJob(true, 'Nice wheels'); car.driver = null; G.player.car = null; exitCar(car, true); V.remove(car); }
+    const fits = car && (d.want ? car.type === d.want : !car.mine);
+    objective(`Bring ${d.want ? 'a <b>Viento GT</b>' : 'any <b>car</b> (not your own)'} to Dex's Garage${fits ? ` · condition ${Math.round(car.health)}%` : ''}`);
+    if (at(j.dest) && fits) { endJob(true, 'Nice wheels'); car.driver = null; G.player.car = null; exitCar(car, true); V.remove(car); }
   } else if (d.kind === 'race') {
     objective(`Checkpoint <b>${j.stage + 1} / ${j.cps.length}</b>`);
     if (at(j.dest)) {
@@ -320,7 +344,7 @@ const enterCar = () => {
   c.npc = false; c.ai = null; c.driver = 'player'; c.parked = false; c.siren = false;
   p.car = c; p.m.root.visible = false; G.audio.sfx('door');
   showRadio();
-  if (game.job && game.job.def.kind === 'collect' && c.type === 'sports') toast('That\'s the one. Take it to Dex\'s Garage.');
+  if (game.job && game.job.def.kind === 'collect' && (game.job.def.want ? c.type === game.job.def.want : !c.mine)) toast(game.job.def.want ? 'That\'s the one. Take it to Dex\'s Garage.' : 'That\'ll do. Take it to Dex\'s Garage.');
 };
 const exitCar = (c, silent) => {
   const p = G.player;
@@ -655,7 +679,7 @@ const step = (dt) => {
     gpsT = 0.3;
     const px = p.car ? p.car.x : p.x, pz = p.car ? p.car.z : p.z, way = G.gps.way;
     if (way && G.d2(px, pz, way.x, way.z) < 144) { clearWay(); toast('You have arrived'); G.audio.sfx('cash'); }
-    const tg = G.gps.pick(game.job, G.crime.loot, G.crime.stashes(), px, pz);
+    const tg = G.gps.pick(game.job || (starter.m && { dest: starter.m, name: STARTERS[starter.i].title }), G.crime.loot, G.crime.stashes(), px, pz);
     G.gps.route = tg ? G.gps.plan(px, pz, tg.x, tg.z) : null;
     const el = $('gps');
     if (tg) { el.style.display = 'flex'; el.innerHTML = ''; const b = document.createElement('b'), s = document.createElement('span'); b.textContent = 'GPS'; b.style.width = 'auto'; b.style.padding = '0 6px'; b.style.borderRadius = '999px'; s.textContent = tg.name; el.append(b, G.gps.fmt(G.gps.length(G.gps.route)) + ' · ', s); }
@@ -665,6 +689,7 @@ const step = (dt) => {
   for (const m of markers) { m.arrow.position.y = 5 + Math.sin(G.time * 3) * 0.4; m.arrow.rotation.y += dt * 2; }
   let hint = '';
   updatePhone(dt);
+  const sh = updateStarter(); if (sh) hint = sh;
   const ps = W.specials.paint;
   if (p.car && G.d2(p.car.x, p.car.z, ps.x, ps.z) < 30) {
     if (game.heat > 0) {
@@ -787,7 +812,7 @@ const start = (data) => {
     G.tod.hour = realHour; G.tod.apply(true); camera.fov = 62; camera.updateProjectionMatrix();
     G.audio.init(); G.radio.start(); game.started = true; game.paused = false; last = performance.now(); cam.snap = true;
     $('title').style.display = 'none'; document.body.classList.remove('intitle'); $('lookhint').style.display = '';
-    big('Palmera Bay', 'Grab the red car. Your phone will buzz when there\'s work');
+    big('Palmera Bay', phoneOn() ? 'Grab the red car. Your phone will buzz when there\'s work' : 'Grab the red car, then drive to the yellow marker');
   };
   $('play').onclick = go;
   addEventListener('keydown', e => {
