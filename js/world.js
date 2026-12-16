@@ -86,7 +86,7 @@ W.tex = { facade };
 W.nightMats = []; W.signs = []; W.places = [];
 
 // ---------- layout ----------
-W.blocks = []; W.columns = []; W.porticos = []; W.awnings = []; W.buildings = []; W.circles = []; W.trees = []; W.palms = []; W.lamps = []; W.parking = []; W.specials = {}; W.rustySpots = []; W.lakes = []; W.wharves = [];
+W.solids = []; W.blocks = []; W.columns = []; W.porticos = []; W.awnings = []; W.buildings = []; W.circles = []; W.trees = []; W.palms = []; W.lamps = []; W.parking = []; W.specials = {}; W.rustySpots = []; W.lakes = []; W.wharves = [];
 const PLACES = {
   '4,3': { type: 'bank', name: 'Palmera National Bank', sign: 'BANK', bg: '#e9c46a', fg: '#3a2a00', col: '#f3eee3', vault: [3000, 5000] },
   '1,6': { type: 'bank', name: 'Coastline Savings', sign: 'COASTLINE SAVINGS', bg: '#2f6f8f', fg: '#ffffff', col: '#ece6da', vault: [1500, 3000] },
@@ -113,6 +113,12 @@ function buildPlace(pl, blk, L, cx) {
     for (let k = 0; k < 6; k++) { const x = cx - w * 0.36 + k * (w * 0.72 / 5); W.columns.push({ x, z: fz + 2.6, h: h * 0.62 }); W.circles.push({ x, z: fz + 2.6, r: 0.75 }); }
     W.porticos.push({ x0: cx - w * 0.42, x1: cx + w * 0.42, z0: fz, z1: fz + 3.6, y: h * 0.62 });
     mz = fz + 4.8;
+  }
+  if (t === 'arcade') { // Pixel Palace is hollow: a 20 x 12 m room behind an open front door
+    b.hollow = true; b.door = 1.6;
+    const R = { x0: cx - 10, x1: cx + 10, z0: fz - 12, z1: fz, cx, door: 1.6, wall: 0.3 };
+    W.palace = { b, R };
+    for (const [x0, z0, x1, z1] of [[b.x0, b.z0, R.x0 + 0.3, b.z1], [R.x1 - 0.3, b.z0, b.x1, b.z1], [R.x0, b.z0, R.x1, R.z0 + 0.3], [R.x0, fz - 0.3, cx - 1.6, fz], [cx + 1.6, fz - 0.3, R.x1, fz]]) W.solids.push({ x0, z0, x1, z1, h });
   }
   if (t === 'store' || t === 'clothes' || t === 'biz' || t === 'arcade') W.awnings.push({ x0: cx - w / 2 + 1, x1: cx + w / 2 - 1, z: fz, c: pl.bg });
   if (t === 'home' && pl.price > 20000) { addBuilding(cx - 9, fz - d + 2, cx + 9, fz - 3, 8.8, 'glass', '#ffffff', { y0: 4.6 }); blk.pools = [{ x: cx + 18, z: fz + 5 }]; W.palms.push({ x: cx - 18, z: fz + 6 }, { x: cx + 24, z: fz - 4 }); }
@@ -323,7 +329,9 @@ const gAdd = (x0, z0, x1, z1, item) => {
   const j0 = Math.max(0, Math.floor((z0 - B.z0) / GS)), j1 = Math.min(gh - 1, Math.floor((z1 - B.z0) / GS));
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) grid[j * gw + i].push(item);
 };
-for (const b of W.buildings) if (!b.walk) gAdd(b.x0, b.z0, b.x1, b.z1, b);
+for (const b of W.buildings) if (!b.walk && !b.hollow) gAdd(b.x0, b.z0, b.x1, b.z1, b);
+for (const o of W.solids) gAdd(o.x0, o.z0, o.x1, o.z1, o);
+W.addSolid = (x0, z0, x1, z1, h = 2.5) => { const o = { x0, z0, x1, z1, h }; W.solids.push(o); gAdd(x0, z0, x1, z1, o); return o; };
 for (const c of W.circles) { c.circle = true; gAdd(c.x - c.r, c.z - c.r, c.x + c.r, c.z + c.r, c); }
 W.near = (x, z) => { const i = Math.floor((x - B.x0) / GS), j = Math.floor((z - B.z0) / GS); return (i < 0 || j < 0 || i >= gw || j >= gh) ? [] : grid[j * gw + i]; };
 
@@ -430,7 +438,11 @@ W.build = (scene) => {
   for (const b of W.buildings) {
     if (b.kit || b.hidden) continue;
     const dims = { glass: [4, 3.8], office: [4, 3.4], house: [3.2, 3.2], shed: [5, 10], marble: [4, 5] }[b.style];
-    fac[b.style].box(b.x0, b.y0 || 0.2, b.z0, b.x1, b.h, b.z1, b.col, { us: dims[0] * BAYS, vs: dims[1] * BAYS, uo: Math.floor(rnd() * BAYS) / BAYS, top: false });
+    const fo = { us: dims[0] * BAYS, vs: dims[1] * BAYS, uo: Math.floor(rnd() * BAYS) / BAYS, top: false };
+    if (b.hollow) { // thin outer walls with a doorway in the middle of the front
+      const cx = (b.x0 + b.x1) / 2, t = 0.3, dw = b.door, F = fac[b.style];
+      for (const [x0, y0, z0, x1, y1, z1] of [[b.x0, 0.2, b.z0, b.x1, b.h, b.z0 + t], [b.x0, 0.2, b.z0, b.x0 + t, b.h, b.z1], [b.x1 - t, 0.2, b.z0, b.x1, b.h, b.z1], [b.x0, 0.2, b.z1 - t, cx - dw, b.h, b.z1], [cx + dw, 0.2, b.z1 - t, b.x1, b.h, b.z1], [cx - dw, 3, b.z1 - t, cx + dw, b.h, b.z1]]) F.box(x0, y0, z0, x1, y1, z1, b.col, fo);
+    } else fac[b.style].box(b.x0, b.y0 || 0.2, b.z0, b.x1, b.h, b.z1, b.col, fo);
     if (b.gable) { roof.gable(b.x0 - 0.4, b.h, b.z0 - 0.4, b.x1 + 0.4, b.z1 + 0.4, 2.4, tile); continue; }
     const rc = b.style === 'glass' ? C('#6f7a84') : roofC;
     roof.flat(b.x0, b.z0, b.x1, b.z1, b.h, rc);

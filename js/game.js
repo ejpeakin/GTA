@@ -39,7 +39,17 @@ const gfxFail = (why) => {
   }
 };
 renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gfxFail('graphics context lost'); });
-addEventListener('error', (e) => { if (!G.gfx.failed && game.started && /WebGL|shader|program|GL_/i.test(String(e.message))) gfxFail(String(e.message).slice(0, 120)); });
+// any error while playing is shown on screen (with the browser and graphics chip), so it can be reported
+let errShown = 0;
+const showErr = (msg) => {
+  if (errShown++ > 0) return; const el = $('errbox'); if (!el) return;
+  el.querySelector('p').textContent = String(msg).slice(0, 300);
+  el.querySelector('small').textContent = `Graphics: ${gpuName} · ${G.gfx.safe ? 'Safe' : 'High'} · ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 140)}`;
+  el.style.display = 'block';
+};
+G.showErr = showErr;
+addEventListener('error', (e) => { const m = e.message || (e.error && e.error.message) || 'unknown error'; showErr(m + (e.filename ? ` (${e.filename.split('/').pop()}:${e.lineno})` : '')); if (!G.gfx.failed && game.started && /WebGL|shader|program|GL_/i.test(String(m))) gfxFail(String(m).slice(0, 120)); });
+addEventListener('unhandledrejection', (e) => showErr((e.reason && e.reason.message) || String(e.reason)));
 // after the first frames: is anything actually being drawn? (the sky is never pure black)
 let gfxChecks = 0;
 const gfxCheck = () => {
@@ -71,6 +81,7 @@ const resize = () => {
 addEventListener('resize', resize); resize();
 
 W.build(scene);
+G.palace.build(scene, hemi);
 V.fx.init();
 G.tod.init(scene, hemi, sun);
 
@@ -141,7 +152,7 @@ const updatePhone = (dt) => {
     else if (phone.offer.t <= 0 || game.job || game.over > 0) { phone.skip = phone.offer.k; hidePhone(25); }
     return;
   }
-  if (game.job || game.heat > 0 || game.over > 0 || G.crime.job || G.shops.open || G.arcade.open) return;
+  if (game.job || game.heat > 0 || game.over > 0 || G.crime.job || G.shops.open || G.arcade.open || G.palace.busy) return;
   phone.wait -= dt;
   if (phone.wait <= 0) showPhone(nextOffer());
 };
@@ -220,7 +231,7 @@ const heatEls = [...$('heat').children];
 // Graphics button (title and pause menus): Auto → High → Safe, then reload with the new setting
 const gfxLabel = () => 'Graphics: ' + { auto: 'Auto', high: 'High', safe: 'Safe' }[G.gfx.pick] + (G.gfx.pick === 'auto' ? (safe ? ' (Safe)' : ' (High)') : '');
 for (const id of ['gfxbtn', 'gfxbtn2']) { const b = $(id); if (!b) continue; b.textContent = gfxLabel(); b.onclick = () => { const nx = GFX[(GFX.indexOf(G.gfx.pick) + 1) % GFX.length]; gfxSet(nx); if (game.started) save(); try { sessionStorage.removeItem('gta-safe-tried'); } catch (e) {} location.replace(location.pathname + location.search); }; }
-Object.assign(game, { toast: t => toast(t), big: (a, b) => big(a, b), addMoney: v => addMoney(v), setHeat: h => setHeat(h), save: () => save(), resume: () => { last = performance.now(); } });
+Object.assign(game, { snapCam: () => { cam.snap = true; }, toast: t => toast(t), big: (a, b) => big(a, b), addMoney: v => addMoney(v), setHeat: h => setHeat(h), save: () => save(), resume: () => { last = performance.now(); } });
 const setHeat = h => {
   h = G.clamp(h, 0, 5);
   if (h > game.heat) G.audio.sfx('heat');
@@ -342,7 +353,7 @@ const managePolice = (dt) => {
   G.audio.siren(game.heat ? G.clamp(1 - nearest / 120, 0, 1) : 0, G.time);
 };
 const gameOver = (title, sub, where) => {
-  game.over = 4; big(title, sub); G.audio.sfx('fail'); G.crime.lose();
+  game.over = 4; big(title, sub); G.audio.sfx('fail'); G.crime.lose(); G.palace.cancel();
   game.overWhere = where; game.slow = 0.3;
   $('wasted').className = title === 'Wasted' ? 'on' : 'on blue';
 };
@@ -420,10 +431,11 @@ const updateCamera = (dt) => {
   const yaw = cam.yaw + cam.drag, dx = -Math.sin(yaw), dz = -Math.cos(yaw);
   G.mouseLook = !car && cam.free; G.camYaw = yaw;
   // the camera always stays on the player's side of any wall: pull in at once when blocked, ease back out when clear
-  const want = car ? 9.5 + sp * 0.12 : 6.5, free = camRay(tx, tz, dx, dz, want);
+  const want = car ? 9.5 + sp * 0.12 : 6.5, inRoom = !car && G.palace.inside(tx, tz), free = inRoom ? Math.min(camRay(tx, tz, dx, dz, want), G.palace.camLimit(tx, tz, dx, dz)) : camRay(tx, tz, dx, dz, want);
   cam.dist = cam.snap || free < cam.dist ? free : G.lerp(cam.dist, free, Math.min(1, dt * 3));
   const close = G.clamp(1 - cam.dist / want, 0, 1), hy = Math.max(0.8, (car ? 4.2 + sp * 0.03 : 3.4) + (cam.pitch - 0.3) * want * 0.9) + close * 4;
   cam.y = cam.snap ? hy : G.lerp(cam.y, hy, k);
+  if (inRoom) cam.y = Math.min(cam.y, G.palace.R.H - 0.6); // under the arcade's ceiling
   cam.snap = false;
   const sh = G.shake * 0.5; G.shake = Math.max(0, G.shake - dt * 2);
   camera.position.set(tx + dx * cam.dist + (Math.random() - 0.5) * sh, cam.y + (Math.random() - 0.5) * sh, tz + dz * cam.dist + (Math.random() - 0.5) * sh);
@@ -501,10 +513,10 @@ const step = (dt) => {
   if (G.hit('KeyR')) { G.radio.set((G.radio.idx + 1) % G.radio.stations.length); showRadio(); }
   if (G.hit('KeyH') && p.car) { G.audio.sfx('horn'); A.scare(p.car.x, p.car.z, 14); for (const c of V.list) if (c.ai && !c.ai.cop && G.d2(c.x, c.z, p.car.x, p.car.z) < 400) c.ai.panic = 1.5; }
   if (game.over > 0) { game.over -= dt; if (game.over <= 0) respawn(); }
-  else {
+  else if (!G.palace.busy) {
     // jobs, shops and robberies: hold E while the ring fills. Cars: a quick tap
-    const pl = G.shops.near(), eDown = G.down('KeyE', 'KeyF');
-    const act = (pl && !G.crime.job) ? () => G.shops.openPlace(pl) : null;
+    const mc = G.palace.near(), pl = mc ? null : G.shops.near(), eDown = G.down('KeyE', 'KeyF');
+    const act = mc ? () => G.palace.use(mc) : (pl && !G.crime.job) ? () => G.shops.openPlace(pl) : null;
     if (act) {
       G.hit('KeyE', 'KeyF');
       if (eDown && !holdLock) { holdT += dt; if (holdT >= HOLD) { holdT = 0; holdLock = true; act(); } }
@@ -528,12 +540,13 @@ const step = (dt) => {
     G.weapon.update(dt);
   } else {
     G.audio.engine(0, 0, false);
-    if (game.over <= 0) A.updatePlayerFoot(p, dt);
-    G.weapon.update(dt);
+    if (G.palace.busy) { /* at the punch machine: Power Punch moves the player */ }
+    else { if (game.over <= 0) A.updatePlayerFoot(p, dt); G.weapon.update(dt); }
     const ctl = G.ctrl(), running = ctl.sprint && (ctl.f || ctl.s) && !game.tired;
     game.stamina = G.clamp(game.stamina + (running ? -22 : 15) * dt, 0, 100);
     if (game.stamina <= 0) game.tired = true; if (game.tired && game.stamina > 35) game.tired = false;
   }
+  G.palace.update(dt);
   G.radio.volume(p.car && !G.radio.stations[G.radio.idx].off ? 0.5 : 0);
   // AI
   for (const c of V.list) {
@@ -615,7 +628,8 @@ const step = (dt) => {
     } else hint = 'Quick Coat Paint: come back when the cops are on you';
   }
   const ch = G.crime.update(dt); if (ch) hint = ch;
-  const np = G.shops.near(); if (!hint && np && game.over <= 0 && !G.crime.job) hint = `${HOLDK} Hold to ${G.shops.label(np)}: ${np.name}`;
+  const mc = G.palace.near(); if (!hint && mc && game.over <= 0) hint = `${HOLDK} Hold to play ${mc.name} · $5${game.arcade && game.arcade[mc.k] ? ' · Best ' + game.arcade[mc.k].toLocaleString() : ''}`;
+  const np = mc ? null : G.shops.near(); if (!hint && np && game.over <= 0 && !G.crime.job) hint = `${HOLDK} Hold to ${G.shops.label(np)}: ${np.name}`;
   if (!hint && !p.car && !game.job) { let near = false; for (const c of V.list) if (!c.dead && G.d2(c.x, c.z, p.x, p.z) < 30) near = true; if (near) hint = '<kbd>E</kbd> get in'; }
   if (hint !== $('hint').innerHTML) $('hint').innerHTML = hint;
   $('hint').style.display = hint ? 'block' : 'none';
@@ -668,7 +682,7 @@ const frame = (now) => {
     G.keys = {}; G.pressed = {}; G.tod.hour = 18.55; step(dt); fpsN++; titleCam(now / 1000);
   } else updateCamera(dt * 0.3);
   resize();
-  renderer.render(scene, camera);
+  try { renderer.render(scene, camera); } catch (e) { showErr('Drawing failed: ' + (e && e.message || e)); throw e; }
   gfxFrames++; if (gfxFrames === 40 || gfxFrames === 70 || gfxFrames % 600 === 0) gfxCheck();
   G.pressed = {};
 };

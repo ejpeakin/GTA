@@ -151,6 +151,7 @@ $('shopX').onclick = () => S.close();
 S.near = () => {
   const p = G.player, px = p.car ? p.car.x : p.x, pz = p.car ? p.car.z : p.z;
   for (const pl of W.places) {
+    if (pl.type === 'arcade') continue; // walk in through the door instead
     const r = pl.type === 'mods' ? 6 : pl.r + 1;
     if (G.d2(px, pz, pl.x, pl.z) > r * r) continue;
     if (p.car && pl.type !== 'mods' && pl.type !== 'biz') continue;

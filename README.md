@@ -2,7 +2,7 @@
 
 A cartoony open-city crime game that runs in the browser, set in the sunny coastal city of
 **Palmera Bay**. Steal cars, take jobs that come in as phone texts, rob banks, dodge the
-police, shop for cars and clothes, and play games at the Pixel Palace arcade, all on a
+police, shop for cars and clothes, and walk into the Pixel Palace arcade to play its cabinets and the Power Punch machine, all on a
 day and night cycle.
 
 Plain JavaScript and [three.js](https://threejs.org) (r128, loaded from cdnjs). There is no
@@ -50,7 +50,7 @@ Progress saves automatically in the browser.
 | `js/world.js` | City layout, districts, buildings, roads, palms and lamps |
 | `js/game.js` | Main loop, player, police, jobs, phone, map and saving |
 | `js/vehicles.js`, `js/actors.js` | Cars and driving, pedestrians and police |
-| `js/shops.js`, `js/arcade.js` | Shops with checkout, and the arcade games |
+| `js/shops.js`, `js/arcade.js`, `js/palace.js` | Shops with checkout, the arcade games, and the walk-in Pixel Palace with Power Punch |
 | `js/crime.js`, `js/weapons.js`, `js/gps.js`, `js/time.js` | Robberies, the gun, GPS routes, day and night |
 | `js/citykit.js`, `js/npcs.js`, `js/bus.js`, `js/rusty.js`, `js/policecar.js`, `js/wharf.js`, `js/bren.js`, `js/palm.js` | 3D model data |
 | `img/` | Model textures |

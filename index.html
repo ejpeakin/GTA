@@ -109,6 +109,7 @@ body.intitle #phone{display:none}
 #ammo small{display:block;font:700 14px Barlow,sans-serif;opacity:.8}
 #spd small{display:block;font:700 14px Barlow,sans-serif;opacity:.8}
 #radio{bottom:clamp(120px,22vw,200px);left:18px;font-size:14px;font-weight:700;color:#ffe3b8;opacity:0;transition:opacity .5s}
+#errbox{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:95;display:none;width:min(560px,92vw);background:#2a0d12f2;border:2px solid #ff5d4a;border-radius:12px;padding:12px 16px;color:#fff;font:600 14px/1.45 Barlow,sans-serif;box-shadow:0 10px 30px #0009}#errbox b{font:18px Bungee,Impact,sans-serif;color:#ff8a7a}#errbox p{margin:6px 0;font-family:ui-monospace,monospace;font-size:13px;word-break:break-word}#errbox small{display:block;opacity:.75;font-size:11px;margin-bottom:8px}#errbox button{font:700 13px Barlow,sans-serif;padding:6px 14px;min-height:0;box-shadow:none}
 #gfxerr{position:fixed;inset:0;z-index:90;display:none;place-items:center;background:#082a33ee}#gfxerr .card{max-width:520px;text-align:center;padding:26px 30px}#gfxerr h2{margin:0 0 8px;font-size:30px}#gfxerr p{margin:0 0 16px;line-height:1.5}
 #pause{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:16px;overflow:auto}
 #pause kbd{font:700 13px Barlow,sans-serif;background:var(--sun);color:#3a1d00;padding:1px 7px;border-radius:4px}
@@ -230,6 +231,7 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
   <div class="arcbar"><span id="arcS">Score 0</span><span id="arcB">Best 0</span><button id="arcX">Leave (Esc)</button></div>
 </div></div>
 
+<div id="errbox"><b>Something went wrong</b><p></p><small></small><button onclick="this.parentNode.style.display='none'">Close</button></div>
 <div id="gfxerr"><div class="card"><h2 class="bung">Graphics problem</h2><p id="gfxmsg"></p><button onclick="localStorage.setItem('gta-graphics','safe');location.replace(location.pathname)">Restart in Safe graphics</button></div></div>
 <div id="pause"><div class="card">
   <h2 class="bung" style="font-size:40px;margin:0">Paused</h2>
@@ -288,7 +290,8 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 <script src="js/time.js"></script>
 <script src="js/crime.js"></script>
 <script src="js/shops.js"></script>
-<script src="js/gps.js"></script><script src="js/arcade.js"></script><script src="js/bren.js"></script><script src="js/weapons.js"></script>
+<script src="js/gps.js"></script><script src="js/arcade.js"></script>
+<script src="js/palace.js"></script><script src="js/bren.js"></script><script src="js/weapons.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>
