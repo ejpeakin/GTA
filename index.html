@@ -109,6 +109,7 @@ body.intitle #phone{display:none}
 #ammo small{display:block;font:700 14px Barlow,sans-serif;opacity:.8}
 #spd small{display:block;font:700 14px Barlow,sans-serif;opacity:.8}
 #radio{bottom:clamp(120px,22vw,200px);left:18px;font-size:14px;font-weight:700;color:#ffe3b8;opacity:0;transition:opacity .5s}
+#gfxerr{position:fixed;inset:0;z-index:90;display:none;place-items:center;background:#082a33ee}#gfxerr .card{max-width:520px;text-align:center;padding:26px 30px}#gfxerr h2{margin:0 0 8px;font-size:30px}#gfxerr p{margin:0 0 16px;line-height:1.5}
 #pause{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:16px;overflow:auto}
 #pause kbd{font:700 13px Barlow,sans-serif;background:var(--sun);color:#3a1d00;padding:1px 7px;border-radius:4px}
 /* ---------- title screen: the live city behind a cinematic overlay ---------- */
@@ -160,6 +161,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 #pause{background:#082a33cc;display:none}
 #pause .card{display:grid;gap:14px;justify-items:center}
+#gfxbtn2{font:700 14px Barlow,sans-serif;letter-spacing:.08em;padding:8px 18px;min-height:36px;background:#ffffff22;box-shadow:none}
 #bigmap{position:fixed;inset:5vh 5vw;display:none;place-items:center;pointer-events:none}
 #bigmap canvas{pointer-events:auto;cursor:crosshair;max-width:100%;max-height:100%;aspect-ratio:1;border-radius:14px;border:4px solid #000a;box-shadow:0 10px 40px #000a}
 #touch{position:fixed;inset:0;display:none;pointer-events:none}
@@ -228,9 +230,11 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
   <div class="arcbar"><span id="arcS">Score 0</span><span id="arcB">Best 0</span><button id="arcX">Leave (Esc)</button></div>
 </div></div>
 
+<div id="gfxerr"><div class="card"><h2 class="bung">Graphics problem</h2><p id="gfxmsg"></p><button onclick="localStorage.setItem('gta-graphics','safe');location.replace(location.pathname)">Restart in Safe graphics</button></div></div>
 <div id="pause"><div class="card">
   <h2 class="bung" style="font-size:40px;margin:0">Paused</h2>
   <button id="resume">Resume</button>
+  <button id="gfxbtn2" class="ghost">Graphics: Auto</button>
 </div></div>
 
 <div id="title">
@@ -243,6 +247,7 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
       <button id="newgame" hidden>New game</button>
       <button data-panel="pControls">Controls</button>
       <button data-panel="pCredits">Credits</button>
+      <button id="gfxbtn">Graphics: Auto</button>
     </nav>
   </div>
   <div class="panel" id="pControls">

@@ -7,10 +7,49 @@ const game = G.game = { money: 0, heat: 0, heatT: 0, unseen: 0, paused: true, st
 G.time = 0; G.shake = 0;
 
 // ---------- renderer / scene ----------
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); G.renderer = renderer;
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Graphics: Auto, High or Safe. Safe (no shadows or smoothing, lower resolution) is for school
+// laptops and older devices where the 3D view comes up blank. #safe / #high in the address also pick one.
+const GFX = ['auto', 'high', 'safe'], GFXK = 'gta-graphics';
+const gfxPick = (location.hash.match(/#(safe|high|auto)\b/) || [])[1] || (() => { try { return localStorage.getItem(GFXK); } catch (e) { return null; } })() || 'auto';
+const gfxSet = (m) => { try { localStorage.setItem(GFXK, m); } catch (e) {} };
+const weak = (navigator.deviceMemory || 8) <= 4 || /CrOS/.test(navigator.userAgent);
+const safe = gfxPick === 'safe' || (gfxPick === 'auto' && weak);
+G.gfx = { pick: GFX.includes(gfxPick) ? gfxPick : 'auto', safe };
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: !safe, powerPreference: safe ? 'default' : 'high-performance' }); }
+catch (e) { document.getElementById('gfxerr').style.display = 'grid'; document.getElementById('gfxmsg').textContent = 'This browser could not start 3D graphics (WebGL). Try updating the browser, turning on hardware acceleration, or another device.'; throw e; }
+G.renderer = renderer;
+renderer.setPixelRatio(safe ? Math.min(devicePixelRatio, 1) : Math.min(devicePixelRatio, 1.75));
+renderer.shadowMap.enabled = !safe; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
+const gpuName = (() => { try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) { return 'unknown'; } })();
+G.gfx.gpu = gpuName;
+// something went wrong with the 3D view: switch to Safe graphics and reload once, otherwise explain on screen
+const gfxFail = (why) => {
+  if (G.gfx.failed) return; G.gfx.failed = true;
+  let tried = false; try { tried = sessionStorage.getItem('gta-safe-tried') === '1'; } catch (e) {}
+  if (!safe || !tried) {
+    try { sessionStorage.setItem('gta-safe-tried', '1'); } catch (e) {}
+    gfxSet('safe'); try { if (G.game.started) G.game.save(); } catch (e) {}
+    $('gfxerr').style.display = 'grid'; $('gfxmsg').textContent = 'The 3D view had a problem (' + why + '). Restarting in Safe graphics…';
+    setTimeout(() => location.replace(location.pathname + location.search), 1200);
+  } else {
+    $('gfxerr').style.display = 'grid';
+    $('gfxmsg').textContent = 'The 3D view still is not working on this device (' + why + '). Graphics chip: ' + gpuName + '. Try closing other tabs, turning on hardware acceleration in the browser settings, or another browser or device.';
+  }
+};
+renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gfxFail('graphics context lost'); });
+addEventListener('error', (e) => { if (!G.gfx.failed && game.started && /WebGL|shader|program|GL_/i.test(String(e.message))) gfxFail(String(e.message).slice(0, 120)); });
+// after the first frames: is anything actually being drawn? (the sky is never pure black)
+let gfxChecks = 0;
+const gfxCheck = () => {
+  const gl = renderer.getContext();
+  if (gl.isContextLost()) return gfxFail('graphics context lost');
+  const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(4); let lit = 0;
+  for (const fx of [0.2, 0.5, 0.8]) for (const fy of [0.15, 0.5, 0.85]) { gl.readPixels(Math.floor(w * fx), Math.floor(h * fy), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (px[0] + px[1] + px[2] > 6) lit++; }
+  if (!lit && ++gfxChecks >= 2) gfxFail('blank picture');
+  else if (lit) { gfxChecks = 0; try { sessionStorage.removeItem('gta-safe-tried'); } catch (e) {} }
+};
 const scene = G.scene = new THREE.Scene();
 const sky = document.createElement('canvas'); sky.width = 2; sky.height = 256;
 { const g = sky.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#4fa3d9'); gr.addColorStop(0.55, '#ffd29a'); gr.addColorStop(1, '#ffb27a'); g.fillStyle = gr; g.fillRect(0, 0, 2, 256); }
@@ -19,7 +58,7 @@ scene.fog = new THREE.Fog(0xffcf9e, 160, 520);
 const camera = G.camera = new THREE.PerspectiveCamera(62, 1, 0.5, 1600);
 const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x8a7a5e, 0.62); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffe2b8, 0.78);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+sun.castShadow = !safe; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 400 });
 sun.shadow.bias = -0.0006; scene.add(sun); scene.add(sun.target);
 let viewW = 0, viewH = 0;
@@ -178,6 +217,9 @@ game.newDay = () => {
 const badge = '<svg viewBox="0 0 24 26"><path d="M12 1 22 5v7c0 7-5 11-10 13C7 23 2 19 2 12V5z" fill="#2a6bff" stroke="#fff" stroke-width="2"/><path d="m12 7 1.6 3.4 3.7.4-2.8 2.5.8 3.6-3.3-1.9-3.3 1.9.8-3.6-2.8-2.5 3.7-.4z" fill="#fff"/></svg>';
 $('heat').innerHTML = badge.repeat(5);
 const heatEls = [...$('heat').children];
+// Graphics button (title and pause menus): Auto → High → Safe, then reload with the new setting
+const gfxLabel = () => 'Graphics: ' + { auto: 'Auto', high: 'High', safe: 'Safe' }[G.gfx.pick] + (G.gfx.pick === 'auto' ? (safe ? ' (Safe)' : ' (High)') : '');
+for (const id of ['gfxbtn', 'gfxbtn2']) { const b = $(id); if (!b) continue; b.textContent = gfxLabel(); b.onclick = () => { const nx = GFX[(GFX.indexOf(G.gfx.pick) + 1) % GFX.length]; gfxSet(nx); if (game.started) save(); try { sessionStorage.removeItem('gta-safe-tried'); } catch (e) {} location.replace(location.pathname + location.search); }; }
 Object.assign(game, { toast: t => toast(t), big: (a, b) => big(a, b), addMoney: v => addMoney(v), setHeat: h => setHeat(h), save: () => save(), resume: () => { last = performance.now(); } });
 const setHeat = h => {
   h = G.clamp(h, 0, 5);
@@ -448,7 +490,7 @@ bigc.canvas.addEventListener('click', e => {
 });
 
 // ---------- main loop ----------
-let last = performance.now(), fpsAcc = 0, fpsN = 0, lowCheck = 0, hintT = 0, holdT = 0, holdLock = false;
+let gfxFrames = 0, last = performance.now(), fpsAcc = 0, fpsN = 0, lowCheck = 0, hintT = 0, holdT = 0, holdLock = false;
 const HOLD = 0.6, HOLDK = '<span class="hold"><svg viewBox="0 0 34 34"><circle class="bg" cx="17" cy="17" r="14"/><circle class="fg" cx="17" cy="17" r="14"/></svg><b>E</b></span>';
 const step = (dt) => {
   G.time += dt;
@@ -627,6 +669,7 @@ const frame = (now) => {
   } else updateCamera(dt * 0.3);
   resize();
   renderer.render(scene, camera);
+  gfxFrames++; if (gfxFrames === 40 || gfxFrames === 70 || gfxFrames % 600 === 0) gfxCheck();
   G.pressed = {};
 };
 // title screen: a slow helicopter orbit over the city at golden hour
