@@ -23,7 +23,7 @@ renderer.setPixelRatio(safe ? Math.min(devicePixelRatio, 1) : Math.min(devicePix
 renderer.shadowMap.enabled = !safe; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
 // report (never undo) anything outside the game that hides, removes or covers the 3D view
-const startEls = new Set(document.querySelectorAll('body *'));
+const startEls = new Set(document.querySelectorAll('*'));
 const descEl = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '');
 let viewReported = false;
 const viewCheck = () => {
@@ -45,9 +45,25 @@ const viewCheck = () => {
     else if (i < 0) why.push('the 3D view is not on screen at the centre');
   }
   const extra = [...document.querySelectorAll('body > *')].filter(el => !startEls.has(el) && !['punchUI'].includes(el.id) && el.tagName !== 'SCRIPT' && el.tagName !== 'STYLE');
+  // where does a hiding rule come from? (inline style, an added <style>, another site's stylesheet, adopted sheets)
+  const src = [];
+  if (box && box.getAttribute('style')) src.push('inline style on its box: "' + box.getAttribute('style').slice(0, 80) + '"');
+  const sheets = [...document.styleSheets, ...(document.adoptedStyleSheets || [])];
+  for (const sh of sheets) {
+    const where = sh.href ? sh.href : sh.ownerNode ? ('<' + sh.ownerNode.tagName.toLowerCase() + (sh.ownerNode.id ? ' id=' + sh.ownerNode.id : '') + '>' + (startEls.has(sh.ownerNode) ? ' in the game page' : ' added after the page loaded') + (sh.ownerNode.textContent ? ': ' + sh.ownerNode.textContent.trim().slice(0, 60) : '')) : 'a sheet added by script';
+    let rules; try { rules = [...sh.cssRules]; } catch (e) { if (!/fonts\.googleapis/.test(sh.href || '')) src.push('unreadable stylesheet from ' + where); continue; }
+    for (const r of rules) {
+      if (!r.selectorText || !r.style) continue; let hit = false;
+      try { hit = (box && box.matches(r.selectorText)) || cvEl.matches(r.selectorText); } catch (e) {}
+      if (hit && (r.style.display === 'none' || r.style.visibility === 'hidden' || r.style.opacity === '0')) src.push('rule "' + r.cssText.slice(0, 90) + '" from ' + where);
+    }
+  }
+  const addedScripts = [...document.querySelectorAll('script, style, link[rel=stylesheet]')].filter(el => !startEls.has(el) && !(el.tagName === 'STYLE' && el.textContent.startsWith('#punchUI')));
+  if (addedScripts.length) src.push('added to the page after it loaded: ' + addedScripts.slice(0, 4).map(el => el.tagName.toLowerCase() + (el.src || el.href ? ' ' + (el.src || el.href).slice(0, 70) : '')).join(', '));
+  if (src.length) why.push('SOURCE: ' + src.join(' | '));
   if (why.length) {
     viewReported = true;
-    G.showErr('The 3D city is drawing fine, but something outside the game is hiding it: ' + why.join('; ') + (extra.length ? '. Added to the page by something else: ' + extra.slice(0, 4).map(descEl).join(', ') : '') + '. This is usually a browser extension.');
+    G.showErr('The 3D city is drawing fine, but something outside the game is hiding it: ' + why.join('; ') + (extra.length ? '. Added to the page by something else: ' + extra.slice(0, 4).map(descEl).join(', ') : '') + '. None of this is in the game\u2019s own code.');
   }
 };
 setInterval(viewCheck, 2000);
@@ -72,7 +88,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefau
 let errShown = 0;
 const showErr = (msg) => {
   if (errShown++ > 0) return; const el = $('errbox'); if (!el) return;
-  el.querySelector('p').textContent = String(msg).slice(0, 300);
+  el.querySelector('p').textContent = String(msg).slice(0, 900);
   el.querySelector('small').textContent = `Graphics: ${gpuName} · ${G.gfx.safe ? 'Safe' : 'High'} · ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 140)}`;
   el.style.display = 'block';
 };
