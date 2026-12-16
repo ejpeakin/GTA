@@ -16,7 +16,7 @@ const weak = (navigator.deviceMemory || 8) <= 4 || /CrOS/.test(navigator.userAge
 const safe = gfxPick === 'safe' || (gfxPick === 'auto' && weak);
 G.gfx = { pick: GFX.includes(gfxPick) ? gfxPick : 'auto', safe };
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ antialias: !safe, powerPreference: safe ? 'default' : 'high-performance' }); }
+try { renderer = new THREE.WebGLRenderer({ antialias: !safe, powerPreference: safe ? 'default' : 'high-performance', preserveDrawingBuffer: safe }); }
 catch (e) { document.getElementById('gfxerr').style.display = 'grid'; document.getElementById('gfxmsg').textContent = 'This browser could not start 3D graphics (WebGL). Try updating the browser, turning on hardware acceleration, or another device.'; throw e; }
 G.renderer = renderer;
 renderer.setPixelRatio(safe ? Math.min(devicePixelRatio, 1) : Math.min(devicePixelRatio, 1.75));
