@@ -21,14 +21,14 @@ catch (e) { document.getElementById('gfxerr').style.display = 'grid'; document.g
 G.renderer = renderer;
 renderer.setPixelRatio(safe ? Math.min(devicePixelRatio, 1) : Math.min(devicePixelRatio, 1.75));
 renderer.shadowMap.enabled = !safe; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-$('game').appendChild(renderer.domElement);
+$('view').appendChild(renderer.domElement);
 // report (never undo) anything outside the game that hides, removes or covers the 3D view
 const startEls = new Set(document.querySelectorAll('*'));
 const descEl = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '');
 let viewReported = false;
 const viewCheck = () => {
   if (viewReported || !game.started || !G.showErr) return;
-  const cvEl = renderer.domElement, box = $('game'), why = [];
+  const cvEl = renderer.domElement, box = $('view'), why = [];
   if (!cvEl.isConnected || !box || !box.isConnected) why.push('the 3D view was removed from the page');
   else {
     for (const [el, name] of [[box, 'its box'], [cvEl, 'the 3D view']]) {
