@@ -1,215 +1,289 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Blockcraft</title>
-  <meta name="description" content="A Minecraft-style voxel sandbox in the browser, with the Wilderness Bound update: dappled forests, poplar trees, abandoned camps and more.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8">
+<title>Great Thief Adventure</title>
+<meta name="claude:search" content="Great Thief Adventure is a 3D open-world driving and crime-caper game set in a fictional coastal city called Palmera Bay, with a day and night cycle. Players jump into any car or bus, rob banks, corner stores and armored trucks, outrun police chases, and spend the cash on clothes, cars, engine upgrades, a villa and businesses. Low-poly city with mouse-look camera, traffic, pedestrians, minimap, health and stamina bars, in the style of open-world sandbox crime games.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Barlow:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--sun:#ffb547;--coral:#ff5d4a;--sea:#0d4f5c;--deep:#082a33;--ink:#fff8ee;--cash:#8ff0a4}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--deep);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+#game{position:fixed;inset:0}
+#game canvas{display:block;width:100%;height:100%}
+.hud{position:fixed;pointer-events:none;text-shadow:0 2px 0 #0008,0 0 8px #0006}
+.bung{font-family:Bungee,Impact,sans-serif;letter-spacing:.02em}
+#tr{top:12px;right:16px;text-align:right;display:grid;gap:4px;justify-items:end}
+#money{font-size:clamp(24px,4vw,36px);color:var(--cash)}
+#heat{display:flex;gap:4px}
+#heat svg{width:clamp(18px,3vw,26px);height:auto;opacity:.22;transition:opacity .2s}
+#heat svg.on{opacity:1}
+#heat.blink svg.on{animation:bl .5s steps(2) infinite}
+@keyframes bl{50%{opacity:.25}}
+.bars{display:grid;gap:3px;justify-items:end}
+.bars label{display:flex;align-items:center;gap:6px;font:700 12px Barlow,sans-serif;color:#fff8ee}
+.bars span{width:clamp(100px,16vw,150px);height:9px;border-radius:5px;background:#0008;overflow:hidden;border:2px solid #0009}
+.bars i{display:block;height:100%;width:100%;transition:width .15s}
+#hp i{background:#ff4d4d}#st i{background:#ffd23f}#st.tired i{background:#a08a3a}#cb i{background:#7fd1ff}#nb i{background:#3aa0ff}
+#clock{font:700 clamp(13px,2vw,16px) Barlow,sans-serif;color:#fff8ee}
+#loot{top:clamp(150px,20vh,190px);right:16px;background:#3a2a00d9;color:#ffd166;padding:6px 12px;border-radius:8px;font-weight:700;text-shadow:none;max-width:60vw}
+#prog{bottom:clamp(160px,24vh,210px);left:50%;transform:translateX(-50%);display:none;width:min(320px,70vw);text-align:center;font-weight:700;text-shadow:0 2px 0 #000}
+#prog i{display:block;height:14px;margin-top:4px;border-radius:7px;background:#0009;border:2px solid #000;overflow:hidden}
+#prog b{display:block;height:100%;width:0;background:#ffd23f}
+#lookhint{bottom:12px;left:50%;transform:translateX(-50%);font:700 13px Barlow,sans-serif;background:#0008;padding:4px 10px;border-radius:6px;display:none;text-shadow:none;white-space:nowrap}
+@media (pointer:coarse){#lookhint{display:none!important}}
+#wasted{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .6s;background:radial-gradient(ellipse at center,#5a000000 30%,#3a0000cc 100%)}
+#wasted.on{opacity:1}#wasted.blue{background:radial-gradient(ellipse at center,#00105a00 30%,#001a4acc 100%)}
+#arcade{position:fixed;inset:0;display:none;place-items:center;background:radial-gradient(circle at 50% 40%,#2a0f4acc,#05020cf2);z-index:20;padding:10px}
+#arcade .cab{display:grid;gap:8px;justify-items:center;padding:12px 16px 14px;border-radius:18px;background:linear-gradient(#1b1030,#0d0818);border:2px solid #7b2ff7;box-shadow:0 0 40px #7b2ff788,inset 0 0 30px #000}
+#arcade .marq{font:400 clamp(22px,4vw,32px) Bungee,Impact,sans-serif;color:#ffe66d;text-shadow:0 0 12px #ff2fd6,0 0 26px #ff2fd6;letter-spacing:.06em}
+#arcade .arch{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;justify-content:center;font:600 13px Barlow,sans-serif;color:#c9bfe6}
+#arcade .arch b{font:400 16px Bungee,Impact,sans-serif;color:#2ff3ff}
+#arcC{height:min(68vh,600px);aspect-ratio:4/5;width:auto;max-width:92vw;border-radius:10px;border:3px solid #000;background:#0b0618;touch-action:none;image-rendering:auto}
+#arcade .arcbar{display:flex;gap:16px;align-items:center;font:700 15px Barlow,sans-serif;color:#fff}
+#arcade #arcX{font:700 14px Barlow,sans-serif;padding:8px 14px;min-height:36px;background:#7b2ff7;box-shadow:0 3px 0 #4b1aa0;border-radius:8px}
+#shop{position:fixed;inset:0;display:none;place-items:center;background:#082a33b3;padding:16px}
+#shop .card{width:min(520px,100%);max-height:90vh;overflow:auto;background:#fff8ee;color:#2a1a10;border-radius:16px;padding:18px;display:grid;gap:10px;box-shadow:0 12px 40px #0009}
+#shop h2{margin:0;font-size:clamp(22px,4vw,30px);color:#c8402c}
+#shop p{margin:0;font-weight:700;color:#3d6b5e}
+#shopL{display:grid;gap:8px}
+#shop .item{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;font:700 16px Barlow,sans-serif;background:#ffe9c9;color:#2a1a10;box-shadow:0 3px 0 #d9b98c;padding:10px 14px;border-radius:10px;min-height:52px}
+#shop .item small{display:block;font-weight:500;font-size:13px;color:#6b4f3a}
+#shop .item b{white-space:nowrap;font-family:Bungee,Impact,sans-serif;font-weight:400;color:#1d7a6b}
+#shop .item.danger{background:#ffd3cc;box-shadow:0 3px 0 #e39a8c}#shop .item.danger b{color:#c8402c}
+#shop .item:disabled{opacity:.55;cursor:default}
+#shop .item:focus-visible{outline:3px solid #c8402c}
+#shop .checkout{display:grid;gap:8px;background:#fff;border:2px solid #f0d9b5;border-radius:12px;padding:14px 16px}
+#shop .checkout h3{margin:0;font:700 12px Barlow,sans-serif;letter-spacing:.28em;text-transform:uppercase;color:#c8402c}
+#shop .co-name{font:400 22px Bungee,Impact,sans-serif;color:#2a1a10}
+#shop .checkout small{color:#6b4f3a;font-weight:500;margin-top:-4px}
+#shop .co-line{display:flex;justify-content:space-between;gap:12px;font:600 16px Barlow,sans-serif;color:#3d2a1c;padding:6px 0;border-top:1px dashed #e8d2b0}
+#shop .co-line b{font-weight:800}
+#shop .co-line.total b{color:#1d7a6b}
+#shop .co-line.bad{color:#c8402c;border-top-color:#f1b5aa}#shop .co-line.bad b{color:#c8402c}
+#shop .co-buy{width:100%;margin-top:4px;background:#1d7a6b;box-shadow:0 5px 0 #0f4f45}
+#shop .co-buy:disabled{background:#b9a99a;box-shadow:0 5px 0 #8f8070;cursor:not-allowed}
+#shop .co-back{width:100%;background:#eadbc6;color:#3d2a1c;box-shadow:0 4px 0 #cdb89b;font-size:16px;padding:10px}
+#zone{font-size:clamp(13px,2vw,16px);color:#ffe3b8;font-weight:700}
+#obj{top:12px;left:50%;transform:translateX(-50%);max-width:min(560px,70vw);text-align:center;font-weight:700;font-size:clamp(14px,2.2vw,18px);background:#0009;padding:8px 16px;border-radius:10px;display:none;text-shadow:none}
+#obj b{color:var(--sun)}
+#timer{display:block;font-family:Bungee,Impact,sans-serif;font-size:22px;color:#fff}
+#area{right:22px;bottom:clamp(84px,14vh,120px);text-align:right;font-size:clamp(26px,5.2vw,46px);line-height:1;color:#fff8ee;-webkit-text-stroke:1.5px #2a0c08;text-shadow:0 4px 0 #c8402c,0 8px 18px #0008;opacity:0;transition:opacity .6s}
+#area small{display:block;font:700 clamp(12px,1.8vw,15px) Barlow,sans-serif;color:#ffe3b8;-webkit-text-stroke:0;text-shadow:0 2px 4px #000a;letter-spacing:.08em;text-transform:uppercase}
+#toast{top:84px;left:50%;transform:translateX(-50%);font-size:clamp(16px,2.6vw,22px);color:var(--sun);text-align:center;white-space:nowrap}
+#big{top:38%;left:0;right:0;text-align:center;font-size:clamp(40px,9vw,92px);opacity:0;transition:opacity .4s;color:var(--coral);-webkit-text-stroke:2px #2a0c08}
+#big small{display:block;font:700 clamp(15px,2.4vw,20px) Barlow,sans-serif;color:var(--ink);-webkit-text-stroke:0}
+#hint{bottom:clamp(110px,16vh,150px);left:50%;transform:translateX(-50%);background:#000a;padding:6px 14px;border-radius:8px;font-weight:700;display:none;text-shadow:none;white-space:nowrap}
+#hint kbd{font:inherit;background:var(--sun);color:#3a1d00;padding:0 7px;border-radius:4px}
+#hint:has(.hold){display:flex!important;align-items:center;gap:10px;padding:5px 16px 5px 6px;border-radius:999px}
+#hint .hold{position:relative;display:grid;place-items:center;width:34px;height:34px;flex:none}
+#hint .hold svg{position:absolute;inset:0;transform:rotate(-90deg)}
+#hint .hold circle{fill:none;stroke-width:3.5}
+#hint .hold .bg{stroke:#ffffff38}
+#hint .hold .fg{stroke:var(--sun);stroke-linecap:round;stroke-dasharray:88;stroke-dashoffset:calc(88 * (1 - var(--p, 0)))}
+#hint .hold b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#fff;color:#111;font:800 13px Barlow,sans-serif}
+#gps{left:16px;bottom:calc(clamp(120px,22vw,190px) + 30px);display:none;align-items:center;gap:8px;padding:5px 12px 5px 8px;border-radius:999px;background:#120a1ccc;border:1px solid #b46bff88;font:700 14px Barlow,sans-serif;color:#f4ecff;text-shadow:none}
+#gps b{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#b46bff;color:#1a0b2a;font-size:12px}
+#gps span{color:#d8b8ff;font-weight:600}
+#maphint{position:absolute;left:50%;bottom:-2px;transform:translate(-50%,100%);font:600 14px Barlow,sans-serif;color:#fff;background:#000a;padding:6px 14px;border-radius:999px;white-space:nowrap}
+#phone{position:fixed;left:16px;top:16px;width:min(320px,calc(100vw - 32px));background:#10151bf2;color:#f2efe9;border-radius:18px;padding:12px 14px 10px;box-shadow:0 14px 40px #000a;border:1px solid #ffffff1f;transform:translateX(calc(-100% - 30px));transition:transform .45s cubic-bezier(.2,.8,.2,1);z-index:5;font-family:Barlow,sans-serif;display:grid;gap:9px}
+#phone.on{transform:none}
+body.intitle #phone{display:none}
+#phone .top{display:flex;justify-content:space-between;font:700 11px Barlow,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#9aa3ad}
+#phone .row{display:flex;gap:10px;align-items:flex-start}
+#phone .av{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:400 16px Bungee,Impact,sans-serif;color:#fff}
+#phone .who{font-weight:800;font-size:15px}
+#phone .bub{margin-top:4px;background:#26303b;border-radius:4px 14px 14px 14px;padding:8px 11px;font:500 14px/1.35 Barlow,sans-serif}
+#phone .pay{font:700 13px Barlow,sans-serif;color:var(--sun);padding-left:46px}
+#phone .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#phone .btns button{font:700 15px Barlow,sans-serif;padding:8px 10px;min-height:40px;border-radius:10px;box-shadow:none;background:#2bb673;color:#06240f}
+#phone #phN{background:#3a434d;color:#f2efe9}
+#phone kbd{font:800 12px Barlow,sans-serif;background:#0003;border-radius:4px;padding:1px 6px;margin-right:4px}
+#phone .tm{height:3px;background:#ffffff1a;border-radius:2px;overflow:hidden}#phone .tm i{display:block;height:100%;background:var(--sun);width:100%}
+#mini{left:16px;bottom:16px;width:clamp(120px,22vw,190px);aspect-ratio:1;border-radius:50%;border:4px solid #0009;box-shadow:0 4px 14px #0007;background:#0d4f5c}
+#spd{right:18px;bottom:16px;text-align:right;font-size:clamp(28px,5vw,46px);line-height:1}
+#ammo{right:18px;bottom:16px;text-align:right;font-size:clamp(28px,5vw,46px);line-height:1}
+#ammo small{display:block;font:700 14px Barlow,sans-serif;opacity:.8}
+#spd small{display:block;font:700 14px Barlow,sans-serif;opacity:.8}
+#radio{bottom:clamp(120px,22vw,200px);left:18px;font-size:14px;font-weight:700;color:#ffe3b8;opacity:0;transition:opacity .5s}
+#pause{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:16px;overflow:auto}
+#pause kbd{font:700 13px Barlow,sans-serif;background:var(--sun);color:#3a1d00;padding:1px 7px;border-radius:4px}
+/* ---------- title screen: the live city behind a cinematic overlay ---------- */
+body.intitle .hud,body.intitle #touch{visibility:hidden}
+#title{position:fixed;inset:0;overflow:hidden;color:#f4efe6;font-family:Barlow,system-ui,sans-serif;
+  background:linear-gradient(90deg,#060b10f2 0%,#060b10c8 30%,#060b1040 58%,#060b1000 75%),linear-gradient(0deg,#05080cf0 0%,#05080c00 34%),radial-gradient(120% 90% at 70% 40%,#0000 50%,#000a 100%)}
+#title::before,#title::after{content:"";position:absolute;left:0;right:0;height:5.5vh;background:#000;z-index:2;animation:bars 1.4s cubic-bezier(.2,.7,.2,1) both}
+#title::before{top:0}#title::after{bottom:0;animation-name:bars2}
+@keyframes bars{from{transform:translateY(-100%)}}@keyframes bars2{from{transform:translateY(100%)}}
+#title .tl{position:absolute;left:clamp(22px,7vw,110px);top:5.5vh;bottom:calc(5.5vh + 44px);display:flex;flex-direction:column;justify-content:center;gap:clamp(12px,2.6vh,28px);width:min(560px,86vw);z-index:3}
+#title .over{display:flex;align-items:center;gap:12px;font:700 13px Barlow,sans-serif;letter-spacing:.42em;text-transform:uppercase;color:#ffb547;animation:rise .9s .2s both}
+#title .over::before{content:"";width:34px;height:2px;background:currentColor}
+#title h1{margin:0;font:clamp(42px,min(7vw,11vh),92px)/.9 Bungee,Impact,sans-serif;letter-spacing:-.01em;animation:rise 1s .35s both}
+#title h1 span{display:block;color:#f6f1e8;text-shadow:0 6px 30px #0009}
+#title h1 em{display:block;font-style:normal;font-size:.62em;letter-spacing:.06em;background:linear-gradient(90deg,#ffd27a,#ff7a45 55%,#ff3d6e);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 18px #ff5d4a55)}
+#title .tag{margin:0;max-width:440px;font:500 clamp(15px,1.7vw,18px)/1.45 Barlow,sans-serif;color:#d9d3c8;animation:rise 1s .5s both}
+#title nav{display:grid;gap:2px;justify-items:start;animation:rise 1s .65s both}
+#title nav button{all:unset;box-sizing:border-box;position:relative;cursor:pointer;padding:6px 18px 6px 22px;min-height:42px;font:700 clamp(17px,2vw,21px) Barlow,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#cfc8bc;transition:color .2s,transform .25s,letter-spacing .25s}
+#title nav button::before{content:"";position:absolute;left:0;top:50%;width:4px;height:0;background:linear-gradient(#ffd27a,#ff5d4a);transform:translateY(-50%);transition:height .25s}
+#title nav button small{display:block;font:600 12px Barlow,sans-serif;letter-spacing:.08em;text-transform:none;color:#ffb547cc;margin-top:2px}
+#title nav button:hover,#title nav button:focus-visible,#title nav button.sel{color:#fff;transform:translateX(8px);outline:none}
+#title nav button:hover::before,#title nav button:focus-visible::before,#title nav button.sel::before{height:70%}
+#title nav button.primary{font-size:clamp(24px,3vw,32px);color:#fff;letter-spacing:.14em}
+#title .panel{position:absolute;right:clamp(22px,6vw,90px);top:50%;transform:translateY(-50%);width:min(440px,88vw);max-height:76vh;overflow:auto;z-index:3;padding:24px 26px;background:linear-gradient(160deg,#141c24d9,#0a0f14e6);border:1px solid #ffffff1f;border-top:2px solid #ffb547;border-radius:6px;box-shadow:0 30px 80px #000a;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);opacity:0;visibility:hidden;translate:24px 0;transition:opacity .3s,translate .3s,visibility .3s}
+#title .panel.on{opacity:1;visibility:visible;translate:0 0}
+#title .panel h3{margin:0 0 14px;font:700 13px Barlow,sans-serif;letter-spacing:.32em;text-transform:uppercase;color:#ffb547}
+#title .keys{display:grid;grid-template-columns:auto 1fr;gap:9px 16px;align-items:center;font:500 15px Barlow,sans-serif;color:#e4ddd2}
+#title .keys kbd{justify-self:end;font:700 12px Barlow,sans-serif;letter-spacing:.06em;color:#f4efe6;background:#ffffff14;border:1px solid #ffffff38;border-bottom-width:3px;border-radius:5px;padding:3px 8px;white-space:nowrap}
+#title .credits{margin:0;font:500 14px/1.6 Barlow,sans-serif;color:#d9d3c8}
+#title .credits b{color:#fff;font-weight:700}
+#title .foot{position:absolute;left:clamp(22px,7vw,110px);right:clamp(22px,6vw,90px);bottom:calc(5.5vh + 16px);display:flex;justify-content:space-between;align-items:center;gap:16px;z-index:3;font:600 13px Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#bfb8ad;animation:rise 1s .9s both}
+#title .foot kbd{font:700 11px Barlow,sans-serif;color:#111;background:#f4efe6;border-radius:4px;padding:2px 7px;margin-right:8px}
+#title .press{animation:pulse 2.2s ease-in-out infinite}
+#title .tip{text-transform:none;letter-spacing:.02em;font-weight:500;color:#d9d3c8;text-align:right;transition:opacity .5s}
+#title .tip b{color:#ffb547;font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:11px;margin-right:8px}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+@keyframes pulse{50%{opacity:.45}}
+@media (max-width:760px){
+  #title{background:linear-gradient(0deg,#05080cf5 0%,#05080cb0 55%,#05080c40 100%)}
+  #title .tl{top:calc(5.5vh + 20px);bottom:auto;justify-content:flex-start}
+  #title .panel{top:auto;bottom:calc(5.5vh + 12px);transform:none;max-height:52vh;right:50%;translate:50% 20px}
+  #title .panel.on{translate:50% 0}
+  #title .foot .tip{display:none}
+}
+@media (pointer:coarse){#title .press{display:none}}
+@media (prefers-reduced-motion:reduce){#title *,#title::before,#title::after{animation:none!important;transition:none!important}}
+button{font:20px Bungee,Impact,sans-serif;background:var(--coral);color:#fff8ee;border:0;border-radius:12px;padding:14px 34px;min-height:48px;cursor:pointer;box-shadow:0 5px 0 #a3271a}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
+#pause{background:#082a33cc;display:none}
+#pause .card{display:grid;gap:14px;justify-items:center}
+#bigmap{position:fixed;inset:5vh 5vw;display:none;place-items:center;pointer-events:none}
+#bigmap canvas{pointer-events:auto;cursor:crosshair;max-width:100%;max-height:100%;aspect-ratio:1;border-radius:14px;border:4px solid #000a;box-shadow:0 10px 40px #000a}
+#touch{position:fixed;inset:0;display:none;pointer-events:none}
+#touch .tb{position:absolute;pointer-events:auto;width:64px;height:64px;border-radius:50%;background:#0008;border:2px solid #fff6;color:#fff;font:14px Bungee,Impact,sans-serif;display:grid;place-items:center}
+#stick{position:absolute;left:20px;bottom:calc(clamp(120px,22vw,190px) + 40px);width:130px;height:130px;border-radius:50%;background:#0005;border:2px solid #fff4;pointer-events:auto}
+#stick i{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:#fff8}
+@media (pointer:coarse){#touch{display:block}}
+@media (prefers-reduced-motion:reduce){#heat.blink svg.on{animation:none}}
+</style>
 </head>
-<body>
-  <div id="app">
-    <canvas id="game" aria-label="Game view"></canvas>
+<body class="intitle">
+<div id="game"></div>
 
-    <div id="hud" hidden>
-      <div id="underwater" class="tint"></div>
-      <div id="inlava" class="tint"></div>
-      <div id="hurt" class="tint"></div>
-      <div id="sleep-fade" class="tint"></div>
-      <div id="crosshair" aria-hidden="true"></div>
-      <pre id="debug" hidden></pre>
-      <div id="toast" role="status" aria-live="polite"></div>
-      <div id="hud-bottom">
-        <div id="item-name"></div>
-        <div id="bars">
-          <div id="air" class="icons"></div>
-          <div class="bar-row">
-            <div id="hearts" class="icons"></div>
-            <div id="food" class="icons right"></div>
-          </div>
-        </div>
-        <div id="hotbar"></div>
-      </div>
-      <div id="eat-bar" hidden><span></span></div>
-    </div>
-
-    <div id="inventory" class="overlay" hidden>
-      <div id="inv-panel" class="panel" role="dialog" aria-label="Inventory"></div>
-    </div>
-
-    <div id="map" class="overlay" hidden>
-      <div class="panel map-panel" role="dialog" aria-labelledby="map-title">
-        <div class="map-head">
-          <h2 id="map-title">Map</h2>
-          <div class="map-tools">
-            <button class="mc-btn small" type="button" data-zoom="-1" aria-label="Zoom out">−</button>
-            <span id="map-zoom">1:1</span>
-            <button class="mc-btn small" type="button" data-zoom="1" aria-label="Zoom in">+</button>
-            <button class="mc-btn small" type="button" id="map-close">Close</button>
-          </div>
-        </div>
-        <canvas id="map-canvas" width="512" height="512"></canvas>
-        <div class="map-foot">
-          <span id="map-coords"></span>
-          <span class="legend"><i class="lg you"></i>You <i class="lg spawn"></i>Spawn <i class="lg camp"></i>Camp <i class="lg x"></i>Explorer target</span>
-        </div>
-        <p id="map-note"></p>
-      </div>
-    </div>
-
-    <div id="cursor-stack" aria-hidden="true"></div>
-    <div id="tooltip" role="tooltip"></div>
-    <div id="click-to-play" class="center-msg" hidden><span>Click to play</span></div>
-
-    <section id="title-screen" class="screen dirt" aria-labelledby="logo">
-      <div class="title-inner">
-        <h1 id="logo" class="logo">BLOCKCRAFT</h1>
-        <p class="splash">Wilderness Bound!</p>
-        <div class="menu-buttons">
-          <button class="mc-btn" type="button" data-go="worlds">Singleplayer</button>
-          <button class="mc-btn" type="button" data-go="settings">Options…</button>
-          <button class="mc-btn" type="button" data-go="help">How to Play</button>
-        </div>
-        <p class="footnote">A fan-made, Minecraft-style sandbox. Saves stay in this browser. Keyboard and mouse required.</p>
-      </div>
-    </section>
-
-    <section id="worlds-screen" class="screen dirt" hidden aria-labelledby="worlds-title">
-      <div class="screen-inner wide">
-        <h2 id="worlds-title">Select World</h2>
-        <ul id="world-list" class="world-list"></ul>
-        <form id="new-world" class="new-world" autocomplete="off">
-          <h3>Create New World</h3>
-          <label>World name <input id="nw-name" type="text" maxlength="32" value="New World"></label>
-          <label>Seed <input id="nw-seed" type="text" maxlength="24" placeholder="Leave blank for random"></label>
-          <fieldset class="mode-pick">
-            <legend>Game mode</legend>
-            <label><input type="radio" name="mode" value="survival" checked> Survival</label>
-            <label><input type="radio" name="mode" value="creative"> Creative</label>
-          </fieldset>
-          <div class="row">
-            <button class="mc-btn" type="submit">Create New World</button>
-            <button class="mc-btn" type="button" data-go="title">Cancel</button>
-          </div>
-        </form>
-      </div>
-    </section>
-
-    <section id="settings-screen" class="screen dirt" hidden aria-labelledby="settings-title">
-      <div class="screen-inner">
-        <h2 id="settings-title">Options</h2>
-        <div class="settings-grid">
-          <label>Render distance <output id="o-rd"></output><input id="s-rd" type="range" min="2" max="12" step="1"></label>
-          <label>Field of view <output id="o-fov"></output><input id="s-fov" type="range" min="50" max="110" step="1"></label>
-          <label>Mouse sensitivity <output id="o-sens"></output><input id="s-sens" type="range" min="0.2" max="3" step="0.05"></label>
-          <label>Brightness <output id="o-bright"></output><input id="s-bright" type="range" min="0" max="1" step="0.05"></label>
-          <label>Sound volume <output id="o-vol"></output><input id="s-vol" type="range" min="0" max="1" step="0.05"></label>
-          <label>Music volume <output id="o-mus"></output><input id="s-mus" type="range" min="0" max="1" step="0.05"></label>
-          <label class="check"><input id="s-safe" type="checkbox"> Safe graphics (fixes black screens; reloads)</label>
-          <label class="check"><input id="s-invert" type="checkbox"> Invert mouse</label>
-          <label class="check"><input id="s-clouds" type="checkbox"> Clouds</label>
-          <label class="check"><input id="s-bob" type="checkbox"> View bobbing</label>
-          <label class="check"><input id="s-peaceful" type="checkbox"> Peaceful (no monsters)</label>
-          <label class="check"><input id="s-keep" type="checkbox"> Keep inventory on death</label>
-        </div>
-        <button class="mc-btn" type="button" id="settings-done">Done</button>
-      </div>
-    </section>
-
-    <section id="help-screen" class="screen dirt" hidden aria-labelledby="help-title">
-      <div class="screen-inner wide">
-        <h2 id="help-title">How to Play</h2>
-        <div class="help-cols">
-          <table class="keys">
-            <tbody>
-              <tr><th>W A S D</th><td>Move (double-tap W, or hold R or Ctrl, to sprint)</td></tr>
-              <tr><th>Space</th><td>Jump / swim up (creative: double-tap to fly)</td></tr>
-              <tr><th>Shift</th><td>Sneak, fly down, stand up from a cushion</td></tr>
-              <tr><th>Left mouse</th><td>Mine blocks, attack</td></tr>
-              <tr><th>Right mouse</th><td>Place, use, eat (hold), sit, sleep</td></tr>
-              <tr><th>Middle mouse</th><td>Pick block (creative)</td></tr>
-              <tr><th>1–9 / wheel</th><td>Select hotbar slot</td></tr>
-              <tr><th>E</th><td>Inventory</td></tr>
-              <tr><th>Q</th><td>Drop item (Shift+Q: whole stack)</td></tr>
-              <tr><th>M</th><td>Map</td></tr>
-              <tr><th>F3</th><td>Debug info</td></tr>
-              <tr><th>F1</th><td>Hide HUD (screenshots)</td></tr>
-              <tr><th>Esc</th><td>Pause / close</td></tr>
-            </tbody>
-          </table>
-          <div class="help-text">
-            <h3>First day</h3>
-            <p>Punch a tree for logs, turn them into planks and a crafting table, then make a wooden pickaxe. Build a shelter and craft torches from coal and sticks before the first night: zombies and creepers come out in the dark.</p>
-            <h3>Wilderness Bound</h3>
-            <p>Look for the autumn-colored <b>Dappled Forest</b> near cold regions. Its tall <b>poplar</b> trees come in red, orange and yellow and drop leaves as you walk under them. Collect <b>shelf mushrooms</b> from poplar trunks and fallen logs for stew.</p>
-            <p><b>Abandoned camps</b> sit around a poplar ringed with fences: tents, a campfire with <b>cushions</b> you can sit on, barrels and a chest holding an <b>explorer map</b> to the next camp. Sleep through the night in a one-use <b>straw bed</b>. Wool and concrete now come in 16 colors, with slabs and stairs.</p>
-            <p>Inventory: click to pick up or place, right-click to split or place one, Shift-click to move quickly.</p>
-          </div>
-        </div>
-        <button class="mc-btn" type="button" data-go="back">Done</button>
-      </div>
-    </section>
-
-    <section id="pause-screen" class="screen dim" hidden aria-labelledby="pause-title">
-      <div class="screen-inner">
-        <h2 id="pause-title">Game Menu</h2>
-        <div class="menu-buttons">
-          <button class="mc-btn" type="button" id="btn-resume">Back to Game</button>
-          <button class="mc-btn" type="button" data-go="settings">Options…</button>
-          <button class="mc-btn" type="button" data-go="help">How to Play</button>
-          <button class="mc-btn" type="button" id="btn-quit">Save and Quit to Title</button>
-        </div>
-        <p class="footnote" id="pause-info"></p>
-      </div>
-    </section>
-
-    <section id="death-screen" class="screen death" hidden aria-labelledby="death-title">
-      <div class="screen-inner">
-        <h2 id="death-title">You Died!</h2>
-        <p id="death-cause"></p>
-        <div class="menu-buttons">
-          <button class="mc-btn" type="button" id="btn-respawn">Respawn</button>
-          <button class="mc-btn" type="button" id="btn-death-quit">Title Screen</button>
-        </div>
-      </div>
-    </section>
-
-    <section id="loading-screen" class="screen dirt" hidden aria-live="polite">
-      <div class="screen-inner">
-        <h2 id="loading-title">Generating terrain</h2>
-        <div class="progress"><span id="loading-bar"></span></div>
-        <p id="loading-note"></p>
-      </div>
-    </section>
-
-    <noscript><p class="center-msg">Blockcraft needs JavaScript.</p></noscript>
+<div class="hud" id="tr">
+  <div id="money" class="bung">$0</div>
+  <div id="heat"></div>
+  <div class="bars">
+    <label>Health<span id="hp"><i></i></span></label>
+    <label>Stamina<span id="st"><i></i></span></label>
+    <label id="carl">Car<span id="cb"><i></i></span></label>
+    <label id="nol">Nitro<span id="nb"><i></i></span></label>
   </div>
-  <div id="boot-error" class="center-msg boot-error" hidden><p></p></div>
-  <script>
-    // If the game can't start (scripts blocked, no WebGL, an error), say so instead of
-    // leaving a dark screen.
-    window.showBootError = function (text) {
-      var box = document.getElementById('boot-error');
-      box.querySelector('p').textContent = text;
-      box.hidden = false;
-    };
-    document.getElementById('boot-error').addEventListener('click', function () {
-      if (window.game) this.hidden = true;
-    });
-    window.addEventListener('error', function (e) {
-      // Only scripts and script errors; a missing font stylesheet is harmless.
-      if (e.target && e.target.tagName && e.target.tagName !== 'SCRIPT') return;
-      if (!window.game) window.showBootError('The game failed to load: ' + (e.message || 'a script could not be loaded') + '. Try reloading the page.');
-    }, true);
-    setTimeout(function () {
-      if (!window.game && document.getElementById('boot-error').hidden) {
-        window.showBootError('The game is taking too long to load. If you are on a school or work network, it may be blocking the game files. Try reloading, or another network.');
-      }
-    }, 15000);
-  </script>
-  <script type="module" src="src/main.js"></script>
+  <div id="clock"></div>
+  <div id="zone">Palmera Bay</div>
+</div>
+<div class="hud" id="loot" style="display:none"></div>
+<div class="hud" id="prog"><span id="progl"></span><i><b id="progb"></b></i></div>
+<div class="hud" id="lookhint">Click the game to look around with your mouse · Esc to let go</div>
+<div id="wasted"></div>
+<div class="hud" id="obj"><span id="objtxt"></span><span id="timer"></span></div>
+<div class="hud bung" id="toast"></div>
+<div class="hud bung" id="big"></div>
+<div class="hud bung" id="area"></div>
+<div class="hud" id="hint"></div>
+<canvas class="hud" id="mini" width="380" height="380"></canvas>
+<div class="hud bung" id="spd">0<small>mph</small></div>
+<div class="hud bung" id="ammo" style="display:none">0<small>Bren</small></div>
+<div class="hud" id="radio"></div>
+<div id="bigmap"><canvas id="bigc" width="900" height="900"></canvas><div id="maphint">Click the map to set a GPS waypoint · click it again to clear · M to close</div></div>
+<div class="hud" id="gps"></div>
+<div id="phone"><div class="top"><span>Messages</span><span>now</span></div>
+  <div class="row"><div class="av"></div><div><div class="who"></div><div class="bub"></div></div></div>
+  <div class="pay"></div>
+  <div class="btns"><button id="phY"><kbd>Y</kbd> Accept</button><button id="phN"><kbd>N</kbd> Decline</button></div>
+  <div class="tm"><i></i></div>
+</div>
+
+<div id="touch">
+  <div id="stick"><i></i></div>
+  <div class="tb" id="tE" style="right:20px;bottom:150px">E</div>
+  <div class="tb" id="tSp" style="right:96px;bottom:110px">Drift</div>
+  <div class="tb" id="tH" style="right:20px;bottom:226px">Horn</div>
+  <div class="tb" id="tQ" style="right:96px;bottom:186px">Gun</div>
+</div>
+
+<div id="shop"><div class="card">
+  <h2 id="shopT" class="bung"></h2><p id="shopS"></p>
+  <div id="shopL"></div>
+  <button id="shopX">Close (Esc)</button>
+</div></div>
+
+<div id="arcade"><div class="cab">
+  <div class="marq">PIXEL PALACE</div>
+  <div class="arch"><b id="arcT"></b><span id="arcH"></span></div>
+  <canvas id="arcC" width="480" height="600"></canvas>
+  <div class="arcbar"><span id="arcS">Score 0</span><span id="arcB">Best 0</span><button id="arcX">Leave (Esc)</button></div>
+</div></div>
+
+<div id="pause"><div class="card">
+  <h2 class="bung" style="font-size:40px;margin:0">Paused</h2>
+  <button id="resume">Resume</button>
+</div></div>
+
+<div id="title">
+  <div class="tl">
+    <div class="over">Palmera Bay</div>
+    <h1><span>Great Thief</span><em>Adventure</em></h1>
+    <p class="tag">The city is wide open. Rob a bank, buy a villa, and keep the heat off your back.</p>
+    <nav id="menu">
+      <button id="play" class="primary sel">Play<small id="saveinfo"></small></button>
+      <button id="newgame" hidden>New game</button>
+      <button data-panel="pControls">Controls</button>
+      <button data-panel="pCredits">Credits</button>
+    </nav>
+  </div>
+  <div class="panel" id="pControls">
+    <h3>Controls</h3>
+    <div class="keys">
+      <kbd>W A S D</kbd><span>Move and drive</span>
+      <kbd>Mouse</kbd><span>Click the game, then look around</span>
+      <kbd>E</kbd><span>Tap: get in cars · Hold: shop, rob</span>
+      <kbd>Y / N</kbd><span>Accept or decline job texts</span>
+      <kbd>Shift</kbd><span>Sprint, or nitro in a car</span>
+      <kbd>Space</kbd><span>Handbrake drift</span>
+      <kbd>Q</kbd><span>Draw or holster the Bren</span>
+      <kbd>Hold click</kbd><span>Fire on foot (Space works too)</span>
+      <kbd>H</kbd><span>Horn</span>
+      <kbd>R</kbd><span>Change radio station</span>
+      <kbd>M</kbd><span>City map</span>
+      <kbd>P / Esc</kbd><span>Pause</span>
+    </div>
+  </div>
+  <div class="panel" id="pCredits">
+    <h3>Credits</h3>
+    <p class="credits">3D models from Sketchfab:<br><b>PS1 Police Car</b> by zufari4 (CC BY 4.0)<br><b>Old Rusty Car</b> by Renafox (CC BY-NC 4.0)<br><b>CCity Building Set 1</b> by Neberkenezer (CC BY 4.0)<br><b>20 NPC Characters Pack – Lowpoly</b> (CC BY 4.0)<br><b>the wharf – Lake Sea</b> by adventurer (CC BY 4.0)<br><b>Low-Poly Bren Gun</b> by TastyTony (CC BY 4.0)</p>
+  </div>
+  <div class="foot">
+    <span class="press"><kbd>Enter</kbd>Press to play</span>
+    <span class="tip" id="tip"></span>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/citykit.js"></script><script src="js/wharf.js"></script>
+<script src="js/palm.js"></script>
+<script src="js/world.js"></script>
+<script src="js/vehicles.js"></script>
+<script src="js/actors.js"></script>
+<script src="js/bus.js"></script><script src="js/rusty.js"></script><script src="js/policecar.js"></script><script src="js/npcs.js"></script>
+<script src="js/time.js"></script>
+<script src="js/crime.js"></script>
+<script src="js/shops.js"></script>
+<script src="js/gps.js"></script><script src="js/arcade.js"></script><script src="js/bren.js"></script><script src="js/weapons.js"></script>
+<script src="js/game.js"></script>
 </body>
 </html>

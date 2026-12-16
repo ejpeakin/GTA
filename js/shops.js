@@ -1,0 +1,167 @@
+// Great Thief Adventure — shopping: clothes, food, stores, banks, car dealer, Dex's mods, homes, businesses
+'use strict';
+(() => {
+const S = G.shops = { open: null };
+const W = G.world, V = G.veh, A = G.act, $ = id => document.getElementById(id);
+S.OUTFITS = [
+  { name: 'Sunset Tee', price: 0, shirt: '#ff5d4a', pants: '#24364a', cap: '#ffb547' },
+  { name: 'Beach Bum', price: 60, shirt: '#2ec4b6', pants: '#f4d35e', cap: '#ff9f1c' },
+  { name: 'Midnight', price: 150, shirt: '#22223b', pants: '#1b1b1b', cap: '#4a4e69' },
+  { name: 'Tracksuit', price: 220, shirt: '#3a86ff', pants: '#3a86ff', cap: '#ffffff' },
+  { name: 'Business', price: 400, shirt: '#f8f9fa', pants: '#2b2d42', cap: null },
+  { name: 'Gold Rush', price: 900, shirt: '#ffd166', pants: '#3d405b', cap: '#ffd166' },
+];
+const CARS = [['compact', 900], ['sedan', 1600], ['taxi', 1800], ['van', 2400], ['bus', 3500], ['muscle', 5000], ['sports', 10000], ['roadster', 16000], ['super', 28000]];
+const MODS = [
+  { id: 'engine', name: 'Engine tune', cost: [1000, 2500, 5000], desc: 'More top speed and acceleration' },
+  { id: 'armor', name: 'Armor plating', cost: [1200, 2800, 6000], desc: 'Less crash damage' },
+  { id: 'grip', name: 'Racing tires', cost: [800, 1800], desc: 'Better grip in corners' },
+  { id: 'nitro', name: 'Nitro kit', cost: [4000], desc: 'Hold Shift while driving for a boost' },
+];
+const FOOD = [['Taco', 8, 20], ['Burrito Grande', 25, 60], ['Family Feast', 60, 100]];
+
+const g = () => G.game;
+const heal = (n) => { const p = G.player; p.health = Math.min(100, p.health + n); };
+const pay = (cost) => { if (g().money < cost) { g().toast('Insufficient funds'); G.audio.sfx('fail'); return false; } g().addMoney(-cost); G.audio.sfx('cash'); return true; };
+
+// item rows: { name, desc, price (number or label), act, danger, off }
+const items = (pl) => {
+  const G2 = g(), p = G.player, out = [], night = G.tod.isNight();
+  if (pl.type === 'clothes') S.OUTFITS.forEach((o, i) => {
+    const own = G2.outfits.includes(i);
+    out.push({ name: o.name, desc: own ? (G2.outfit === i ? 'Wearing it' : 'In your closet') : 'New outfit', price: own ? 'Wear' : o.price, off: G2.outfit === i,
+      act: () => { if (!own && !pay(o.price)) return; if (!own) G2.outfits.push(i); G2.outfit = i; A.dress(p.m, o); g().toast(`Looking sharp in ${o.name}`); } });
+  });
+  if (pl.type === 'food') {
+    FOOD.forEach(([n, c, hp]) => out.push({ name: n, desc: `Restores ${hp} health`, price: c, act: () => { if (pay(c)) { heal(hp); g().toast('Delicious'); } } }));
+    bizRow(pl, out);
+  }
+  if (pl.type === 'store') {
+    out.push({ name: 'Chips and a soda', desc: 'Restores 15 health', price: 6, act: () => { if (pay(6)) heal(15); } });
+    out.push({ name: 'First aid kit', desc: 'Full health', price: 90, act: () => { if (pay(90)) heal(100); } });
+    out.push({ name: 'Rob the register', desc: night ? 'Quiet at night: smaller alarm' : 'The clerk will call the cops', price: 'Rob', danger: true, act: () => { S.close(); G.crime.start(pl); } });
+  }
+  if (pl.type === 'guns') {
+    const has = G.weapon.has();
+    out.push({ name: 'Bren gun', desc: has ? 'Yours. Q to draw it, hold the mouse button or Space to fire' : 'Light machine gun with 90 rounds. Q to draw it, hold the mouse button or Space to fire', price: has ? 'Owned' : 3000, off: has,
+      act: () => { if (!has && pay(3000)) { G.weapon.give(); S.close(); g().big('Bren gun', 'Press Q to draw it. Hold the mouse button or Space to fire'); } } });
+    out.push({ name: 'Ammo box', desc: has ? `90 rounds · you have ${(G2.ammo || 0) + G.weapon.mag}` : 'Buy the gun first', price: 80, off: !has, act: () => { if (pay(80)) G.weapon.addAmmo(90); } });
+    out.push({ name: 'First aid kit', desc: 'Full health', price: 90, act: () => { if (pay(90)) heal(100); } });
+  }
+  if (pl.type === 'arcade') {
+    for (const [k, gm] of Object.entries(G.arcade.GAMES)) {
+      const best = (G2.arcade && G2.arcade[k]) || 0;
+      out.push({ name: gm.name, desc: `${gm.desc} · Best ${best} · ${gm.target}+ wins ${G.fmt(gm.prize)}`, price: 'Play $5', act: () => { if (!pay(5)) return; S.close(); G.arcade.start(k); } });
+    }
+  }
+  if (pl.type === 'bank') {
+    out.push({ name: 'Crack the vault', desc: night ? 'After hours: slower to crack, alarm trips at the end, bigger haul' : 'Alarm goes off right away. Stay inside until it opens', price: 'Rob', danger: true, act: () => { S.close(); G.crime.start(pl); } });
+  }
+  if (pl.type === 'cars') CARS.forEach(([t, c]) => {
+    const d = V.TYPES[t];
+    out.push({ name: d.name, desc: `Top speed ${Math.round(d.top * 2.237)} mph. Delivered to the curb, yours to keep`, price: c, act: () => {
+      if (!pay(c)) return;
+      const sp = pl.spawn, color = G.pick(d.colors);
+      if (S.mine && V.list.includes(S.mine) && S.mine !== p.car) V.remove(S.mine);
+      const car = V.spawn(t, sp.x, sp.z, sp.h, { color }); car.parked = true; car.mine = true; S.mine = car;
+      G2.personal = { type: t, color }; S.close(); g().big('New ride!', `Your ${d.name} is waiting at the curb`);
+    } });
+  });
+  if (pl.type === 'mods') {
+    if (!p.car) out.push({ name: 'Bring a car', desc: 'Drive into the garage to tune it up', price: '', off: true, act: () => {} });
+    else {
+      MODS.forEach(m => {
+        const lv = G2.up[m.id] || 0, max = m.cost.length, c = m.cost[lv];
+        out.push({ name: `${m.name}${max > 1 ? ` (level ${Math.min(lv + 1, max)} of ${max})` : ''}`, desc: lv >= max ? 'Fully upgraded' : m.desc, price: lv >= max ? 'Owned' : c, off: lv >= max,
+          act: () => { if (lv < max && pay(c)) { G2.up[m.id] = lv + 1; g().toast(`${m.name} installed`); } } });
+      });
+      out.push({ name: 'Repair', desc: `Condition ${Math.round(p.car.health)}%`, price: 60, off: p.car.health >= 100, act: () => { if (pay(60)) { p.car.health = 100; p.car.burn = 0; } } });
+    }
+  }
+  if (pl.type === 'home') {
+    if (!G2.owned[pl.name]) out.push({ name: `Buy ${pl.name}`, desc: 'Safehouse: stash loot here, sleep to skip time and heal, your own car parks out front', price: pl.price, act: () => { if (pay(pl.price)) { G2.owned[pl.name] = true; g().big('Home sweet home', pl.name + ' is yours'); } } });
+    else [['Sleep until morning', 7], ['Sleep until evening', 19], ['Sleep until midnight', 0]].forEach(([n, h]) => out.push({ name: n, desc: 'Full health, heat cleared', price: 'Sleep', act: () => { if (g().heat) { g().toast('Lose the cops first'); return; } G.tod.set(h); heal(100); S.close(); g().big('Rise and shine', G.tod.clock()); } }));
+  }
+  if (pl.type === 'biz') {
+    bizRow(pl, out);
+    if (G2.owned[pl.name] && p.car) out.push({ name: 'Free wash and repair', desc: 'Perk of the owner', price: 'Free', act: () => { p.car.health = 100; p.car.burn = 0; g().toast('Squeaky clean'); } });
+  }
+  return out;
+};
+const bizRow = (pl, out) => {
+  if (g().owned[pl.name]) out.push({ name: 'You own this business', desc: `Pays you ${G.fmt(pl.income)} every midnight`, price: 'Owned', off: true, act: () => {} });
+  else out.push({ name: `Buy ${pl.name}`, desc: `Earns ${G.fmt(pl.income)} every day at midnight`, price: pl.price, act: () => { if (pay(pl.price)) { g().owned[pl.name] = true; g().big('Business owner', `${pl.name} now pays you daily`); } } });
+};
+
+// anything with a price goes through checkout first
+const pick = (r) => { if (typeof r.price === 'number' && r.price > 0) { S.checkout = r; render(); const f = $('shopL').querySelector('button:not(:disabled)'); f && f.focus(); } else { r.act(); if (S.open) render(); g().save(); } };
+const buy = () => {
+  const r = S.checkout; if (!r) return;
+  if (g().money < r.price) { g().toast('Insufficient funds'); G.audio.sfx('fail'); return; }
+  S.checkout = null; const before = g().money; r.act();
+  if (g().money < before) g().toast(`Purchased: ${r.name}`);
+  if (S.open) { render(); const f = $('shopL').querySelector('button:not(:disabled)'); f && f.focus(); } g().save();
+};
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const renderCheckout = (r) => {
+  const list = $('shopL'), cash = g().money, short = r.price - cash;
+  const box = el('div', 'checkout');
+  box.append(el('h3', null, 'Checkout'), el('div', 'co-name', r.name), el('small', null, r.desc));
+  const line = (a, b, cls) => { const d = el('div', 'co-line' + (cls ? ' ' + cls : '')); d.append(el('span', null, a), el('b', null, b)); return d; };
+  box.append(line('Price', G.fmt(r.price)), line('Your cash', G.fmt(cash)));
+  if (short > 0) box.append(line('Insufficient funds', `need ${G.fmt(short)} more`, 'bad'));
+  else box.append(line('After purchase', G.fmt(cash - r.price), 'total'));
+  const ok = el('button', 'co-buy', short > 0 ? 'Insufficient funds' : `Confirm purchase · ${G.fmt(r.price)}`); ok.disabled = short > 0; ok.onclick = buy;
+  const back = el('button', 'co-back', 'Back'); back.onclick = () => { S.checkout = null; render(); };
+  box.append(ok, back); list.appendChild(box);
+};
+const render = () => {
+  const pl = S.open, rows = items(pl);
+  $('shopT').textContent = pl.name;
+  $('shopS').textContent = `Cash ${G.fmt(g().money)}${G.crime.loot ? ` · Loot ${G.fmt(G.crime.loot)}` : ''}`;
+  const list = $('shopL'); list.textContent = '';
+  if (S.checkout) { renderCheckout(S.checkout); S.rows = []; return; }
+  rows.forEach((r, i) => {
+    const b = document.createElement('button'); b.className = 'item' + (r.danger ? ' danger' : ''); b.disabled = !!r.off;
+    const t = document.createElement('span'); t.textContent = `${i + 1}. ${r.name}`; const sm = document.createElement('small'); sm.textContent = r.desc; t.appendChild(sm);
+    const pr = document.createElement('b'); pr.textContent = typeof r.price === 'number' ? G.fmt(r.price) : r.price;
+    b.append(t, pr); b.onclick = () => pick(r);
+    list.appendChild(b);
+  });
+  S.rows = rows;
+};
+S.openPlace = (pl) => {
+  S.open = pl; S.checkout = null; g().paused = true; try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
+  $('shop').style.display = 'grid'; render();
+  const f = $('shopL').querySelector('button:not(:disabled)'); f && f.focus();
+};
+S.back = () => { if (S.checkout) { S.checkout = null; render(); const f = $('shopL').querySelector('button:not(:disabled)'); f && f.focus(); } else S.close(); };
+S.close = () => { if (!S.open) return; S.open = null; S.checkout = null; $('shop').style.display = 'none'; g().paused = false; g().resume(); };
+S.key = (code) => {
+  if (S.checkout) { if (code === 'Enter' || code === 'NumpadEnter' || code === 'KeyY') { if (document.activeElement && document.activeElement.classList.contains('co-back')) return; buy(); } }
+  const n = parseInt(code.replace('Digit', ''), 10);
+  if (!S.checkout && n >= 1 && n <= 9 && S.rows[n - 1] && !S.rows[n - 1].off) pick(S.rows[n - 1]);
+  if (code === 'ArrowDown' || code === 'ArrowUp') {
+    const bs = [...$('shopL').querySelectorAll('button:not(:disabled)')], i = bs.indexOf(document.activeElement);
+    const nx = bs[(i + (code === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length]; nx && nx.focus();
+  }
+};
+$('shopX').onclick = () => S.close();
+// nearest place the player can use right now
+S.near = () => {
+  const p = G.player, px = p.car ? p.car.x : p.x, pz = p.car ? p.car.z : p.z;
+  for (const pl of W.places) {
+    const r = pl.type === 'mods' ? 6 : pl.r + 1;
+    if (G.d2(px, pz, pl.x, pl.z) > r * r) continue;
+    if (p.car && pl.type !== 'mods' && pl.type !== 'biz') continue;
+    return pl;
+  }
+  return null;
+};
+S.label = (pl) => ({ bank: 'rob the bank', store: 'shop or rob', clothes: 'buy clothes', cars: 'buy a car', mods: 'upgrade your ride', food: 'grab food', home: G.game.owned[pl.name] ? 'sleep' : 'view the property', biz: 'view the business', guns: 'buy a gun', arcade: 'play games' }[pl.type]);
+S.spawnPersonal = () => {
+  const pc = g().personal; if (!pc || (S.mine && V.list.includes(S.mine))) return;
+  const home = W.places.find(p => p.type === 'home' && g().owned[p.name]) || W.specials.garage;
+  const c = V.spawn(pc.type, home.x + 7, home.z + 9, Math.PI / 2, { color: pc.color }); c.parked = true; c.mine = true; S.mine = c;
+};
+})();

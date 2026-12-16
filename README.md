@@ -1,18 +1,17 @@
-# Blockcraft
+# Great Thief Adventure
 
-A Minecraft-style voxel sandbox that runs in the browser, including the content of the
-**Wilderness Bound** game drop (Minecraft 26.3): Dappled Forests, poplar trees, shelf
-mushrooms, abandoned camps, explorer maps, straw beds, cushions, and 16-color wool and
-concrete with slabs and stairs.
+A cartoony open-city crime game that runs in the browser, set in the sunny coastal city of
+**Palmera Bay**. Steal cars, take jobs that come in as phone texts, rob banks, dodge the
+police, shop for cars and clothes, and play games at the Pixel Palace arcade, all on a
+day and night cycle.
 
-Plain JavaScript modules and [three.js](https://threejs.org) (r160, bundled in
-`src/lib` so no CDN is needed). No build step and no asset files: every texture, icon,
-model and sound is generated in code.
-It is a fan project and isn't affiliated with Mojang or Microsoft.
+Plain JavaScript and [three.js](https://threejs.org) (r128, loaded from cdnjs). There is no
+build step.
 
 ## Running it
 
-ES modules must be served over HTTP, so opening `index.html` from disk will not work:
+The game loads its textures over HTTP, so serve the folder instead of opening `index.html`
+from disk:
 
 ```bash
 npm start        # then open http://localhost:8080
@@ -20,108 +19,51 @@ npm start        # then open http://localhost:8080
 # or any static server, e.g. python3 -m http.server 8080
 ```
 
-The pixel fonts come
-from Google Fonts (it falls back to a monospace font offline). You need a keyboard and
-mouse, and a browser with WebGL 2.
+You need a browser with WebGL. A keyboard and mouse work best; touch screens get on-screen
+buttons.
 
 ## Controls
 
 | Key | Action |
 | --- | --- |
-| W A S D | Move (double-tap W, or hold R or Ctrl, to sprint) |
-| Space | Jump, swim up; creative: double-tap to fly |
-| Shift | Sneak (won't walk off edges), fly down, stand up from a cushion |
-| Left mouse | Mine, attack |
-| Right mouse | Place, use, eat (hold), sit on cushions, sleep in straw beds |
-| Middle mouse | Pick block (creative) |
-| 1–9 / wheel | Hotbar |
-| E | Inventory |
-| Q / Shift+Q | Drop one / drop stack |
-| M | Map |
-| F3 | Debug info |
-| F1 | Hide HUD |
-| Esc | Pause, close screens |
+| W A S D | Move and drive |
+| Mouse | Click the game, then look around |
+| E | Tap: get in cars · Hold: shop, rob |
+| Y / N | Accept or decline job texts |
+| Shift | Sprint, or nitro in a car |
+| Space | Handbrake drift |
+| Q | Draw or holster the Bren |
+| Hold click | Fire on foot (Space works too) |
+| H | Horn |
+| R | Change radio station |
+| M | City map (click it to set a GPS waypoint) |
+| P / Esc | Pause |
 
-Inventory screens work like Minecraft's: click to pick up or drop a stack, right-click
-to split or place one, Shift-click to move between sections or craft everything you
-can, and click outside the window to throw the held stack.
+Progress saves automatically in the browser.
 
-## What's in it
+## Layout
 
-- **World**: infinite seeded terrain in 16×128×16 chunks streamed around you; oceans,
-  beaches, plains, forests, deserts, taiga, snowy plains, frozen oceans and mountains;
-  spaghetti and cheese caves with lava below y 10; coal, iron, gold and diamond ores;
-  oak, birch and spruce trees, cacti, flowers and grass.
-- **Rendering**: per-chunk meshes with face culling, smooth lighting and ambient
-  occlusion; flood-filled sky and block light (torches, glowstone, lava, campfires and
-  lit furnaces glow); a day/night cycle with a sky gradient, sunsets, sun, moon, stars
-  and drifting clouds; animated water and lava; distance and underwater fog.
-- **Blocks with rules**: water and lava flow and level out, water sources refill between
-  two sources, lava and water make obsidian or cobblestone, sand and gravel fall, plants
-  and torches need support, saplings grow into trees.
-- **Survival**: health, hunger with saturation, air underwater, fall damage, lava,
-  cactus, drowning and starvation; tools with tiers, speeds and durability; 100+ crafting
-  recipes on a 2×2 or 3×3 grid; furnace smelting with fuel; chests; TNT.
-- **Mobs**: pigs and sheep by day; zombies (burn in sunlight) and creepers (they swell,
-  hiss and explode) wherever it's dark.
-- **Creative**: flying, instant breaking and a searchable palette of every item.
-- **Saving**: worlds are stored in `localStorage` as edits on top of the seed. Several
-  worlds can be kept; the game autosaves every 30 seconds, on pause and when you leave.
+| Path | What it holds |
+| --- | --- |
+| `index.html` | Page, HUD, title screen and styles |
+| `js/core.js` | Shared helpers, input, audio and radio |
+| `js/world.js` | City layout, districts, buildings, roads, palms and lamps |
+| `js/game.js` | Main loop, player, police, jobs, phone, map and saving |
+| `js/vehicles.js`, `js/actors.js` | Cars and driving, pedestrians and police |
+| `js/shops.js`, `js/arcade.js` | Shops with checkout, and the arcade games |
+| `js/crime.js`, `js/weapons.js`, `js/gps.js`, `js/time.js` | Robberies, the gun, GPS routes, day and night |
+| `js/citykit.js`, `js/npcs.js`, `js/bus.js`, `js/rusty.js`, `js/policecar.js`, `js/wharf.js`, `js/bren.js`, `js/palm.js` | 3D model data |
+| `img/` | Model textures |
 
-### Wilderness Bound
+## Credits
 
-- **Dappled Forest**: an autumn biome that generates between the cold biomes and the
-  temperate ones. Tall, slender **poplar trees** in red, orange and yellow drop leaves
-  that drift down around you, and fallen poplar logs lie on the ground.
-- **Poplar wood set**: logs (they can be placed sideways), planks, slabs, stairs, fences
-  and saplings that grow into any of the three colors.
-- **Shelf mushrooms** grow on living and fallen poplar trunks in a small and a large size
-  (large ones drop two). Small ones you place on a log side grow large over time. Use
-  them with a bowl for mushroom stew, or as brown dye.
-- **Red shrubs** dot the forest floor (and make red dye).
-- **Abandoned camps**: a poplar ringed by fences, two A-frame tents with straw beds, a
-  campfire circled by cushions, barrels of supplies and a chest that always holds an
-  **explorer map** pointing to the next camp. Camps are most common in Dappled Forests.
-- **Straw beds** let you sleep through the night once and set your respawn point, then
-  crumble. Craft them from straw (from tall grass) and planks.
-- **Cushions** in 16 colors: right-click to sit, Shift to get up.
-- **Campfires** give light and smoke, and cook raw meat you put on them.
-- **16-color wool and concrete**, each with slabs and stairs. Dyes come from flowers,
-  red shrubs, shelf mushrooms, smelted cactus and coal; eight white wool or concrete
-  around a dye colors them.
-- **Map screen** (M or use a map): the land you've explored, drawn from the real blocks
-  once loaded, with zoom, coordinates, your position and heading, spawn, camps you've
-  found and explorer-map targets.
+3D models from Sketchfab, each under its own license:
 
-Stairs are bottom-half only (no upside-down placement), and colors without a natural dye
-source in this game are available in creative mode.
+- **PS1 Police Car** by zufari4 (CC BY 4.0)
+- **Old Rusty Car** by Renafox (CC BY-NC 4.0)
+- **CCity Building Set 1** by Neberkenezer (CC BY 4.0)
+- **20 NPC Characters Pack – Lowpoly** (CC BY 4.0)
+- **the wharf – Lake Sea** by adventurer (CC BY 4.0)
+- **Low-Poly Bren Gun** by TastyTony (CC BY 4.0)
 
-## Code layout
-
-```
-index.html, style.css     Page shell, HUD and menus
-server.js                 Zero-dependency static dev server
-src/
-  main.js                 Entry point (exposes window.game)
-  game.js                 Loop, chunk streaming, saving, sleeping, glue
-  blocks.js               Block registry, shapes and per-block lookup tables
-  items.js                Items, tools, food, recipes, smelting, mining rules
-  textures.js             Procedural pixel art, texture array, item and block icons
-  worldgen.js             Terrain, biomes, caves, ores, trees, abandoned camps, loot
-  world.js                Chunks, edits, fluids, gravity, growth, furnaces and chests
-  mesher.js               Lighting flood fill and chunk geometry
-  renderer.js             Chunk shader and meshes, selection, cracks, particles
-  sky.js                  Day/night sky, sun, moon, stars, clouds
-  physics.js              Swept AABB collision, step-up, raycasting
-  player.js               Movement, vitals, mining, placing, using
-  entities.js             Items, falling blocks, TNT, mobs, spawning, explosions
-  viewmodel.js            First-person hand and held item
-  inventory.js            Stacks and Minecraft click rules
-  ui.js                   HUD, container screens, map, menus
-  input.js, audio.js      Keyboard/mouse with pointer lock; procedural sound
-```
-
-`window.game` is available in the console, for example
-`game.player.inventory.add({ id: 'diamond', count: 64 })` or `game.world.time = 13000`
-(night). Blocks are appended to `DEFS` in `blocks.js` in order because their numeric ids
-are part of the save format.
+The bus and palm tree models were supplied for the project.

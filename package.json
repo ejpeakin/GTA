@@ -1,7 +1,7 @@
 {
-  "name": "blockcraft",
+  "name": "great-thief-adventure",
   "version": "1.0.0",
-  "description": "Minecraft-style voxel sandbox for the browser, with the Wilderness Bound update, built with three.js.",
+  "description": "Cartoony open-city crime game for the browser, built with three.js.",
   "private": true,
   "type": "module",
   "scripts": {

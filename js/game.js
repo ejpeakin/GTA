@@ -1,0 +1,699 @@
+// Great Thief Adventure — game loop, camera, police heat, jobs, HUD
+'use strict';
+(() => {
+const $ = id => document.getElementById(id);
+const W = G.world, V = G.veh, A = G.act;
+const game = G.game = { money: 0, heat: 0, heatT: 0, unseen: 0, paused: true, started: false, job: null, jobsDone: 0, over: 0, msgT: 0, toastT: 0, radioT: 0, up: {}, owned: {}, outfits: [0], outfit: 0, personal: null, nitro: 1, stamina: 100, slow: 1 };
+G.time = 0; G.shake = 0;
+
+// ---------- renderer / scene ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); G.renderer = renderer;
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+$('game').appendChild(renderer.domElement);
+const scene = G.scene = new THREE.Scene();
+const sky = document.createElement('canvas'); sky.width = 2; sky.height = 256;
+{ const g = sky.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#4fa3d9'); gr.addColorStop(0.55, '#ffd29a'); gr.addColorStop(1, '#ffb27a'); g.fillStyle = gr; g.fillRect(0, 0, 2, 256); }
+scene.background = new THREE.CanvasTexture(sky);
+scene.fog = new THREE.Fog(0xffcf9e, 160, 520);
+const camera = G.camera = new THREE.PerspectiveCamera(62, 1, 0.5, 1600);
+const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x8a7a5e, 0.62); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffe2b8, 0.78);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 400 });
+sun.shadow.bias = -0.0006; scene.add(sun); scene.add(sun.target);
+let viewW = 0, viewH = 0;
+// match the drawing buffer to the canvas's real on-screen size (checked every frame, not only on resize events)
+const resize = () => {
+  const el = renderer.domElement, w = el.clientWidth || innerWidth, h = el.clientHeight || innerHeight;
+  if (!w || !h || (w === viewW && h === viewH)) return;
+  viewW = w; viewH = h; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+};
+addEventListener('resize', resize); resize();
+
+W.build(scene);
+V.fx.init();
+G.tod.init(scene, hemi, sun);
+
+// ---------- markers ----------
+const markers = [];
+const mkMarker = (x, z, color, r = 2.2) => {
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 3, 24, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+  ring.position.y = 1.5; g.add(ring);
+  const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.4, 4), new THREE.MeshBasicMaterial({ color })); arrow.rotation.x = Math.PI; arrow.position.y = 5; g.add(arrow);
+  g.position.set(x, 0.2, z); scene.add(g);
+  const m = { g, arrow, x, z, r, color }; markers.push(m); return m;
+};
+const rmMarker = m => { if (!m) return; scene.remove(m.g); markers.splice(markers.indexOf(m), 1); };
+
+// ---------- pickups ----------
+const pickups = [];
+const cashGeo = new THREE.BoxGeometry(0.9, 0.45, 0.5), cashMat = new THREE.MeshLambertMaterial({ color: 0x3ccf6e, emissive: 0x0f5a28 });
+const heartGeo = new THREE.OctahedronGeometry(0.5), heartMat = new THREE.MeshLambertMaterial({ color: 0xff4d6d, emissive: 0x6a0f20 });
+const spawnPickup = (kind) => {
+  const s = W.sidewalkPoint(); const m = new THREE.Mesh(kind === 'cash' ? cashGeo : heartGeo, kind === 'cash' ? cashMat : heartMat);
+  m.position.set(s.x, 1, s.z); m.castShadow = true; scene.add(m); pickups.push({ kind, m, x: s.x, z: s.z, v: kind === 'cash' ? 50 + Math.floor(Math.random() * 6) * 25 : 35 });
+};
+for (let i = 0; i < 10; i++) spawnPickup('heart');
+
+// ---------- jobs ----------
+const JOBS = [
+  { title: 'Hot Pizza', give: 'Deliver a pizza before it gets cold.', kind: 'deliver', pay: 250, time: 1.15 },
+  { title: 'Lost Luggage', give: 'A tourist left a suitcase in your car. Return it to the hotel.', kind: 'deliver', pay: 300, time: 1.0 },
+  { title: 'Getaway Driver', give: 'Pick up the crew, then lose the cops.', kind: 'getaway', pay: 700 },
+  { title: 'Fast Fare', give: 'A passenger is late for a flight. Step on it!', kind: 'deliver', pay: 400, time: 0.85 },
+  { title: 'Car Collector', give: 'Bring any Viento GT sports car to Dex\'s Garage.', kind: 'collect', pay: 900, want: 'sports' },
+  { title: 'Hot Laps', give: 'Hit every checkpoint before the clock runs out.', kind: 'race', pay: 550 },
+];
+const TEXTS = [
+  { from: "Luigi's Pizza", c: '#e63946', msg: "Big order and my driver quit. Get this pie across town before it's cold?" },
+  { from: 'Bayview Hotel', c: '#2a9d8f', msg: 'A guest left a suitcase in a cab. Could you bring it back to us? We tip well.' },
+  { from: 'Vinnie', c: '#6d597a', msg: "Crew needs a wheelman. Pick 'em up, shake the cops, drop 'em at Dex's. Easy money." },
+  { from: 'Sunny Cab Dispatch', c: '#f4a261', msg: "Passenger's about to miss a flight. Can you step on it?" },
+  { from: 'Dex', c: '#1d7a6b', msg: 'Got a buyer for a Viento GT. Find one and bring it to the garage, I pay top dollar.' },
+  { from: 'Rosa', c: '#ff5d8f', msg: 'Street race tonight. Hit every checkpoint before the clock runs out. You in?' },
+];
+game.done = {};
+const showJobs = () => { if (JOBS.every((j, k) => game.done[k])) { game.done = {}; game.replay = true; } };
+// ---------- phone: job offers by text ----------
+const phone = { offer: null, wait: 10, skip: -1 };
+const nextOffer = () => {
+  const open = JOBS.map((j, k) => k).filter(k => !game.done[k]);
+  const pick = open.filter(k => k !== phone.skip);
+  return (pick.length ? pick : open)[0];
+};
+const showPhone = (k) => {
+  const T = TEXTS[k], J = JOBS[k], el = $('phone');
+  phone.offer = { k, t: 25 };
+  el.querySelector('.av').textContent = T.from[0]; el.querySelector('.av').style.background = T.c;
+  el.querySelector('.who').textContent = T.from; el.querySelector('.bub').textContent = T.msg;
+  el.querySelector('.pay').textContent = `${J.title} · pays ${G.fmt(J.pay)}`;
+  el.classList.add('on');
+  if (G.audio.on) { G.audio.tone(1318, 0.09, 'sine', 0.12); G.audio.tone(1760, 0.14, 'sine', 0.1, 0, 0.11); }
+};
+const hidePhone = (wait) => { phone.offer = null; phone.wait = wait; $('phone').classList.remove('on'); };
+const acceptOffer = () => { const o = phone.offer; if (!o || game.job) return; hidePhone(20); startJob(o.k); };
+const declineOffer = () => { const o = phone.offer; if (!o) return; phone.skip = o.k; hidePhone(30); toast('Declined'); };
+const updatePhone = (dt) => {
+  if (phone.offer) {
+    phone.offer.t -= dt; $('phone').querySelector('.tm i').style.width = Math.max(0, phone.offer.t / 25 * 100) + '%';
+    if (G.hit('KeyY')) acceptOffer(); else if (G.hit('KeyN')) declineOffer();
+    else if (phone.offer.t <= 0 || game.job || game.over > 0) { phone.skip = phone.offer.k; hidePhone(25); }
+    return;
+  }
+  if (game.job || game.heat > 0 || game.over > 0 || G.crime.job || G.shops.open || G.arcade.open) return;
+  phone.wait -= dt;
+  if (phone.wait <= 0) showPhone(nextOffer());
+};
+$('phY').onclick = acceptOffer; $('phN').onclick = declineOffer;
+const roadPoint = (minD, maxD, fx, fz) => {
+  for (let t = 0; t < 200; t++) {
+    const i = Math.floor(Math.random() * W.N), j = Math.floor(Math.random() * (W.N - 1)), along = Math.random() < 0.5;
+    const x = along ? (j + 0.5) * W.CELL : i * W.CELL + 5.2, z = along ? i * W.CELL + 5.2 : (j + 0.5) * W.CELL;
+    const d = Math.hypot(x - fx, z - fz); if (d > minD && d < maxD) return { x, z };
+  }
+  return { x: W.SIZE / 2, z: W.SIZE / 2 };
+};
+const startJob = (k) => {
+  const def = JOBS[k], pl = G.player, px = pl.car ? pl.car.x : pl.x, pz = pl.car ? pl.car.z : pl.z;
+  const job = game.job = { def, k, stage: 0, t: 0 };
+  if (def.kind === 'deliver') { const p = roadPoint(250, 520, px, pz); job.dest = mkMarker(p.x, p.z, 0x3ccf6e, 3); job.t = Math.round(Math.hypot(p.x - px, p.z - pz) / 9 * def.time + 12); }
+  if (def.kind === 'getaway') { const p = roadPoint(120, 260, px, pz); job.dest = mkMarker(p.x, p.z, 0x5ab0ff, 3); }
+  if (def.kind === 'collect') { job.dest = mkMarker(W.specials.garage.x, W.specials.garage.z, 0x3ccf6e, 4); const s = roadPoint(60, 140, px, pz); const c = V.spawn('sports', s.x, s.z, Math.random() * 6); c.parked = true; }
+  if (def.kind === 'race') { job.cps = []; let fx = px, fz = pz; for (let n = 0; n < 6; n++) { const p = roadPoint(110, 190, fx, fz); job.cps.push(p); fx = p.x; fz = p.z; } job.dest = mkMarker(job.cps[0].x, job.cps[0].z, 0xff5d4a, 4); job.t = 75; }
+  big(def.title, def.give); G.audio.sfx('job');
+};
+const endJob = (ok, msg) => {
+  const j = game.job; if (!j) return;
+  rmMarker(j.dest); game.job = null;
+  if (ok) game.done[j.k] = true;
+  const left = JOBS.filter((x, k) => !game.done[k]).length;
+  showJobs();
+  if (ok && !left) toast('Every job done! Your contacts will text you for replays');
+  phone.skip = j.k; phone.wait = ok ? 15 : 25;
+  if (ok) { addMoney(j.def.pay); game.jobsDone++; big('Job done!', `${msg || j.def.title} · +${G.fmt(j.def.pay)}`); G.audio.sfx('job'); }
+  else { big('Job failed', msg); G.audio.sfx('fail'); }
+  save();
+};
+const updateJob = (dt) => {
+  const j = game.job; if (!j) return;
+  const pl = G.player, car = pl.car, px = car ? car.x : pl.x, pz = car ? car.z : pl.z;
+  const at = m => m && G.d2(px, pz, m.x, m.z) < (m.r + 1.5) ** 2;
+  if (j.t) { j.t -= dt; if (j.t <= 0) return endJob(false, 'Out of time.'); }
+  const d = j.def;
+  if (d.kind === 'deliver') {
+    objective(`Get to the <b>green marker</b>${car ? '' : ' (a car would help)'}`);
+    if (at(j.dest)) endJob(true, 'Delivered');
+  } else if (d.kind === 'getaway') {
+    if (j.stage === 0) { objective('Drive to the <b>blue marker</b> to pick up the crew'); if (at(j.dest) && car) { j.stage = 1; rmMarker(j.dest); j.dest = null; setHeat(Math.max(game.heat, 2)); toast('Crew aboard: lose the cops!'); } }
+    else if (j.stage === 1) { objective('Lose the cops'); if (game.heat === 0) { j.stage = 2; j.dest = mkMarker(W.specials.garage.x, W.specials.garage.z, 0x3ccf6e, 4); } }
+    else { objective('Drop the crew at <b>Dex\'s Garage</b>'); if (at(j.dest)) endJob(true, 'Clean getaway'); }
+    if (!car && j.stage > 0) endJob(false, 'You ditched the crew.');
+  } else if (d.kind === 'collect') {
+    objective(`Bring a <b>Viento GT</b> to Dex's Garage${car && car.type === 'sports' ? ` · condition ${Math.round(car.health)}%` : ''}`);
+    if (at(j.dest) && car && car.type === 'sports') { endJob(true, 'Nice wheels'); car.driver = null; G.player.car = null; exitCar(car, true); V.remove(car); }
+  } else if (d.kind === 'race') {
+    objective(`Checkpoint <b>${j.stage + 1} / ${j.cps.length}</b>`);
+    if (at(j.dest)) {
+      j.stage++; rmMarker(j.dest); G.audio.sfx('cash');
+      if (j.stage >= j.cps.length) { j.dest = null; return endJob(true, `Finished with ${Math.ceil(j.t)}s to spare`); }
+      j.dest = mkMarker(j.cps[j.stage].x, j.cps[j.stage].z, 0xff5d4a, 4); j.t += 6;
+    }
+  }
+};
+
+// ---------- HUD helpers ----------
+const objective = html => { $('obj').style.display = 'block'; if ($('objtxt').innerHTML !== html) $('objtxt').innerHTML = html; $('timer').textContent = game.job && game.job.t ? Math.ceil(game.job.t) + 's' : ''; };
+const toast = t => { $('toast').textContent = t; game.toastT = 2.5; };
+const AREA_SUB = { 'The Hood': 'brick walk-ups, pawn shops and ball courts', 'Downtown': 'glass towers and big money', 'Midtown': 'offices, traffic and Dex\'s Garage', 'The Docks': 'warehouses on the bay', 'Market District': 'shops, offices and busy sidewalks', 'Ocean Drive': 'condos by the sand', 'Palm Heights': 'quiet streets out of town', 'Palmera Lake': 'docks and still water', 'Sunset Beach': 'sand, surf and tacos', 'Bayside Promenade': 'palms along the bay', 'Harbor Line': 'the edge of the bay' };
+const big = (t, sub = '') => { const b = $('big'); b.textContent = t; if (sub) { const s = document.createElement('small'); s.textContent = sub; b.appendChild(s); } b.style.opacity = 1; game.msgT = 3; };
+const addMoney = v => { game.money = Math.max(0, game.money + v); };
+const bagGeo = new THREE.BoxGeometry(0.8, 0.8, 0.8), bagMat = new THREE.MeshLambertMaterial({ color: 0xd9b26a, emissive: 0x3a2a08 });
+game.dropCash = (x, z, v, loot) => { const m = new THREE.Mesh(bagGeo, bagMat); bagGeo.computeBoundingBox(); m.position.set(x, 0.2 - bagGeo.boundingBox.min.y, z); m.rotation.y = Math.random() * 6.28; m.castShadow = true; scene.add(m); pickups.push({ kind: 'cash', m, x, z, v, temp: true, loot }); };
+game.newDay = () => {
+  let inc = 0; for (const pl of W.places) if (pl.income && game.owned[pl.name]) inc += pl.income;
+  if (inc) { addMoney(inc); toast(`Business income +${G.fmt(inc)}`); G.audio.sfx('cash'); save(); }
+};
+const badge = '<svg viewBox="0 0 24 26"><path d="M12 1 22 5v7c0 7-5 11-10 13C7 23 2 19 2 12V5z" fill="#2a6bff" stroke="#fff" stroke-width="2"/><path d="m12 7 1.6 3.4 3.7.4-2.8 2.5.8 3.6-3.3-1.9-3.3 1.9.8-3.6-2.8-2.5 3.7-.4z" fill="#fff"/></svg>';
+$('heat').innerHTML = badge.repeat(5);
+const heatEls = [...$('heat').children];
+Object.assign(game, { toast: t => toast(t), big: (a, b) => big(a, b), addMoney: v => addMoney(v), setHeat: h => setHeat(h), save: () => save(), resume: () => { last = performance.now(); } });
+const setHeat = h => {
+  h = G.clamp(h, 0, 5);
+  if (h > game.heat) G.audio.sfx('heat');
+  if (h > 0 && game.heat === 0) game.dispatchT = h >= 3 ? 6 : 12 + Math.random() * 6; // time for the call to go out before a unit shows up
+  game.heat = h; game.unseen = 0;
+  heatEls.forEach((e, i) => e.classList.toggle('on', i < h));
+};
+game.crime = (kind) => {
+  if (kind === 'ped') { game.crimePts = (game.crimePts || 0) + 1; if ((game.heat < 1 && game.crimePts >= 2) || (game.heat >= 1 && game.crimePts % 4 === 0)) setHeat(game.heat + 1); }
+  else if (kind === 'cop') setHeat(Math.max(game.heat + 1, 2));
+  else if (kind === 'steal') { const p = G.player, wit = V.list.some(c => c.ai && c.ai.cop && G.d2(c.x, c.z, p.x, p.z) < 3600); if (wit || Math.random() < 0.35) setHeat(Math.max(game.heat, 1)); }
+  else if (kind === 'copcar') setHeat(Math.max(game.heat, 3));
+  else if (kind === 'boom') setHeat(game.heat + 1);
+};
+game.hurt = dmg => {
+  const p = G.player; p.health = Math.max(0, p.health - dmg);
+  if (p.health <= 0 && !game.over) gameOver('Wasted', 'Hospital bill: ' + G.fmt(Math.min(game.money, 250)), 'hospital');
+};
+
+// flying bits, sparks and a puff of dust where two things smash together
+const crashFx = (x, z, c, imp) => {
+  const n = Math.min(12, Math.round((imp - 5) * 0.7));
+  if (n > 0) V.fx.debris(x, 0.9, z, c.color || '#888888', n, Math.min(9, imp * 0.35));
+  for (let i = 0; i < Math.min(6, n); i++) V.fx.puff(x + (Math.random() - 0.5), 0.6 + Math.random() * 0.6, z + (Math.random() - 0.5), 0xffd27a, 1, 0.35, 2.5);
+  V.fx.puff(x, 0.6, z, 0xbdb6aa, 0, 1.6, 1);
+};
+
+// ---------- player / cars ----------
+const spawnAt = W.specials.garage;
+G.player = A.makePlayer(spawnAt.x, spawnAt.z + 8); G.player.h = 0;
+const enterCar = () => {
+  const p = G.player; let best = null, bd = 30;
+  for (const c of V.list) { const d = G.d2(c.x, c.z, p.x, p.z); if (d < bd && !c.dead) { bd = d; best = c; } }
+  if (!best) return;
+  const c = best;
+  if (c.npc) { // pull the driver out
+    const s = A.spawnPed(c.x + Math.cos(c.h) * 2, c.z - Math.sin(c.h) * 2); s.flee = 6; s.fx = p.x; s.fz = p.z;
+    if (c.type === 'police') game.crime('copcar'); else game.crime('steal');
+    A.scare(c.x, c.z, 20);
+  }
+  c.npc = false; c.ai = null; c.driver = 'player'; c.parked = false; c.siren = false;
+  p.car = c; p.m.root.visible = false; G.audio.sfx('door');
+  showRadio();
+  if (game.job && game.job.def.kind === 'collect' && c.type === 'sports') toast('That\'s the one. Take it to Dex\'s Garage.');
+};
+const exitCar = (c, silent) => {
+  const p = G.player;
+  p.x = c.x + Math.cos(c.h) * 2.2; p.z = c.z - Math.sin(c.h) * 2.2; p.h = c.h; p.vx = p.vz = 0;
+  W.collide(p, 0.4);
+  p.car = null; c.driver = null; c.parked = true; p.m.root.visible = true;
+  if (!silent) G.audio.sfx('door');
+};
+const showRadio = () => { const st = G.radio.stations[G.radio.idx]; $('radio').textContent = st.off ? 'Radio off' : `${st.name} · ${st.sub}`; $('radio').style.opacity = 1; game.radioT = 3; };
+
+// traffic & parked cars
+const parkSpots = [];
+for (let k = 0; k < W.N; k++) for (let s = 0; s < W.N - 1; s++) for (const side of [-1, 1]) {
+  if (Math.random() < 0.45) continue;
+  const t = s * W.CELL + 18 + Math.random() * (W.CELL - 36), c = k * W.CELL + side * 5.4;
+  parkSpots.push({ x: t, z: c, h: side > 0 ? Math.PI / 2 : -Math.PI / 2 }, { x: c, z: t + 3, h: side > 0 ? Math.PI : 0 });
+}
+for (const p of W.parking) parkSpots.push(p);
+parkSpots.forEach(s => { s.car = null; });
+const manageCars = () => {
+  const p = G.player, px = p.car ? p.car.x : p.x, pz = p.car ? p.car.z : p.z;
+  for (const s of parkSpots) {
+    const d = G.d2(s.x, s.z, px, pz);
+    if (!s.car && d < 110 * 110 && d > 40 * 40 && !s.used) { s.car = V.spawn(G.pick(V.trafficMix), s.x, s.z, s.h); s.car.parked = true; s.car.spot = s; }
+    else if (s.car && d > 150 * 150) { if (s.car.driver !== 'player' && V.list.includes(s.car)) V.remove(s.car); s.car = null; }
+  }
+  for (const c of V.list.slice()) {
+    if (c === p.car) continue;
+    const d = G.d2(c.x, c.z, px, pz);
+    if (c.spot && c.spot.car !== c) c.spot = null;
+    if (d > 190 * 190 && !c.spot && !c.mine && !c.keep) V.remove(c);
+  }
+  let traffic = V.list.filter(c => c.ai && !c.ai.cop).length, tries = 8;
+  while (traffic < 24 && tries-- > 0) {
+    const i = Math.floor(Math.random() * W.N), j = Math.floor(Math.random() * W.N), dir = G.pick([[1, 0], [0, 1], [-1, 0], [0, -1]]);
+    if (i + dir[0] < 0 || j + dir[1] < 0 || i + dir[0] >= W.N || j + dir[1] >= W.N) continue;
+    const x = i * W.CELL + dir[0] * 20 - dir[1] * 1.9, z = j * W.CELL + dir[1] * 20 + dir[0] * 1.9, d = Math.hypot(x - px, z - pz);
+    if (d < 70 || d > 170 || V.list.some(c => G.d2(c.x, c.z, x, z) < 100)) continue;
+    const c = V.spawn(G.pick(V.trafficMix), x, z, Math.atan2(dir[0], dir[1]), { npc: true });
+    c.ai = A.newTrafficAI(i, j, dir); c.ai.cruise = 10 + Math.random() * 4; c.vx = dir[0] * 8; c.vz = dir[1] * 8; traffic++;
+  }
+};
+const managePolice = (dt) => {
+  const p = G.player, px = p.car ? p.car.x : p.x, pz = p.car ? p.car.z : p.z;
+  const cops = V.list.filter(c => c.ai && c.ai.cop);
+  const want = [0, 1, 2, 3, 4, 6][game.heat] || 0;
+  if (game.dispatchT > 0) game.dispatchT -= dt;
+  else if (cops.length < want && Math.random() < dt * (0.25 + game.heat * 0.08)) {
+    const s = roadPoint(120, 180, px, pz);
+    const c = V.spawn('police', s.x, s.z, Math.atan2(px - s.x, pz - s.z), { npc: true }); c.ai = { cop: true }; c.siren = true;
+  }
+  let seen = false, seenCuff = false, nearest = 1e9;
+  for (const c of cops) {
+    const d = Math.hypot(c.x - px, c.z - pz); nearest = Math.min(nearest, d);
+    if (!game.heat) { c.siren = false; c.ai = A.trafficFromCar(c); continue; }
+    if (d < 55 && W.clearLine(c.x, c.z, px, pz)) seen = true;
+    if (!p.car && d < 12 && V.speed(c) < 4 && !c.dropped) { c.dropped = true; const cop = A.spawnPed(c.x + 2, c.z, { cop: true }); cop.car = c; }
+    if (d > 260) V.remove(c);
+  }
+  for (const cp of A.peds.filter(q => q.cop)) {
+    if (!game.heat || G.d2(cp.x, cp.z, px, pz) > 80 * 80) { A.removePed(cp); continue; }
+    if (cp.down <= 0 && !p.car && G.d2(cp.x, cp.z, px, pz) < 1.6) { game.cuff = (game.cuff || 0) + dt; seen = seenCuff = true; }
+  }
+  if (game.heat) {
+    if (seen || game.dispatchT > 0) game.unseen = 0; else game.unseen += dt;
+    $('heat').classList.toggle('blink', game.unseen > 1);
+    if (game.unseen > 4 + game.heat * 2) { setHeat(0); toast('You lost them'); if (G.audio.on) G.audio.tone(660, 0.3, 'triangle', 0.1); }
+    // arrest checks
+    const car = p.car;
+    if (car && V.speed(car) < 1.5 && cops.some(c => G.d2(c.x, c.z, car.x, car.z) < 36)) game.cuff = (game.cuff || 0) + dt;
+    else if (!car && cops.some(c => G.d2(c.x, c.z, px, pz) < 9 && V.speed(c) < 2)) game.cuff = (game.cuff || 0) + dt * 0.6;
+    else if (!seenCuff) game.cuff = Math.max(0, (game.cuff || 0) - dt * 1.5);
+    if (game.cuff > 4 && !game.over) gameOver('Arrested', 'Fine paid: ' + G.fmt(Math.min(game.money, 500)), 'police');
+  } else $('heat').classList.remove('blink');
+  G.audio.siren(game.heat ? G.clamp(1 - nearest / 120, 0, 1) : 0, G.time);
+};
+const gameOver = (title, sub, where) => {
+  game.over = 4; big(title, sub); G.audio.sfx('fail'); G.crime.lose();
+  game.overWhere = where; game.slow = 0.3;
+  $('wasted').className = title === 'Wasted' ? 'on' : 'on blue';
+};
+const respawn = () => {
+  cam.snap = true; game.slow = 1; $('wasted').className = '';
+  const p = G.player, s = W.specials[game.overWhere];
+  if (p.car) exitCar(p.car, true);
+  addMoney(-(game.overWhere === 'police' ? Math.min(game.money, 500) : Math.min(game.money, 250)));
+  p.x = s.x; p.z = s.z + 3; p.h = 0; p.health = 100; p.down = 0;
+  setHeat(0); if (game.job) endJob(false, 'The job fell through.');
+  for (const c of V.list.filter(c => c.ai && c.ai.cop)) V.remove(c);
+  game.cuff = 0; G.shops.spawnPersonal(); save();
+};
+
+// ---------- save ----------
+const saveData = () => ({ money: game.money, jobsDone: game.jobsDone, up: game.up, owned: game.owned, outfits: game.outfits, outfit: game.outfit, personal: game.personal, done: game.done, arcade: game.arcade, bren: game.bren, ammo: (game.ammo || 0) + G.weapon.mag, hour: G.tod.hour, day: G.tod.day });
+const save = () => { try { localStorage.setItem('sunset-hustle', JSON.stringify(saveData())); } catch (e) {} };
+const load = (data) => {
+  let d = data && data.money != null ? data : null;
+  if (!d) try { d = JSON.parse(localStorage.getItem('sunset-hustle') || 'null'); } catch (e) {}
+  if (d) {
+    game.money = d.money || 0; game.jobsDone = d.jobsDone || 0;
+    for (const k of ['up', 'owned', 'outfits', 'personal', 'done', 'arcade']) if (d[k]) game[k] = d[k];
+    if (d.bren) { game.bren = true; game.ammo = d.ammo || 0; G.weapon.mag = Math.min(G.weapon.MAG, game.ammo); game.ammo -= G.weapon.mag; }
+    game.outfit = d.outfit || 0; if (d.hour != null) { G.tod.hour = d.hour; G.tod.day = d.day || 1; G.tod.apply(true); }
+  }
+  A.dress(G.player.m, G.shops.OUTFITS[game.outfit] || G.shops.OUTFITS[0]);
+  showJobs();
+};
+window.claude?.hot?.snapshot?.(() => saveData());
+
+// ---------- camera ----------
+const cam = { yaw: 0, dist: 6.5, y: 3.4, drag: 0, snap: true, pitch: 0.3, lookT: 0, free: false };
+// distance along a ray from the player until it would enter a building (exact box test)
+const rayBox = (ox, oz, dx, dz, b, m) => {
+  let t0 = -Infinity, t1 = Infinity;
+  for (const [o, d, lo, hi] of [[ox, dx, b.x0 - m, b.x1 + m], [oz, dz, b.z0 - m, b.z1 + m]]) {
+    if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) return Infinity; continue; }
+    let a = (lo - o) / d, c = (hi - o) / d; if (a > c) [a, c] = [c, a];
+    t0 = Math.max(t0, a); t1 = Math.min(t1, c);
+  }
+  return t1 >= t0 && t1 > 0 ? Math.max(0, t0) : Infinity;
+};
+const camRay = (ox, oz, dx, dz, max) => {
+  const seen = new Set(); let hit = max;
+  for (let s = 0; s <= max + 6; s += 4) for (const b of W.near(ox + dx * s, oz + dz * s)) {
+    if (b.circle || seen.has(b)) continue; seen.add(b);
+    hit = Math.min(hit, rayBox(ox, oz, dx, dz, b, 0.35) - 0.25);
+  }
+  return Math.max(0.3, hit);
+};
+let dragging = false, lastX = 0, lastY = 0;
+const cv = renderer.domElement, locked = () => document.pointerLockElement === cv;
+const look = (dx, dy) => { cam.drag -= dx * 0.0042; cam.pitch = G.clamp(cam.pitch + dy * 0.003, 0.02, 1.15); cam.lookT = 2; cam.free = true; };
+cv.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+// click the game to steer the camera with the mouse (Esc gives the pointer back)
+cv.addEventListener('click', () => { if (!game.started || game.paused || locked()) return; try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} });
+addEventListener('pointerup', () => { dragging = false; });
+addEventListener('pointermove', e => {
+  if (locked()) look(e.movementX, e.movementY);
+  else if (dragging && e.pointerType !== 'touch') { look((e.clientX - lastX) * 1.6, (e.clientY - lastY) * 1.6); lastX = e.clientX; lastY = e.clientY; }
+});
+// two-finger swipe on a trackpad turns the camera too
+cv.addEventListener('wheel', e => { e.preventDefault(); if (game.started) look(e.deltaX * 0.9, e.deltaY * 0.6); }, { passive: false });
+document.addEventListener('pointerlockchange', () => { $('lookhint').style.display = locked() || !game.started ? 'none' : ''; });
+const updateCamera = (dt) => {
+  const p = G.player, car = p.car;
+  const tx = car ? car.x : p.x, tz = car ? car.z : p.z, sp = car ? V.speed(car) : 0;
+  const wantYaw = car ? car.h : p.h, k = Math.min(1, dt * 6);
+  cam.lookT = Math.max(0, cam.lookT - dt);
+  if (cam.snap) { cam.yaw = wantYaw; cam.drag = 0; }
+  else if (!car && cam.free) { cam.yaw += cam.drag; cam.drag = 0; } // on foot with a mouse: the camera stays where you aim it
+  else cam.yaw += G.angDiff(cam.yaw, wantYaw) * Math.min(1, dt * (car ? 3.2 : 2.2));
+  if (car && !dragging && cam.lookT <= 0) { cam.drag *= Math.pow(0.25, dt); cam.pitch = G.lerp(cam.pitch, 0.3, Math.min(1, dt)); }
+  const yaw = cam.yaw + cam.drag, dx = -Math.sin(yaw), dz = -Math.cos(yaw);
+  G.mouseLook = !car && cam.free; G.camYaw = yaw;
+  // the camera always stays on the player's side of any wall: pull in at once when blocked, ease back out when clear
+  const want = car ? 9.5 + sp * 0.12 : 6.5, free = camRay(tx, tz, dx, dz, want);
+  cam.dist = cam.snap || free < cam.dist ? free : G.lerp(cam.dist, free, Math.min(1, dt * 3));
+  const close = G.clamp(1 - cam.dist / want, 0, 1), hy = Math.max(0.8, (car ? 4.2 + sp * 0.03 : 3.4) + (cam.pitch - 0.3) * want * 0.9) + close * 4;
+  cam.y = cam.snap ? hy : G.lerp(cam.y, hy, k);
+  cam.snap = false;
+  const sh = G.shake * 0.5; G.shake = Math.max(0, G.shake - dt * 2);
+  camera.position.set(tx + dx * cam.dist + (Math.random() - 0.5) * sh, cam.y + (Math.random() - 0.5) * sh, tz + dz * cam.dist + (Math.random() - 0.5) * sh);
+  camera.lookAt(tx - dx * (3 + close * 7), car ? 1.2 : 1.4, tz - dz * (3 + close * 7));
+  const fov = 62 + Math.min(14, sp * 0.3); if (Math.abs(fov - camera.fov) > 0.1) { camera.fov = G.lerp(camera.fov, fov, k); camera.updateProjectionMatrix(); }
+  const sd = G.tod.sunDir || [0.5, 1, 0.35]; sun.position.set(tx + sd[0] * 120, sd[1] * 120, tz + sd[2] * 120); sun.target.position.set(tx, 0, tz);
+  G.tod.follow(camera);
+};
+
+// ---------- minimap ----------
+const mini = $('mini').getContext('2d'), bigc = $('bigc').getContext('2d');
+const drawMap = (g, S, scale, rotate) => {
+  const T = W.mapT, p = G.player, px = p.car ? p.car.x : p.x, pz = p.car ? p.car.z : p.z;
+  const mx = (px - T.ox) * T.sc, mz = (pz - T.oz) * T.sc;
+  g.save(); g.clearRect(0, 0, S, S);
+  g.fillStyle = '#1f8fa3'; g.fillRect(0, 0, S, S);
+  g.translate(S / 2, S / 2);
+  if (rotate) g.rotate((p.car ? p.car.h : p.h) - Math.PI);
+  g.scale(scale, scale);
+  if (rotate) { g.translate(-mx, -mz); g.drawImage(W.mapCanvas, 0, 0); }
+  else { g.translate(-T.S / 2, -T.S / 2); g.drawImage(W.mapCanvas, 0, 0); }
+  const R = G.gps.route;
+  if (R && R.length > 1) {
+    g.lineJoin = g.lineCap = 'round'; g.beginPath();
+    R.forEach((q, k) => { const x = (q.x - T.ox) * T.sc, y = (q.z - T.oz) * T.sc; k ? g.lineTo(x, y) : g.moveTo(x, y); });
+    const lw = rotate ? 2 : 1; g.strokeStyle = '#1a0b2acc'; g.lineWidth = 9 * lw / scale; g.stroke(); g.strokeStyle = '#b46bff'; g.lineWidth = 5 * lw / scale; g.stroke();
+  }
+  if (G.gps.way) { const w = G.gps.way, x = (w.x - T.ox) * T.sc, y = (w.z - T.oz) * T.sc; g.fillStyle = '#b46bff'; g.strokeStyle = '#fff'; g.lineWidth = 2.5 / scale; g.beginPath(); g.arc(x, y, 9 / scale, 0, 7); g.fill(); g.stroke(); }
+  const dot = (x, z, col, r) => { g.fillStyle = col; g.beginPath(); g.arc((x - T.ox) * T.sc, (z - T.oz) * T.sc, r / scale, 0, 7); g.fill(); g.strokeStyle = '#000a'; g.lineWidth = 1.5 / scale; g.stroke(); };
+  for (const pk of pickups) if (pk.kind === 'cash' && pk.m.visible) dot(pk.x, pk.z, '#3ccf6e', 3);
+  for (const m of markers) if (m.g.visible) dot(m.x, m.z, '#' + m.color.toString(16).padStart(6, '0'), 7);
+  for (const k of ['police', 'hospital', 'paint', 'garage']) { const s = W.specials[k]; dot(s.x, s.z, { police: '#2a6bff', hospital: '#ff4d6d', paint: '#ffcf6e', garage: '#9fd4c6' }[k], 5); }
+  const ICON = { bank: ['#e9c46a', 'B'], store: ['#e63946', 'S'], clothes: ['#ff5d8f', 'C'], cars: ['#ff7a00', 'V'], mods: ['#1d7a6b', 'D'], food: ['#2a9d8f', 'T'], home: ['#118ab2', 'H'], biz: ['#4cc9f0', 'W'], guns: ['#55606b', 'G'], arcade: ['#7b2ff7', 'A'] };
+  g.font = `bold ${10 / scale}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const pl of W.places) { const [c, l] = ICON[pl.type], x = (pl.x - T.ox) * T.sc, y = (pl.z - T.oz) * T.sc; dot(pl.x, pl.z, c, 7);
+    g.save(); g.translate(x, y); if (rotate) g.rotate(-((p.car ? p.car.h : p.h) - Math.PI)); g.fillStyle = '#fff'; g.fillText(l, 0, 0.5 / scale);
+    if (!rotate) { g.font = `bold ${13 / scale}px sans-serif`; g.textAlign = 'left'; g.lineWidth = 3 / scale; g.strokeStyle = '#000c'; g.strokeText(pl.name, 10 / scale, 0); g.fillText(pl.name, 10 / scale, 0); g.font = `bold ${10 / scale}px sans-serif`; g.textAlign = 'center'; }
+    g.restore(); }
+  if (G.crime.truck) { const c = G.crime.truck; dot(c.x, c.z, '#ffd23f', 6); }
+  if (G.shops.mine && V.list.includes(G.shops.mine)) dot(G.shops.mine.x, G.shops.mine.z, '#7fd1ff', 4.5);
+  for (const c of V.list) if (c.ai && c.ai.cop) dot(c.x, c.z, Math.sin(G.time * 10) > 0 ? '#ff2a2a' : '#2a6bff', 4.5);
+  // player arrow
+  g.translate((px - T.ox) * T.sc, (pz - T.oz) * T.sc); g.rotate(-(p.car ? p.car.h : p.h));
+  g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2 / scale;
+  g.beginPath(); g.moveTo(0, 9 / scale); g.lineTo(6 / scale, -6 / scale); g.lineTo(0, -2 / scale); g.lineTo(-6 / scale, -6 / scale); g.closePath(); g.fill(); g.stroke();
+  g.restore();
+};
+
+// ---------- GPS waypoint: click the big map ----------
+let gpsT = 0, wayMarker = null;
+const clearWay = () => { G.gps.way = null; rmMarker(wayMarker); wayMarker = null; gpsT = 0; };
+bigc.canvas.addEventListener('click', e => {
+  const r = bigc.canvas.getBoundingClientRect(), T = W.mapT;
+  const cx = (e.clientX - r.left) / r.width * 900, cy = (e.clientY - r.top) / r.height * 900;
+  const mx = (cx - 450) / 0.88 + T.S / 2, my = (cy - 450) / 0.88 + T.S / 2;
+  let x = mx / T.sc + T.ox, z = my / T.sc + T.oz, name = 'Waypoint';
+  const near = (ax, az) => Math.hypot(ax - x, az - z) * T.sc * 0.88 < 22; // within ~22 map pixels
+  if (G.gps.way && near(G.gps.way.x, G.gps.way.z)) { clearWay(); toast('Waypoint cleared'); return; }
+  for (const pl of W.places) if (near(pl.x, pl.z)) { x = pl.x; z = pl.z; name = pl.name; break; }
+  for (const k of ['garage', 'hospital', 'police', 'paint']) { const s = W.specials[k]; if (s && near(s.x, s.z)) { x = s.x; z = s.z; name = { garage: "Dex's Garage", hospital: 'Hospital', police: 'Police station', paint: 'Quick Coat Paint' }[k]; } }
+  x = G.clamp(x, -10, W.SIZE + 10); z = G.clamp(z, -10, W.SIZE + 10);
+  clearWay(); G.gps.way = { x, z, name }; wayMarker = mkMarker(x, z, 0xb46bff, 3);
+  toast('GPS set: ' + name); G.audio.sfx('door');
+});
+
+// ---------- main loop ----------
+let last = performance.now(), fpsAcc = 0, fpsN = 0, lowCheck = 0, hintT = 0, holdT = 0, holdLock = false;
+const HOLD = 0.6, HOLDK = '<span class="hold"><svg viewBox="0 0 34 34"><circle class="bg" cx="17" cy="17" r="14"/><circle class="fg" cx="17" cy="17" r="14"/></svg><b>E</b></span>';
+const step = (dt) => {
+  G.time += dt;
+  const p = G.player;
+  G.tod.update(dt); if ((fpsN & 3) === 0) G.tod.apply();
+  // input actions
+  if (G.hit('KeyM')) { const on = $('bigmap').style.display !== 'grid'; $('bigmap').style.display = on ? 'grid' : 'none'; if (on && document.pointerLockElement) document.exitPointerLock(); }
+  if (G.hit('KeyR')) { G.radio.set((G.radio.idx + 1) % G.radio.stations.length); showRadio(); }
+  if (G.hit('KeyH') && p.car) { G.audio.sfx('horn'); A.scare(p.car.x, p.car.z, 14); for (const c of V.list) if (c.ai && !c.ai.cop && G.d2(c.x, c.z, p.car.x, p.car.z) < 400) c.ai.panic = 1.5; }
+  if (game.over > 0) { game.over -= dt; if (game.over <= 0) respawn(); }
+  else {
+    // jobs, shops and robberies: hold E while the ring fills. Cars: a quick tap
+    const pl = G.shops.near(), eDown = G.down('KeyE', 'KeyF');
+    const act = (pl && !G.crime.job) ? () => G.shops.openPlace(pl) : null;
+    if (act) {
+      G.hit('KeyE', 'KeyF');
+      if (eDown && !holdLock) { holdT += dt; if (holdT >= HOLD) { holdT = 0; holdLock = true; act(); } }
+      else if (!eDown) { holdT = Math.max(0, holdT - dt * 3); holdLock = false; }
+    } else {
+      holdT = 0;
+      if (G.hit('KeyE', 'KeyF') && !holdLock) { if (p.car) { if (V.speed(p.car) < 5) exitCar(p.car); } else if (p.down <= 0) enterCar(); }
+      if (!eDown) holdLock = false;
+    }
+  }
+  // player
+  if (p.car) {
+    const c = p.car, inp = game.over > 0 ? { f: 0, s: 0, hb: true } : G.ctrl();
+    inp.nitro = inp.sprint && game.nitro > 0.02;
+    V.drive(c, inp, dt);
+    game.nitro = G.clamp(game.nitro + (c.boost ? -dt / 3 : dt / 9), 0, 1);
+    if (c.boost && Math.random() < dt * 30) V.fx.puff(c.x - Math.sin(c.h) * c.d.len * 0.55, 0.5, c.z - Math.cos(c.h) * c.d.len * 0.55, 0x3aa0ff, 1, 0.9, 0.5);
+    p.x = c.x; p.z = c.z;
+    if (c.slip > 5 && V.speed(c) > 8 && Math.random() < dt * 8) { G.audio.sfx('skid', Math.min(1, c.slip / 10)); V.fx.puff(c.x, 0.3, c.z, 0xdddddd, 0, 1, 0.6); }
+    G.audio.engine(G.clamp(Math.abs(c.vf) / c.d.top, 0, 1) * 1.1 + (inp.f ? 0.1 : 0), Math.abs(inp.f), true);
+    G.weapon.update(dt);
+  } else {
+    G.audio.engine(0, 0, false);
+    if (game.over <= 0) A.updatePlayerFoot(p, dt);
+    G.weapon.update(dt);
+    const ctl = G.ctrl(), running = ctl.sprint && (ctl.f || ctl.s) && !game.tired;
+    game.stamina = G.clamp(game.stamina + (running ? -22 : 15) * dt, 0, 100);
+    if (game.stamina <= 0) game.tired = true; if (game.tired && game.stamina > 35) game.tired = false;
+  }
+  G.radio.volume(p.car && !G.radio.stations[G.radio.idx].off ? 0.5 : 0);
+  // AI
+  for (const c of V.list) {
+    if (c === p.car) continue;
+    if (c.dead || !c.ai) { V.drive(c, { f: 0, s: 0, hb: true }, dt); continue; }
+    if (c.ai.cop) A.drivePolice(c, dt); else A.driveTraffic(c, dt);
+  }
+  // collisions
+  const onWall = (c, imp, hit) => {
+    V.damage(c, (imp - 3) * (c.driver === 'player' ? 1.5 : 2));
+    if (hit) { V.crumple(c, -hit.nx, -hit.nz, imp); if (imp > 7) crashFx(c.x - hit.nx * c.d.wid * 0.5, c.z - hit.nz * c.d.wid * 0.5, c, imp); }
+    if (c.driver === 'player') { G.audio.sfx('crash', imp / 4); G.shake = Math.min(1, imp / 25); }
+  };
+  for (const c of V.list) V.collideStatic(c, onWall);
+  const pairHit = (a, b, imp, nx, nz, hx, hz) => {
+    // the player's car is tougher than the cars it hits; a big enough hit sets a car on fire
+    for (const c of [a, b]) {
+      V.damage(c, (imp - 2.5) * (c.driver === 'player' ? 1.25 : 3.2));
+      if (c.driver !== 'player' && imp > 26 && c.type !== 'armored' && !c.dead) { c.health = 0; if (!c.burn) c.burn = 0.001; }
+    }
+    if (nx != null) { V.crumple(a, nx, nz, imp); V.crumple(b, -nx, -nz, imp); if (imp > 6) crashFx(hx, hz, a.driver === 'player' ? b : a, imp); }
+    const mine = a.driver === 'player' ? b : b.driver === 'player' ? a : null;
+    if (mine) { G.audio.sfx('crash', imp / 4); G.shake = Math.min(1, imp / 25); if (mine.type === 'armored') G.crime.hitTruck(mine); if (mine.ai && mine.ai.cop) game.crime('cop'); else if (mine.ai) mine.ai.panic = 2; }
+  };
+  for (let i = 0; i < V.list.length; i++) for (let j = i + 1; j < V.list.length; j++) V.collidePair(V.list[i], V.list[j], pairHit);
+  // wrecked-out cars: the driver gives up and runs for it
+  for (const c of V.list) if (c.ai && !c.dead && c.health < 25 && c !== p.car && c.type !== 'armored') {
+    const cop = c.ai.cop; c.ai = null; c.siren = false; c.npc = false; c.parked = true;
+    const s = A.spawnPed(c.x + Math.cos(c.h) * 2.2, c.z - Math.sin(c.h) * 2.2, { cop: false }); s.flee = 8; s.fx = c.x; s.fz = c.z;
+    if (cop) toast('Cruiser disabled');
+  }
+  // burning / explosions
+  for (const c of V.list.slice()) {
+    if (c.burn && !c.dead) { c.burn += dt; if (Math.random() < dt * 20) V.fx.puff(c.x, 1.3, c.z, 0xff6a00, 1, 1.6, 3); if (c.burn > 4) {
+      V.wreck(c); if (c.driver === 'player') { game.crime('boom'); gameOver('Wasted', 'Hospital bill: ' + G.fmt(Math.min(game.money, 250)), 'hospital'); }
+      for (const o of V.list) if (o !== c && G.d2(o.x, o.z, c.x, c.z) < 64) { V.damage(o, 40); const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz) || 1; o.vx += dx / d * 10; o.vz += dz / d * 10; }
+      if (!p.car && G.d2(p.x, p.z, c.x, c.z) < 49) { game.hurt(50); p.down = 2; }
+      A.scare(c.x, c.z, 35); c.npc = false; c.ai = null; c.wreckT = 25;
+    } }
+    if (c.dead) { c.wreckT -= dt; if (c.wreckT < 0 && c !== p.car && G.d2(c.x, c.z, p.x, p.z) > 3600) V.remove(c); }
+    V.sync(c, dt);
+  }
+  A.updatePeds(dt);
+  V.fx.update(dt);
+  // pickups
+  for (const pk of pickups) {
+    if (!pk.m.visible) { pk.t -= dt; if (pk.t <= 0) { const s = W.sidewalkPoint(); pk.x = s.x; pk.z = s.z; pk.m.position.set(s.x, 1, s.z); pk.m.visible = true; } continue; }
+    if (!pk.temp) { pk.m.rotation.y += dt * 2; pk.m.position.y = 1 + Math.sin(G.time * 3 + pk.x) * 0.2; } // money bags just sit on the ground
+    if (G.d2(pk.x, pk.z, p.x, p.z) < (p.car ? 9 : 2.6)) {
+      pk.m.visible = false; pk.t = 40;
+      if (pk.temp) { scene.remove(pk.m); pk.gone = true; }
+      if (pk.loot) { G.crime.loot += pk.v; toast('Loot +' + G.fmt(pk.v)); G.audio.sfx('cash'); }
+      else if (pk.kind === 'cash') { addMoney(pk.v); toast('+' + G.fmt(pk.v)); G.audio.sfx('cash'); }
+      else { p.health = Math.min(100, p.health + pk.v); if (p.car) p.car.health = Math.min(100, p.car.health + 25); toast('Patched up'); G.audio.sfx('cash'); }
+    }
+  }
+  for (let i = pickups.length - 1; i >= 0; i--) if (pickups[i].gone) pickups.splice(i, 1);
+  // GPS
+  gpsT -= dt;
+  if (gpsT <= 0) {
+    gpsT = 0.3;
+    const px = p.car ? p.car.x : p.x, pz = p.car ? p.car.z : p.z, way = G.gps.way;
+    if (way && G.d2(px, pz, way.x, way.z) < 144) { clearWay(); toast('You have arrived'); G.audio.sfx('cash'); }
+    const tg = G.gps.pick(game.job, G.crime.loot, G.crime.stashes(), px, pz);
+    G.gps.route = tg ? G.gps.plan(px, pz, tg.x, tg.z) : null;
+    const el = $('gps');
+    if (tg) { el.style.display = 'flex'; el.innerHTML = ''; const b = document.createElement('b'), s = document.createElement('span'); b.textContent = 'GPS'; b.style.width = 'auto'; b.style.padding = '0 6px'; b.style.borderRadius = '999px'; s.textContent = tg.name; el.append(b, G.gps.fmt(G.gps.length(G.gps.route)) + ' · ', s); }
+    else el.style.display = 'none';
+  }
+  // job markers & specials
+  for (const m of markers) { m.arrow.position.y = 5 + Math.sin(G.time * 3) * 0.4; m.arrow.rotation.y += dt * 2; }
+  let hint = '';
+  updatePhone(dt);
+  const ps = W.specials.paint;
+  if (p.car && G.d2(p.car.x, p.car.z, ps.x, ps.z) < 30) {
+    if (game.heat > 0) {
+      if (game.money >= 100) { addMoney(-100); setHeat(0); for (const c of V.list.filter(c => c.ai && c.ai.cop)) { c.siren = false; c.ai = A.trafficFromCar(c); } const col = G.pick(['#ff3b30', '#00b3a4', '#ffcc00', '#2a5db0', '#f2f2f2', '#8338ec']); p.car.m.bodyM.color.set(col); p.car.health = 100; big('Fresh coat', 'Heat cleared · -$100'); G.audio.sfx('job'); }
+      else hint = 'Paint job costs $100';
+    } else hint = 'Quick Coat Paint: come back when the cops are on you';
+  }
+  const ch = G.crime.update(dt); if (ch) hint = ch;
+  const np = G.shops.near(); if (!hint && np && game.over <= 0 && !G.crime.job) hint = `${HOLDK} Hold to ${G.shops.label(np)}: ${np.name}`;
+  if (!hint && !p.car && !game.job) { let near = false; for (const c of V.list) if (!c.dead && G.d2(c.x, c.z, p.x, p.z) < 30) near = true; if (near) hint = '<kbd>E</kbd> get in'; }
+  if (hint !== $('hint').innerHTML) $('hint').innerHTML = hint;
+  $('hint').style.display = hint ? 'block' : 'none';
+  $('hint').style.setProperty('--p', Math.min(1, holdT / HOLD).toFixed(3));
+  updateJob(dt);
+  if (!game.job) $('obj').style.display = 'none';
+  managePolice(dt);
+  if ((fpsN & 15) === 0) manageCars();
+  updateCamera(dt);
+  // HUD
+  $('money').textContent = G.fmt(game.money);
+  $('hp').firstChild.style.width = p.health + '%';
+  $('st').firstChild.style.width = game.stamina + '%'; $('st').classList.toggle('tired', !!game.tired);
+  $('carl').style.display = p.car ? '' : 'none'; if (p.car) $('cb').firstChild.style.width = p.car.health + '%';
+  $('nol').style.display = p.car && game.up.nitro ? '' : 'none'; $('nb').firstChild.style.width = game.nitro * 100 + '%';
+  if ((fpsN & 7) === 0) { $('clock').textContent = `${G.tod.clock()} · Day ${G.tod.day}`; $('loot').style.display = G.crime.loot ? '' : 'none'; $('loot').textContent = `Loot ${G.fmt(G.crime.loot)}: stash it at Dex's Garage`; }
+  $('spd').firstChild.nodeValue = p.car ? Math.round(Math.abs(p.car.vf) * 2.237) : '';
+  $('spd').lastChild.style.display = p.car ? '' : 'none';
+  if (game.toastT > 0) { game.toastT -= dt; $('toast').style.opacity = Math.min(1, game.toastT * 2); }
+  if (game.msgT > 0) { game.msgT -= dt; if (game.msgT <= 0) $('big').style.opacity = 0; }
+  if (game.radioT > 0) { game.radioT -= dt; if (game.radioT <= 0) $('radio').style.opacity = 0; }
+  if ((fpsN & 7) === 0) {
+    // announce an area when you have been in it for a moment (no flicker when skimming a border)
+    const zn = W.zoneName(p.car ? p.car.x : p.x, p.car ? p.car.z : p.z);
+    $('zone').textContent = zn;
+    if (zn !== game.zoneCand) { game.zoneCand = zn; game.zoneHold = 0; }
+  }
+  game.zoneHold = (game.zoneHold || 0) + dt;
+  if (game.zoneCand && game.zoneCand !== game.zoneShown && game.zoneHold > 0.7) {
+    game.zoneShown = game.zoneCand; const a = $('area'); a.textContent = game.zoneShown;
+    const s = document.createElement('small'); s.textContent = AREA_SUB[game.zoneShown] || 'Palmera Bay'; a.appendChild(s);
+    a.style.opacity = 1; game.areaT = 3.5;
+  }
+  if (game.areaT > 0) { game.areaT -= dt; if (game.areaT <= 0) $('area').style.opacity = 0; }
+  drawMap(mini, 380, 1.6, true);
+  if ($('bigmap').style.display === 'grid') drawMap(bigc, 900, 0.88, false);
+};
+const frame = (now) => {
+  requestAnimationFrame(frame);
+  let dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (G.arcade.open) G.pressed = {};
+  else if (G.shops.open) { if (G.hit('Escape', 'KeyE', 'KeyP')) G.shops.back(); for (const k in G.pressed) if (G.pressed[k]) G.shops.key(k); }
+  else if (G.hit('KeyP', 'Escape') && game.started) togglePause();
+  if (!game.paused) {
+    // fixed sub-steps for stable physics
+    const n = dt > 0.025 ? 2 : 1; for (let i = 0; i < n; i++) step(dt / n * game.slow);
+    fpsN++; fpsAcc += dt;
+    if (fpsN === 120 && !lowCheck) { lowCheck = 1; if (fpsAcc / 120 > 1 / 38) { renderer.shadowMap.enabled = false; sun.castShadow = false; renderer.setPixelRatio(1); viewW = 0; resize(); } }
+  } else if (!game.started) { // the city keeps living behind the title: no input, clock held at sunset
+    G.keys = {}; G.pressed = {}; G.tod.hour = 18.55; step(dt); fpsN++; titleCam(now / 1000);
+  } else updateCamera(dt * 0.3);
+  resize();
+  renderer.render(scene, camera);
+  G.pressed = {};
+};
+// title screen: a slow helicopter orbit over the city at golden hour
+const titleCam = (t) => {
+  const c = spawnAt, a = t * 0.035 + 0.6, r = 78 + Math.sin(t * 0.07) * 10;
+  camera.position.set(c.x + Math.sin(a) * r, 38 + Math.sin(t * 0.05) * 6, c.z + Math.cos(a) * r);
+  camera.lookAt(c.x + Math.sin(a + 1.9) * 18, 6, c.z + Math.cos(a + 1.9) * 18);
+  if (Math.abs(camera.fov - 50) > 0.1) { camera.fov = 50; camera.updateProjectionMatrix(); }
+  const sd = G.tod.sunDir || [0.5, 1, 0.35]; sun.position.set(c.x + sd[0] * 120, sd[1] * 120, c.z + sd[2] * 120); sun.target.position.set(c.x, 0, c.z);
+  G.tod.follow(camera);
+};
+const TIPS = ['Stash loot at Dex\'s Garage or a home you own to keep it', 'Banks pay more at night, but the vault takes longer to crack', 'Armored trucks roam by day. Ram them until they burst', 'Lose the cops by staying out of sight until the stars fade', 'Businesses you own pay out every midnight', 'Bay Arms in The Hood sells the Bren and ammo', 'Sleep at a home you own to heal and skip time'];
+const titleMenu = () => {
+  const menu = $('menu'), btns = () => [...menu.querySelectorAll('button:not([hidden])')];
+  let saved = null; try { saved = JSON.parse(localStorage.getItem('sunset-hustle') || 'null'); } catch (e) {}
+  if (saved && (saved.money || saved.jobsDone || saved.bren || (saved.day || 1) > 1)) {
+    $('play').firstChild.nodeValue = 'Continue'; $('saveinfo').textContent = `${G.fmt(saved.money || 0)} · Day ${saved.day || 1} · ${saved.jobsDone || 0} jobs done`;
+    $('newgame').hidden = false;
+  }
+  const select = (b) => { btns().forEach(x => x.classList.toggle('sel', x === b)); document.querySelectorAll('#title .panel').forEach(p => p.classList.toggle('on', !!b && p.id === b.dataset.panel)); };
+  menu.addEventListener('pointerover', e => { const b = e.target.closest('button'); if (b) select(b); });
+  menu.addEventListener('focusin', e => { const b = e.target.closest('button'); if (b) select(b); });
+  menu.querySelectorAll('[data-panel]').forEach(b => b.onclick = () => select(b));
+  let sure = false;
+  $('newgame').onclick = () => {
+    if (!sure) { sure = true; $('newgame').textContent = 'Erase save? Click again'; return; }
+    try { localStorage.removeItem('sunset-hustle'); } catch (e) {} location.reload();
+  };
+  addEventListener('keydown', e => {
+    if (game.started || (e.code !== 'ArrowDown' && e.code !== 'ArrowUp')) return;
+    const bs = btns(), i = bs.findIndex(b => b.classList.contains('sel')), nx = bs[(i + (e.code === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length];
+    nx.focus(); select(nx);
+  });
+  let k = Math.floor(Math.random() * TIPS.length);
+  const tip = () => { const el = $('tip'); el.style.opacity = 0; setTimeout(() => { el.innerHTML = ''; const b = document.createElement('b'); b.textContent = 'Tip'; el.append(b, TIPS[k++ % TIPS.length]); el.style.opacity = 1; }, 500); };
+  tip(); const tipT = setInterval(() => { if (game.started) clearInterval(tipT); else tip(); }, 6000);
+  $('play').focus();
+};
+const togglePause = () => { game.paused = !game.paused; if (game.paused && locked()) document.exitPointerLock(); $('pause').style.display = game.paused ? 'grid' : 'none'; if (!game.paused) last = performance.now(); };
+$('resume').onclick = () => togglePause();
+
+const start = (data) => {
+  load(data);
+  manageCars();
+  // a starter car right by the garage
+  const sc = V.spawn('muscle', spawnAt.x + 6, spawnAt.z + 14.5, Math.PI / 2, { color: '#ff5d4a' }); sc.parked = true;
+  // the old rust buckets out in Palm Heights stay put until someone takes them
+  for (const r of W.rustySpots) { const c = V.spawn('rusty', r.x, r.z, r.h); c.parked = true; c.keep = true; c.health = 70; }
+  G.shops.spawnPersonal();
+  for (let i = 0; i < 3; i++) step(0.016);
+  // golden hour behind the title, then back to the saved time of day
+  const realHour = G.tod.hour; G.tod.hour = 18.55; G.tod.apply(true);
+  titleMenu();
+  const go = () => {
+    if (game.started) return;
+    G.tod.hour = realHour; G.tod.apply(true); camera.fov = 62; camera.updateProjectionMatrix();
+    G.audio.init(); G.radio.start(); game.started = true; game.paused = false; last = performance.now(); cam.snap = true;
+    $('title').style.display = 'none'; document.body.classList.remove('intitle'); $('lookhint').style.display = '';
+    big('Palmera Bay', 'Grab the red car. Your phone will buzz when there\'s work');
+  };
+  $('play').onclick = go;
+  addEventListener('keydown', e => {
+    if (game.started || (e.code !== 'Enter' && e.code !== 'Space')) return;
+    const f = document.activeElement; if (f && f.closest && f.closest('#menu') && f.id !== 'play') return; // Enter on a menu item clicks that item
+    e.preventDefault(); go();
+  });
+  requestAnimationFrame(frame);
+};
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+})();

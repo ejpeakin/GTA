@@ -1,5 +1,5 @@
 // Zero-dependency static file server for local play: `npm start` or `node server.js`.
-// ES modules must be served over HTTP, so opening index.html from disk will not work.
+// The game loads its textures over HTTP, so play it through a server rather than from disk.
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
@@ -13,6 +13,7 @@ const TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
 };
@@ -35,5 +36,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Blockcraft running at http://localhost:${PORT}`);
+  console.log(`Great Thief Adventure running at http://localhost:${PORT}`);
 });
