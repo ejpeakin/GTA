@@ -22,6 +22,35 @@ G.renderer = renderer;
 renderer.setPixelRatio(safe ? Math.min(devicePixelRatio, 1) : Math.min(devicePixelRatio, 1.75));
 renderer.shadowMap.enabled = !safe; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
+// report (never undo) anything outside the game that hides, removes or covers the 3D view
+const startEls = new Set(document.querySelectorAll('body *'));
+const descEl = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '');
+let viewReported = false;
+const viewCheck = () => {
+  if (viewReported || !game.started || !G.showErr) return;
+  const cvEl = renderer.domElement, box = $('game'), why = [];
+  if (!cvEl.isConnected || !box || !box.isConnected) why.push('the 3D view was removed from the page');
+  else {
+    for (const [el, name] of [[box, 'its box'], [cvEl, 'the 3D view']]) {
+      const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+      if (cs.display === 'none') why.push(name + ' is set to display:none');
+      else if (cs.visibility !== 'visible') why.push(name + ' is set to visibility:' + cs.visibility);
+      else if (+cs.opacity < 0.5) why.push(name + ' is see-through (opacity ' + cs.opacity + ')');
+      else if (r.width < 20 || r.height < 20) why.push(name + ' was shrunk to ' + Math.round(r.width) + 'x' + Math.round(r.height));
+      if (cs.filter && cs.filter !== 'none') why.push(name + ' has a filter: ' + cs.filter.slice(0, 60));
+    }
+    const stack = document.elementsFromPoint(innerWidth / 2, innerHeight / 2), i = stack.indexOf(cvEl);
+    const over = (i < 0 ? stack : stack.slice(0, i)).filter(el => !startEls.has(el) && !el.closest('#punchUI') && el !== document.documentElement && el !== document.body);
+    if (over.length) why.push('something added to the page is covering it: ' + over.slice(0, 3).map(descEl).join(', '));
+    else if (i < 0) why.push('the 3D view is not on screen at the centre');
+  }
+  const extra = [...document.querySelectorAll('body > *')].filter(el => !startEls.has(el) && !['punchUI'].includes(el.id) && el.tagName !== 'SCRIPT' && el.tagName !== 'STYLE');
+  if (why.length) {
+    viewReported = true;
+    G.showErr('The 3D city is drawing fine, but something outside the game is hiding it: ' + why.join('; ') + (extra.length ? '. Added to the page by something else: ' + extra.slice(0, 4).map(descEl).join(', ') : '') + '. This is usually a browser extension.');
+  }
+};
+setInterval(viewCheck, 2000);
 const gpuName = (() => { try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) { return 'unknown'; } })();
 G.gfx.gpu = gpuName;
 // something went wrong with the 3D view: switch to Safe graphics and reload once, otherwise explain on screen
