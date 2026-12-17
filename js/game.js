@@ -570,9 +570,11 @@ game.crime = (kind) => {
   else if (kind === 'copcar') setHeat(Math.max(game.heat, 3));
   else if (kind === 'boom') setHeat(game.heat + 1);
 };
-game.hurt = dmg => {
+// cause (and o) say what hurt you, so the body can pick an injury: 'car', 'bail', 'blast', 'bite', 'crash'
+game.hurt = (dmg, cause, o) => {
   const p = G.player; p.health = Math.max(0, p.health - dmg);
-  if (p.health <= 0 && !game.over) gameOver('Wasted', 'Hospital bill: ' + G.fmt(Math.min(game.money, 250)), 'hospital');
+  if (p.health <= 0 && !game.over) gameOver('Wasted', 'Hospital bill: ' + G.fmt(Math.min(game.money, G.body.hospitalBill())), 'hospital');
+  else if (cause) G.body.hurt(dmg, cause, o || {});
 };
 
 // flying bits, sparks and a puff of dust where two things smash together
@@ -685,7 +687,9 @@ const respawn = () => {
   cam.snap = true; game.slow = 1; $('wasted').className = '';
   const p = G.player, s = W.specials[game.overWhere];
   if (p.car) exitCar(p.car, true);
-  addMoney(-(game.overWhere === 'police' ? Math.min(game.money, 500) : Math.min(game.money, 250)));
+  // hospital: the stay plus treating every injury, up to everything you carry; they patch you up, feed you and let you rest
+  addMoney(-(game.overWhere === 'police' ? Math.min(game.money, 500) : Math.min(game.money, G.body.hospitalBill())));
+  if (game.overWhere === 'hospital') G.body.discharge();
   p.x = s.x; p.z = s.z + 3; p.h = 0; p.health = 100; p.down = 0;
   setHeat(0); if (game.job) endJob(false, 'The job fell through.');
   for (const c of V.list.filter(c => c.ai && c.ai.cop)) V.remove(c);
@@ -693,7 +697,7 @@ const respawn = () => {
 };
 
 // ---------- save ----------
-const saveData = () => ({ money: game.money, jobsDone: game.jobsDone, xp: game.xp, up: game.up, owned: game.owned, outfits: game.outfits, outfit: game.outfit, personal: game.personal, done: game.done, arcade: game.arcade, ...G.weapon.save(), hour: G.tod.hour, day: G.tod.day });
+const saveData = () => ({ ...G.body.save(), money: game.money, jobsDone: game.jobsDone, xp: game.xp, up: game.up, owned: game.owned, outfits: game.outfits, outfit: game.outfit, personal: game.personal, done: game.done, arcade: game.arcade, ...G.weapon.save(), hour: G.tod.hour, day: G.tod.day });
 const save = () => { try { localStorage.setItem('sunset-hustle', JSON.stringify(saveData())); } catch (e) {} };
 const load = (data) => {
   let d = data && data.money != null ? data : null;
@@ -701,7 +705,7 @@ const load = (data) => {
   if (d) {
     game.money = d.money || 0; game.jobsDone = d.jobsDone || 0; game.xp = d.xp || 0;
     for (const k of ['up', 'owned', 'outfits', 'personal', 'done', 'arcade']) if (d[k]) game[k] = d[k];
-    G.weapon.load(d);
+    G.weapon.load(d); G.body.load(d);
     game.outfit = d.outfit || 0; if (d.hour != null) { G.tod.hour = d.hour; G.tod.day = d.day || 1; G.tod.apply(true); }
   }
   A.dress(G.player.m, G.shops.OUTFITS[game.outfit] || G.shops.OUTFITS[0]);
@@ -900,7 +904,7 @@ const step = (dt) => {
       if (sp < 5) exitCar(c);
       else if (c.burn) {   // on fire: dive out at any speed, and tumble along the road
         const vx = c.vx, vz = c.vz; exitCar(c);
-        p.vx = vx * 0.5; p.vz = vz * 0.5; p.down = 1.2; game.hurt(Math.min(25, sp)); G.audio.sfx('thud');
+        p.vx = vx * 0.5; p.vz = vz * 0.5; p.down = 1.2; game.hurt(Math.min(25, sp), 'bail', { sp }); G.audio.sfx('thud');
       }
     };
     if (act) {
@@ -930,7 +934,7 @@ const step = (dt) => {
     if (G.palace.busy) { if (p.m.anim) A.heroAnim(p, 0, dt); /* at the punch machine: Power Punch moves the player */ }
     else { if (game.over <= 0) A.updatePlayerFoot(p, dt); G.weapon.update(dt); }
     const ctl = G.ctrl(), running = ctl.sprint && (ctl.f || ctl.s) && !game.tired;
-    game.stamina = G.clamp(game.stamina + (running ? -22 : 15) * dt, 0, 100);
+    game.stamina = G.clamp(game.stamina + (running ? -22 : 15 * G.body.staminaMul()) * dt, 0, 100);
     if (game.stamina <= 0) game.tired = true; if (game.tired && game.stamina > 35) game.tired = false;
   }
   G.palace.update(dt); G.boutique.update(dt); G.showroom.update(dt);
@@ -957,6 +961,7 @@ const step = (dt) => {
     }
     if (nx != null) { V.crumple(a, nx, nz, imp); V.crumple(b, -nx, -nz, imp); if (imp > 6) crashFx(hx, hz, a.driver === 'player' ? b : a, imp); }
     const mine = a.driver === 'player' ? b : b.driver === 'player' ? a : null;
+    if (mine && imp > 24) G.body.hurt(0, 'crash', { imp });   // a big smash can leave you concussed
     if (mine) { G.audio.sfx('crash', imp / 4); G.shake = Math.min(1, imp / 25); if (mine.type === 'armored') G.crime.hitTruck(mine); if (mine.ai && mine.ai.cop) game.crime('cop'); else if (mine.ai) mine.ai.panic = 2; }
   };
   for (let i = 0; i < V.list.length; i++) for (let j = i + 1; j < V.list.length; j++) V.collidePair(V.list[i], V.list[j], pairHit);
@@ -969,9 +974,9 @@ const step = (dt) => {
   // burning / explosions
   for (const c of V.list.slice()) {
     if (c.burn && !c.dead) { if (c === p.car && !c.warned) { c.warned = true; toast('Your car is on fire! Tap E to bail out'); } c.burn += dt; if (Math.random() < dt * 20) V.fx.puff(c.x, 1.3, c.z, 0xff6a00, 1, 1.6, 3); if (c.burn > 4) {
-      V.wreck(c); if (c.driver === 'player') { game.crime('boom'); gameOver('Wasted', 'Hospital bill: ' + G.fmt(Math.min(game.money, 250)), 'hospital'); }
+      V.wreck(c); if (c.driver === 'player') { game.crime('boom'); gameOver('Wasted', 'Hospital bill: ' + G.fmt(Math.min(game.money, G.body.hospitalBill())), 'hospital'); }
       for (const o of V.list) if (o !== c && G.d2(o.x, o.z, c.x, c.z) < 64) { V.damage(o, 40); const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz) || 1; o.vx += dx / d * 10; o.vz += dz / d * 10; }
-      if (!p.car && G.d2(p.x, p.z, c.x, c.z) < 49) { game.hurt(50); p.down = 2; }
+      if (!p.car && G.d2(p.x, p.z, c.x, c.z) < 49) { game.hurt(50, 'blast'); p.down = 2; }
       A.scare(c.x, c.z, 35); c.npc = false; c.ai = null; c.wreckT = 25;
     } }
     if (c.dead) { c.wreckT -= dt; if (c.wreckT < 0 && c !== p.car && G.d2(c.x, c.z, p.x, p.z) > 3600) V.remove(c); }
@@ -1012,6 +1017,7 @@ const step = (dt) => {
   let hint = '';
   updatePhone(dt);
   updateXp(dt);
+  G.body.update(dt);
   const sh = updateStarter(); if (sh) hint = sh;
   const ps = W.specials.paint;
   if (p.car && G.d2(p.car.x, p.car.z, ps.x, ps.z) < 30) {

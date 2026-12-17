@@ -51,7 +51,7 @@ const bite = (s, p) => {
   p.vx += dx / d * 5; p.vz += dz / d * 5;
   for (let n = 0; n < 6; n++) V.fx.puff(p.x + (Math.random() - 0.5) * 1.5, W.SEA_Y + 0.15, p.z + (Math.random() - 0.5) * 1.5, n % 2 ? 0x9e0f22 : 0xd11a33, 0, 1.6 + Math.random(), 0.8);
   G.audio.sfx('crash', 1.2); G.shake = 0.8;
-  g.hurt(26 + Math.random() * 8);
+  g.hurt(26 + Math.random() * 8, 'bite');
   if (p.health > 0) g.toast('Shark bite! Get to shallow water');
 };
 

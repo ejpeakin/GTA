@@ -27,7 +27,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--deep);color:var(
 .bars label{display:flex;align-items:center;gap:6px;font:700 12px Barlow,sans-serif;color:#fff8ee}
 .bars span{width:clamp(100px,16vw,150px);height:9px;border-radius:5px;background:#0008;overflow:hidden;border:2px solid #0009}
 .bars i{display:block;height:100%;width:100%;transition:width .15s}
-#xb i{background:linear-gradient(90deg,#3a86ff,#ff5fa2,#ff9a2e)}#xpPop{font:700 13px Barlow,sans-serif;color:#ffd6f0;text-shadow:0 1px 2px #000;opacity:0;transition:opacity .3s;min-height:16px}#xpPop.on{opacity:1}#hp i{background:#ff4d4d}#st i{background:#ffd23f}#st.tired i{background:#a08a3a}#cb i{background:#7fd1ff}#nb i{background:#3aa0ff}
+#xb i{background:linear-gradient(90deg,#3a86ff,#ff5fa2,#ff9a2e)}#xpPop{font:700 13px Barlow,sans-serif;color:#ffd6f0;text-shadow:0 1px 2px #000;opacity:0;transition:opacity .3s;min-height:16px}#xpPop.on{opacity:1}#hu i{background:#ff9f43}#th i{background:#48cae4}#sl i{background:#b388ff}.bars span.low{animation:lowbar 1s infinite}@keyframes lowbar{50%{border-color:#ff3b30}}#inj{font:800 13px Barlow,sans-serif;color:#fff;background:#c1121fcc;border-radius:6px;padding:3px 8px;margin-top:3px;text-align:right}#hp i{background:#ff4d4d}#st i{background:#ffd23f}#st.tired i{background:#a08a3a}#cb i{background:#7fd1ff}#nb i{background:#3aa0ff}
 #clock{font:700 clamp(13px,2vw,16px) Barlow,sans-serif;color:#fff8ee}
 #loot{top:clamp(150px,20vh,190px);right:16px;background:#3a2a00d9;color:#ffd166;padding:6px 12px;border-radius:8px;font-weight:700;text-shadow:none;max-width:60vw}
 #prog{bottom:clamp(160px,24vh,210px);left:50%;transform:translateX(-50%);display:none;width:min(320px,70vw);text-align:center;font-weight:700;text-shadow:0 2px 0 #000}
@@ -187,9 +187,13 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
     <label>Health<span id="hp"><i></i></span></label>
     <label>Stamina<span id="st"><i></i></span></label>
     <label id="xpl">Lv 1<span id="xb"><i></i></span></label>
+    <label>Hunger<span id="hu"><i></i></span></label>
+    <label>Thirst<span id="th"><i></i></span></label>
+    <label>Energy<span id="sl"><i></i></span></label>
     <label id="carl">Car<span id="cb"><i></i></span></label>
     <label id="nol">Nitro<span id="nb"><i></i></span></label>
   </div>
+  <div id="inj" style="display:none"></div>
   <div id="xpPop"></div>
   <div id="clock"></div>
   <div id="zone">Palmera Bay</div>
@@ -275,6 +279,7 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
       <kbd>H</kbd><span>Horn</span>
       <kbd>R</kbd><span>Change radio station</span>
       <kbd>M</kbd><span>City map</span>
+      <kbd>Z</kbd><span>Nap on the street when tired (4 hours)</span>
       <kbd>P / Esc</kbd><span>Pause</span>
     </div>
   </div>
@@ -304,6 +309,7 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 <script src="js/palace.js"></script><script src="js/boutique.js"></script><script src="js/showroom.js"></script><script src="js/bren.js"></script><script src="js/weapons.js"></script>
 <script src="js/sea.js"></script>
 <script src="js/beach.js"></script>
+<script src="js/body.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

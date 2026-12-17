@@ -19,7 +19,15 @@ const MODS = [
   { id: 'grip', name: 'Racing tires', cost: [800, 1800], desc: 'Better grip in corners' },
   { id: 'nitro', name: 'Nitro kit', cost: [4000], desc: 'Hold Shift while driving for a boost' },
 ];
-const FOOD = [['Taco', 8, 20], ['Burrito Grande', 25, 60], ['Family Feast', 60, 100]];
+// name, price, health, and how much it fills hunger / thirst / sleep
+const FOOD = [['Taco', 8, 10, { hunger: 25 }], ['Burrito Grande', 25, 25, { hunger: 55 }], ['Family Feast', 60, 40, { hunger: 100, thirst: 30 }],
+  ['Agua fresca', 4, 0, { thirst: 40 }], ['Horchata', 5, 0, { thirst: 45, hunger: 5 }]];
+const SNACKS = [['Water bottle', 3, 0, { thirst: 45 }], ['Chips and a soda', 6, 5, { hunger: 15, thirst: 25 }], ['Deli sandwich', 9, 5, { hunger: 40 }],
+  ['Coffee', 4, 0, { sleep: 12, thirst: 10 }], ['Energy drink', 7, 0, { sleep: 22, thirst: 15 }]];
+const fills = f => Object.entries(f).map(([k, v]) => `${k === 'sleep' ? 'energy' : k} +${v}`).join(', ');
+const eat = ([n, c, hp, f]) => ({ name: n, desc: `${fills(f)}${hp ? `, health +${hp}` : ''}`, price: c, act: () => { if (pay(c)) { heal(hp); G.body.feed(f); g().toast(f.thirst > f.hunger || !f.hunger ? 'Refreshing' : 'Delicious'); } } });
+// a first aid kit: some health back, and it bandages bleeding (bones and concussions need a doctor)
+const KIT = () => ({ name: 'First aid kit', desc: 'Health +50 and stops bleeding', price: 90, act: () => { if (pay(90)) { heal(50); if (G.body.inj.bleed) { G.body.heal('bleed'); g().toast('Bandaged up'); } } } });
 
 const g = () => G.game;
 const heal = (n) => { const p = G.player; p.health = Math.min(100, p.health + n); };
@@ -34,12 +42,12 @@ const items = (pl) => {
       act: () => { if (!own && !pay(o.price)) return; if (!own) G2.outfits.push(i); G2.outfit = i; A.dress(p.m, o); g().toast(`Looking sharp in ${o.name}`); } });
   });
   if (pl.type === 'food') {
-    FOOD.forEach(([n, c, hp]) => out.push({ name: n, desc: `Restores ${hp} health`, price: c, act: () => { if (pay(c)) { heal(hp); g().toast('Delicious'); } } }));
+    FOOD.forEach(f => out.push(eat(f)));
     bizRow(pl, out);
   }
   if (pl.type === 'store') {
-    out.push({ name: 'Chips and a soda', desc: 'Restores 15 health', price: 6, act: () => { if (pay(6)) heal(15); } });
-    out.push({ name: 'First aid kit', desc: 'Full health', price: 90, act: () => { if (pay(90)) heal(100); } });
+    SNACKS.forEach(f => out.push(eat(f)));
+    out.push(KIT());
     out.push({ name: 'Rob the register', desc: night ? 'Quiet at night: smaller alarm' : 'The clerk will call the cops', price: 'Rob', danger: true, act: () => { S.close(); G.crime.start(pl); } });
   }
   if (pl.type === 'guns') {
@@ -51,7 +59,7 @@ const items = (pl) => {
         act: () => { if (has || !pay(gun.price)) return; Wp.give(gun.id); S.close(); g().big(gun.name, 'Q to draw it · 1-9 or X to switch guns · hold the mouse button or Space to fire'); } });
     }
     for (const gun of Wp.owned()) out.push({ name: `${gun.name} ammo`, desc: `${gun.box[0]} rounds · you have ${Wp.rounds(gun.id)}`, price: gun.box[1], act: () => { if (pay(gun.box[1])) Wp.addAmmo(gun.id, gun.box[0]); } });
-    out.push({ name: 'First aid kit', desc: 'Full health', price: 90, act: () => { if (pay(90)) heal(100); } });
+    out.push(KIT());
   }
   if (pl.type === 'arcade') {
     for (const [k, gm] of Object.entries(G.arcade.GAMES)) {
@@ -85,7 +93,19 @@ const items = (pl) => {
   }
   if (pl.type === 'home') {
     if (!G2.owned[pl.name]) out.push({ name: `Buy ${pl.name}`, desc: 'Safehouse: stash loot here, sleep to skip time and heal, your own car parks out front', price: pl.price, act: () => { if (pay(pl.price)) { G2.owned[pl.name] = true; g().big('Home sweet home', pl.name + ' is yours'); } } });
-    else [['Sleep until morning', 7], ['Sleep until evening', 19], ['Sleep until midnight', 0]].forEach(([n, h]) => out.push({ name: n, desc: 'Full health, heat cleared', price: 'Sleep', act: () => { if (g().heat) { g().toast('Lose the cops first'); return; } G.tod.set(h); heal(100); S.close(); g().big('Rise and shine', G.tod.clock()); } }));
+    else [['Sleep until morning', 7], ['Sleep until evening', 19], ['Sleep until midnight', 0]].forEach(([n, h]) => out.push({ name: n, desc: 'Full health, heat cleared', price: 'Sleep', act: () => { if (g().heat) { g().toast('Lose the cops first'); return; } const hrs = (h - G.tod.hour + 24) % 24 || 24; G.tod.set(h); heal(100); G.body.slept(hrs); S.close(); g().big('Rise and shine', G.tod.clock()); } }));
+  }
+  if (pl.type === 'hospital') {
+    // Mercy General: treatment isn't cheap
+    const Bd = G.body, ks = Object.keys(Bd.inj);
+    ks.forEach(k => { const I = Bd.INJURIES[k]; out.push({ name: `Treat: ${I.name}`, desc: I.effect, price: I.cost, act: () => { if (pay(I.cost)) { Bd.heal(k); g().toast(`${I.name} treated`); } } }); });
+    if (ks.length > 1) out.push({ name: 'Treat everything', desc: ks.map(k => Bd.INJURIES[k].name).join(', '), price: Bd.treatCost(), act: () => { const c = Bd.treatCost(); if (pay(c)) { ks.forEach(k => Bd.heal(k)); g().big('All patched up', 'Back on your feet'); } } });
+    if (!ks.length) out.push({ name: 'No injuries', desc: 'The doctor gives you a clean bill of health', price: '', off: true, act: () => {} });
+    out.push({ name: 'Check-up and stitches', desc: 'Full health', price: 600, off: p.health >= 100, act: () => { if (pay(600)) heal(100); } });
+    out.push({ name: 'Overnight stay', desc: 'Full health, fed and rested, out at 7 AM (lose the cops first)', price: 1800, act: () => {
+      if (g().heat) { g().toast('Lose the cops first'); return; }
+      if (!pay(1800)) return; const hrs = (7 - G.tod.hour + 24) % 24 || 24; G.tod.set(7); heal(100); Bd.slept(hrs); Bd.feed({ hunger: 100, thirst: 100 }); S.close(); g().big('Discharged', G.tod.clock()); } });
+    out.push({ name: 'Hospital cafeteria', desc: 'hunger +50, thirst +50', price: 35, act: () => { if (pay(35)) Bd.feed({ hunger: 50, thirst: 50 }); } });
   }
   if (pl.type === 'biz') {
     bizRow(pl, out);
@@ -165,7 +185,7 @@ S.near = () => {
   }
   return null;
 };
-S.label = (pl) => pl.only ? 'buy' : ({ bank: 'rob the bank', store: 'shop or rob', clothes: 'buy clothes', cars: 'buy a car', mods: 'upgrade your ride', food: 'grab food', home: G.game.owned[pl.name] ? 'sleep' : 'view the property', biz: 'view the business', guns: 'buy a gun', arcade: 'play games' }[pl.type]);
+S.label = (pl) => pl.only ? 'buy' : ({ bank: 'rob the bank', store: 'shop or rob', clothes: 'buy clothes', cars: 'buy a car', mods: 'upgrade your ride', food: 'grab food', hospital: 'see a doctor', home: G.game.owned[pl.name] ? 'sleep' : 'view the property', biz: 'view the business', guns: 'buy a gun', arcade: 'play games' }[pl.type]);
 S.spawnPersonal = () => {
   const pc = g().personal; if (!pc || (S.mine && V.list.includes(S.mine))) return;
   const home = W.places.find(p => p.type === 'home' && g().owned[p.name]) || W.specials.garage;
