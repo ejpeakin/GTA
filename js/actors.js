@@ -61,41 +61,50 @@ A.animate = (m, speed, dt) => {
   m.body.position.y = Math.abs(Math.sin(m.phase)) * 0.05 * Math.min(1, speed / 2);
 };
 
-// the player: a white stick figure, built from rounded sticks and a floating ball head. Same parts as A.person
-// (pivoting arms and legs), so walking, punching, the gun pose and outfits all work on it.
-const STICK = '#f4f4f2';
-A.stick = (o) => {
-  const lam = c => new THREE.MeshLambertMaterial({ color: c });
-  const mats = { shirt: lam(STICK), pants: lam(STICK), head: lam(STICK) };
-  // a stick from a to b (local points), rounded at both ends
-  const stick = (a, b, r, mat) => {
-    const A3 = new THREE.Vector3(...a), B3 = new THREE.Vector3(...b), len = A3.distanceTo(B3), g = new THREE.Group();
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), mat); tube.position.y = len / 2;
-    const e1 = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 6), mat), e2 = e1.clone(); e2.position.y = len;
-    g.add(tube, e1, e2); g.position.copy(A3);
-    g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B3.clone().sub(A3).normalize());
-    g.traverse(m => { m.castShadow = true; }); return g;
-  };
+// the player: the rigged blue figure (js/hero.js), a skinned mesh. The game swings armL/armR/legL/legR like
+// A.person's limbs (walking, punching, the gun pose); each frame those turns are handed to the rig's upper-arm
+// and thigh bones about their joints, so shoulders and hips bend smoothly.
+const BLUE = '#3a9ae0';
+let heroGeo = null;
+A.hero = (o) => {
+  const H = G.heroModel, lam = c => new THREE.MeshLambertMaterial({ color: c, skinning: true });
+  if (!heroGeo) {
+    const g = heroGeo = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(H.p.map(v => v / 1000), 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(H.n.map(v => v / 100), 3));
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(H.j, 4));
+    g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(H.w.map(v => v / 255), 4));
+    g.setIndex(H.i); for (const [start, count, area] of H.groups) g.addGroup(start, count, area);
+  }
+  const bones = H.bones.map(b => { const bn = new THREE.Bone(); bn.name = b.n; bn.position.fromArray(b.t); bn.quaternion.fromArray(b.q); return bn; });
+  H.bones.forEach((b, k) => { if (b.p >= 0) bones[b.p].add(bones[k]); });
+  const mats = { shirt: lam(BLUE), pants: lam(BLUE), rest: lam(BLUE) };
+  const mesh = new THREE.SkinnedMesh(heroGeo, [mats.shirt, mats.pants, mats.rest]);
+  H.bones.forEach((b, k) => { if (b.p < 0) mesh.add(bones[k]); });
+  mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones)); mesh.castShadow = true; mesh.frustumCulled = false;
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const R = 0.055, HIP = 0.9, SH = 1.46;
-  body.add(stick([0, HIP, 0], [0, SH, 0], R, mats.shirt));                     // the spine
-  body.add(stick([-0.15, SH - 0.02, 0], [0.15, SH - 0.02, 0], R * 0.9, mats.shirt));   // the shoulder bar
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 20, 14), mats.head); head.position.y = 1.72; head.castShadow = true; body.add(head);
-  const limbOn = (x, y, to, mat) => { const gr = new THREE.Group(); gr.position.set(x, y, 0); gr.add(stick([0, 0, 0], to, R * 0.9, mat)); body.add(gr); return gr; };
-  // the game's armL/legL sit at -x; arms hang a touch out from the body, legs splay from the hip like the drawing
-  const armL = limbOn(-0.15, SH - 0.02, [-0.06, -0.6, 0], mats.shirt), armR = limbOn(0.15, SH - 0.02, [0.06, -0.6, 0], mats.shirt);
-  const legL = limbOn(-0.03, HIP, [-0.2, -0.85, 0], mats.pants), legR = limbOn(0.03, HIP, [0.2, -0.85, 0], mats.pants);
-  // a cap that sits on the ball, brim forward (only with outfits that have one)
-  const cap = new THREE.Group();
-  const crown = new THREE.Mesh(new THREE.SphereGeometry(0.185, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), lam(o.cap || '#ffffff')), brim = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.02, 0.16), crown.material);
-  brim.position.set(0, 0, 0.2); cap.add(crown, brim); cap.position.set(0, 1.76, 0); body.add(cap);
+  // a driver: an empty the game turns like a limb; it passes the turn (on top of the arm's hang) to its bone
+  const Z = new THREE.Vector3(0, 0, 1);
+  const driver = ([name, hangZ]) => {
+    const bone = bones.find(b => b.name === name), bw = bone.getWorldQuaternion(new THREE.Quaternion());
+    const pwInv = bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert(), hang = new THREE.Quaternion().setFromAxisAngle(Z, hangZ), q = new THREE.Quaternion();
+    const d = new THREE.Object3D();
+    d.updateMatrixWorld = function (force) { q.setFromEuler(this.rotation).multiply(hang); bone.quaternion.copy(pwInv).multiply(q).multiply(bw); THREE.Object3D.prototype.updateMatrixWorld.call(this, force); };
+    body.add(d); return d;   // added before the mesh, so the bones are set before the skeleton updates
+  };
+  const D = H.drivers, armL = driver(D.armL), armR = driver(D.armR), legL = driver(D.legL), legR = driver(D.legR);
+  body.add(mesh);
+  // a cap that sits on the head, brim forward (only with outfits that have one)
+  const hr = H.headR, cap = new THREE.Group();
+  const crown = new THREE.Mesh(new THREE.SphereGeometry(hr * 0.86, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), lam(o.cap || '#ffffff')), brim = new THREE.Mesh(new THREE.BoxGeometry(hr * 1.2, 0.02, hr * 0.8), crown.material);
+  crown.material.skinning = false; brim.position.set(0, 0, hr * 0.95); cap.add(crown, brim); cap.position.set(H.headC[0], H.headTop - hr * 0.62, H.headC[1]); body.add(cap);
   cap.visible = !!o.cap; crown.castShadow = true;
-  return { root, body, legL, legR, armL, armR, torso: head, head, cap, phase: 0, hero: { mats, crown } };
+  return { root, body, legL, legR, armL, armR, torso: mesh, head: mesh, cap, phase: 0, hero: { mats, crown, base: BLUE } };
 };
 
 // ---------- player on foot ----------
 A.makePlayer = (x, z) => {
-  const m = A.stick({});
+  const m = A.hero({});
   G.scene.add(m.root);
   return { x, z, h: Math.PI, vx: 0, vz: 0, health: 100, car: null, m, down: 0 };
 };
@@ -103,8 +112,8 @@ A.makePlayer = (x, z) => {
 // change the player's clothes (own materials so pedestrians keep theirs)
 A.dress = (m, o) => {
   if (m.hero) {
-    // the free starter outfit is the plain white stick figure; bought ones colour the body, legs and cap
-    const plain = !o.price, h = m.hero; h.mats.shirt.color.set(plain ? STICK : o.shirt); h.mats.pants.color.set(plain ? STICK : o.pants);
+    // the free starter outfit is the plain blue figure; bought ones colour the chest and arms, the legs and the cap
+    const plain = !o.price, h = m.hero; h.mats.shirt.color.set(plain ? h.base : o.shirt); h.mats.pants.color.set(plain ? h.base : o.pants);
     m.cap.visible = !plain && !!o.cap; if (o.cap) h.crown.material.color.set(o.cap);
     return;
   }
