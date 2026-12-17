@@ -217,7 +217,7 @@ PL.update = (dt) => {
     st.v = (Math.sin(st.t * st.speed - Math.PI / 2) + 1) / 2;
     ui.querySelector('.meter b').style.top = `calc(${(1 - st.v) * 100}% - 3px)`;
     m.armR.rotation.x = G.lerp(m.armR.rotation.x, -0.5, dt * 8); m.armL.rotation.x = G.lerp(m.armL.rotation.x, -1.1, dt * 8);
-    if (G.hit('Space', 'KeyE', 'KeyF', 'Enter') || clicked) { st.phase = 'swing'; st.swing = 0; st.power = st.v; }
+    if (G.hit('Space', 'KeyE', 'KeyF', 'Enter') || clicked) { st.phase = 'swing'; st.swing = 0; st.power = st.v; if (m.anim) m.anim.once('punch', 1.6); }
     clicked = false;
   } else if (st.phase === 'swing') {
     st.swing += dt; const k = Math.min(1, st.swing / 0.14);
