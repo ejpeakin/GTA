@@ -681,11 +681,12 @@ const updateCamera = (dt) => {
   cam.dist = cam.snap || free < cam.dist ? free : G.lerp(cam.dist, free, Math.min(1, dt * 3));
   const close = G.clamp(1 - cam.dist / want, 0, 1), hy = Math.max(0.8, (car ? 4.2 + sp * 0.03 : 3.4) + (cam.pitch - 0.3) * want * 0.9) + close * 4;
   cam.y = cam.snap ? hy : G.lerp(cam.y, hy, k);
+  const by = car ? 0 : p.baseY || 0; // follow the player down into the water
   if (inRoom) cam.y = Math.min(cam.y, inRoom.R.H - 0.6); // under the arcade's or the shop's ceiling
   cam.snap = false;
   const sh = G.shake * 0.5; G.shake = Math.max(0, G.shake - dt * 2);
-  camera.position.set(tx + dx * cam.dist + (Math.random() - 0.5) * sh, cam.y + (Math.random() - 0.5) * sh, tz + dz * cam.dist + (Math.random() - 0.5) * sh);
-  camera.lookAt(tx - dx * (3 + close * 7), car ? 1.2 : 1.4, tz - dz * (3 + close * 7));
+  camera.position.set(tx + dx * cam.dist + (Math.random() - 0.5) * sh, cam.y + by + (Math.random() - 0.5) * sh, tz + dz * cam.dist + (Math.random() - 0.5) * sh);
+  camera.lookAt(tx - dx * (3 + close * 7), (car ? 1.2 : 1.4) + by, tz - dz * (3 + close * 7));
   const fov = 62 + Math.min(14, sp * 0.3); if (Math.abs(fov - camera.fov) > 0.1) { camera.fov = G.lerp(camera.fov, fov, k); camera.updateProjectionMatrix(); }
   const sd = G.tod.sunDir || [0.5, 1, 0.35]; sun.position.set(tx + sd[0] * 120, sd[1] * 120, tz + sd[2] * 120); sun.target.position.set(tx, 0, tz);
   G.tod.follow(camera);
@@ -899,6 +900,7 @@ const step = (dt) => {
     V.sync(c, dt);
   }
   A.updatePeds(dt);
+  G.sea.update(dt);
   V.fx.update(dt);
   // pickups
   for (const pk of pickups) {
