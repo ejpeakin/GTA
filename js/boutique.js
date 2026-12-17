@@ -88,7 +88,7 @@ BT.build = (scene, hemiLight) => {
   const S = G.world.boutique; if (!S) return;
   const R = S.R, t = R.wall, cx = R.cx, H = 4.6, x0 = R.x0 + t, x1 = R.x1 - t, z0 = R.z0 + t, z1 = R.z1 - t, W = x1 - x0, D = z1 - z0;
   BT.R = { x0, x1, z0, z1, H, cx, door: R.door, front: R.z1 };
-  room = new THREE.Group(); scene.add(room);
+  room = BT.group = new THREE.Group(); scene.add(room);
   // floor, ceiling, walls (all facing into the room)
   const fl = planks(); fl.wrapS = fl.wrapT = THREE.RepeatWrapping; fl.repeat.set(W / 4, D / 4);
   plane(W, D, mat('#ffffff', 0.25, fl), cx, 0.28, (z0 + z1) / 2, 0, -Math.PI / 2);

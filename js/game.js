@@ -20,8 +20,8 @@ let renderer;
 try { renderer = new THREE.WebGLRenderer({ antialias: !safe, powerPreference: safe ? 'default' : 'high-performance', preserveDrawingBuffer: safe }); }
 catch (e) { document.getElementById('gfxerr').style.display = 'grid'; document.getElementById('gfxmsg').textContent = 'This browser could not start 3D graphics (WebGL). Try updating the browser, turning on hardware acceleration, or another device.'; throw e; }
 G.renderer = renderer;
-renderer.setPixelRatio(safe ? Math.min(devicePixelRatio, 1) : Math.min(devicePixelRatio, 1.75));
-renderer.shadowMap.enabled = !safe; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setPixelRatio(safe ? Math.min(devicePixelRatio, 1) : Math.min(devicePixelRatio, 1.5));
+renderer.shadowMap.enabled = !safe; renderer.shadowMap.type = THREE.PCFShadowMap;
 $('view').appendChild(renderer.domElement);
 // report (never undo) anything outside the game that hides, removes or covers the 3D view
 const startEls = new Set(document.querySelectorAll('*'));
@@ -955,6 +955,12 @@ const step = (dt) => {
     if (game.stamina <= 0) game.tired = true; if (game.tired && game.stamina > 35) game.tired = false;
   }
   G.palace.update(dt); G.boutique.update(dt); G.showroom.update(dt); G.bank.update(dt);
+  // inside a shop or bank: warm, even indoor light at any hour (the rooms have no lamps of their own: lights are costly)
+  if (!p.car && [G.palace, G.boutique, G.showroom, G.bank].some(r => r.inside(p.x, p.z))) { hemi.color.setHex(0xe6dccd); hemi.groundColor.setHex(0x8f8370); hemi.intensity = 0.8; game.roomLit = true; }
+  else if (game.roomLit) { game.roomLit = false; G.tod.apply(true); }
+  // the walk-in rooms are only drawn when you're close enough to see into them
+  if ((fpsN & 7) === 0) { const cx = camera.position.x, cz = camera.position.z;
+    for (const [g, R] of [[G.palace.group, G.palace.R], [G.boutique.group, G.boutique.R], [G.showroom.group, G.showroom.R], ...G.bank.rooms.map(r => [r.g, r.R])]) if (g && R) g.visible = G.d2(cx, cz, (R.x0 + R.x1) / 2, (R.z0 + R.front) / 2) < 85 * 85; }
   G.radio.volume(p.car && !G.radio.stations[G.radio.idx].off ? 0.5 : 0);
   // AI
   for (const c of V.list) {
@@ -1096,7 +1102,14 @@ const frame = (now) => {
     // fixed sub-steps for stable physics
     const n = dt > 0.025 ? 2 : 1; for (let i = 0; i < n; i++) step(dt / n * game.slow);
     fpsN++; fpsAcc += dt;
-    if (fpsN === 120 && !lowCheck) { lowCheck = 1; if (fpsAcc / 120 > 1 / 38) { renderer.shadowMap.enabled = false; sun.castShadow = false; renderer.setPixelRatio(1); viewW = 0; resize(); } }
+    // every 3 seconds or so: if it runs under ~40 fps, step the drawing down (first a sharper-than-needed screen, then shadows)
+    if (fpsN % 150 === 0) {
+      const avg = fpsAcc / 150; fpsAcc = 0;
+      if (avg > 1 / 40 && lowCheck < 2) {
+        if (!lowCheck && renderer.getPixelRatio() > 1) { lowCheck = 1; renderer.setPixelRatio(1); viewW = 0; resize(); }
+        else { lowCheck = 2; renderer.shadowMap.enabled = false; sun.castShadow = false; }
+      }
+    }
   } else if (!game.started) { // the city keeps living behind the title: no input, clock held at sunset
     G.keys = {}; G.pressed = {}; G.tod.hour = 18.55; step(dt); fpsN++; titleCam(now / 1000);
   } else updateCamera(dt * 0.3);

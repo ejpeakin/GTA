@@ -50,7 +50,7 @@ SR.build = (scene, hemiLight) => {
   const S = G.world.showroom; if (!S) return;
   const R = S.R, t = R.wall, cx = R.cx, H = 5.5, x0 = R.x0 + t, x1 = R.x1 - t, z0 = R.z0 + t, z1 = R.z1 - t, W = x1 - x0, D = z1 - z0;
   SR.R = { x0, x1, z0, z1, H, cx, door: R.door, front: R.z1 };
-  room = new THREE.Group(); scene.add(room);
+  room = SR.group = new THREE.Group(); scene.add(room);
   // floor, ceiling, walls
   const fl = tiles(); fl.wrapS = fl.wrapT = THREE.RepeatWrapping; fl.repeat.set(W / 3, D / 3);
   const floorM = new THREE.MeshPhongMaterial({ color: '#ffffff', map: fl, shininess: 60, specular: 0x666666, emissive: 0x222222 });
@@ -107,8 +107,6 @@ SR.build = (scene, hemiLight) => {
     const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), mat('#3a9d5d', 0.15)); leaf.position.set(px, 1.35, pz); leaf.scale.y = 1.3; room.add(leaf);
     solid(px - 0.35, pz - 0.35, px + 0.35, pz + 0.35);
   }
-  // bright spotlights over the floor (a lit showroom at any hour)
-  for (const ox of [-8, 0, 8]) { const l = new THREE.PointLight(0xfff4e0, 0.5, 14); l.position.set(cx + ox, H - 0.4, zc); room.add(l); }
   room.traverse(o => { if (o.isMesh) o.receiveShadow = false; });
 };
 
