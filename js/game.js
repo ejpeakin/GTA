@@ -134,6 +134,7 @@ W.build(scene);
 G.palace.build(scene, hemi);
 G.boutique.build(scene, hemi);
 G.showroom.build(scene, hemi);
+G.bank.build(scene, hemi);
 V.fx.init();
 G.tod.init(scene, hemi, sun);
 
@@ -775,7 +776,7 @@ const updateCamera = (dt) => {
   const yaw = cam.yaw + cam.drag, dx = -Math.sin(yaw), dz = -Math.cos(yaw);
   G.mouseLook = !car && cam.free; G.camYaw = yaw;
   // the camera always stays on the player's side of any wall: pull in at once when blocked, ease back out when clear
-  const want = car ? 9.5 + sp * 0.12 : 6.5, inRoom = car ? null : [G.palace, G.boutique, G.showroom].find(r => r.inside(tx, tz)) || null, free = inRoom ? Math.min(camRay(tx, tz, dx, dz, want), inRoom.camLimit(tx, tz, dx, dz)) : camRay(tx, tz, dx, dz, want);
+  const want = car ? 9.5 + sp * 0.12 : 6.5, inRoom = car ? null : [G.palace, G.boutique, G.showroom, G.bank].find(r => r.inside(tx, tz)) || null, free = inRoom ? Math.min(camRay(tx, tz, dx, dz, want), inRoom.camLimit(tx, tz, dx, dz)) : camRay(tx, tz, dx, dz, want);
   cam.dist = cam.snap || free < cam.dist ? free : G.lerp(cam.dist, free, Math.min(1, dt * 3));
   const close = G.clamp(1 - cam.dist / want, 0, 1), hy = Math.max(0.8, (car ? 4.2 + sp * 0.03 : 3.4) + (cam.pitch - 0.3) * want * 0.9) + close * 4;
   cam.y = cam.snap ? hy : G.lerp(cam.y, hy, k);
@@ -953,7 +954,7 @@ const step = (dt) => {
     game.stamina = G.clamp(game.stamina + (running ? -22 : 15 * G.body.staminaMul()) * dt, 0, 100);
     if (game.stamina <= 0) game.tired = true; if (game.tired && game.stamina > 35) game.tired = false;
   }
-  G.palace.update(dt); G.boutique.update(dt); G.showroom.update(dt);
+  G.palace.update(dt); G.boutique.update(dt); G.showroom.update(dt); G.bank.update(dt);
   G.radio.volume(p.car && !G.radio.stations[G.radio.idx].off ? 0.5 : 0);
   // AI
   for (const c of V.list) {
