@@ -481,7 +481,7 @@ Object.assign(game, { snapCam: () => { cam.snap = true; }, toast: t => toast(t),
 const setHeat = h => {
   h = G.clamp(h, 0, 5);
   if (h > game.heat) G.audio.sfx('heat');
-  if (h > 0 && game.heat === 0) game.dispatchT = h >= 3 ? 6 : 12 + Math.random() * 6; // time for the call to go out before a unit shows up
+  if (h > 0 && game.heat === 0) game.dispatchT = h >= 3 ? 1.5 : 3 + Math.random() * 2; // time for the call to go out before a unit shows up
   game.heat = h; game.unseen = 0;
   heatEls.forEach((e, i) => e.classList.toggle('on', i < h));
 };
@@ -567,19 +567,19 @@ const manageCars = () => {
 const managePolice = (dt) => {
   const p = G.player, px = p.car ? p.car.x : p.x, pz = p.car ? p.car.z : p.z;
   const cops = V.list.filter(c => c.ai && c.ai.cop);
-  const want = [0, 1, 2, 3, 4, 6][game.heat] || 0;
+  const want = [0, 2, 3, 4, 6, 8][game.heat] || 0;
   if (game.dispatchT > 0) game.dispatchT -= dt;
-  else if (cops.length < want && Math.random() < dt * (0.25 + game.heat * 0.08)) {
-    const s = roadPoint(120, 180, px, pz);
+  else if (cops.length < want && Math.random() < dt * (0.9 + game.heat * 0.3)) {
+    const s = roadPoint(75, 125, px, pz);   // close enough to be on you fast, out of sight when they appear
     const c = V.spawn('police', s.x, s.z, Math.atan2(px - s.x, pz - s.z), { npc: true }); c.ai = { cop: true }; c.siren = true;
   }
   let seen = false, seenCuff = false, nearest = 1e9;
   for (const c of cops) {
     const d = Math.hypot(c.x - px, c.z - pz); nearest = Math.min(nearest, d);
     if (!game.heat) { c.siren = false; c.ai = A.trafficFromCar(c); continue; }
-    if (d < 55 && W.clearLine(c.x, c.z, px, pz)) seen = true;
+    if (d < 22 || (d < 85 && W.clearLine(c.x, c.z, px, pz))) seen = true;   // close by they hear you round the corner
     if (!p.car && d < 12 && V.speed(c) < 4 && !c.dropped) { c.dropped = true; const cop = A.spawnPed(c.x + 2, c.z, { cop: true }); cop.car = c; }
-    if (d > 260) V.remove(c);
+    if (d > 200) V.remove(c);   // a fresh unit takes over nearer you
   }
   for (const cp of A.peds.filter(q => q.cop)) {
     if (!game.heat || G.d2(cp.x, cp.z, px, pz) > 80 * 80) { A.removePed(cp); continue; }
@@ -588,7 +588,7 @@ const managePolice = (dt) => {
   if (game.heat) {
     if (seen || game.dispatchT > 0) game.unseen = 0; else game.unseen += dt;
     $('heat').classList.toggle('blink', game.unseen > 1);
-    if (game.unseen > 4 + game.heat * 2) { setHeat(0); toast('You lost them'); if (G.audio.on) G.audio.tone(660, 0.3, 'triangle', 0.1); }
+    if (game.unseen > 10 + game.heat * 4) { setHeat(0); toast('You lost them'); if (G.audio.on) G.audio.tone(660, 0.3, 'triangle', 0.1); }
     // arrest checks
     const car = p.car;
     if (car && V.speed(car) < 1.5 && cops.some(c => G.d2(c.x, c.z, car.x, car.z) < 36)) game.cuff = (game.cuff || 0) + dt;

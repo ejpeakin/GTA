@@ -367,9 +367,9 @@ A.drivePolice = (c, dt) => {
   const pl = G.player, tx0 = pl.car ? pl.car.x : pl.x, tz0 = pl.car ? pl.car.z : pl.z;
   const pv = pl.car || pl, CELL = W().CELL, ai = c.ai;
   const d = Math.hypot(tx0 - c.x, tz0 - c.z);
-  const lvl = G.game.heat, top = [0, 24, 29, 35, 42, 46][lvl] || 24;
+  const lvl = G.game.heat, top = ([0, 32, 37, 42, 46, 50][lvl] || 32) + (d > 90 ? 6 : 0);   // a unit far behind floors it
   let tx, tz, target = top;
-  if (d < 45 && W().clearLine(c.x, c.z, tx0, tz0)) {
+  if (d < 70 && W().clearLine(c.x, c.z, tx0, tz0)) {
     // low stars: tail you from behind; three stars and up: cut you off and ram
     const vx = pv.vx || 0, vz = pv.vz || 0, sp = Math.hypot(vx, vz);
     if (lvl >= 3) { tx = tx0 + vx * 0.5; tz = tz0 + vz * 0.5; }
@@ -387,7 +387,7 @@ A.drivePolice = (c, dt) => {
       } else ai.node = cur;
     }
     tx = ai.node.i * CELL; tz = ai.node.j * CELL;
-    const nd = Math.hypot(tx - c.x, tz - c.z); if (nd < 26) target = 14;
+    const nd = Math.hypot(tx - c.x, tz - c.z); if (nd < 26) target = 19;
   }
   const want = Math.atan2(tx - c.x, tz - c.z), diff = G.angDiff(c.h, want);
   const vf = c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h);

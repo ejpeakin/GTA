@@ -267,7 +267,8 @@ V.drive = (c, inp, dt) => {
   let vf = c.vx * fx + c.vz * fz, vr = c.vx * rx + c.vz * rz;
   const mine = c.driver === 'player', up = (mine && G.game && G.game.up) || {};
   const boost = mine && inp.nitro && up.nitro && G.game.nitro > 0 ? 1 : 0;
-  const top = d.top * (c.health < 30 ? 0.7 : 1) * (1 + 0.12 * (up.engine || 0)) * (boost ? 1.35 : 1), acc = d.acc * (1 + 0.15 * (up.engine || 0)) * (boost ? 2.2 : 1);
+  const chase = c.ai && c.ai.cop ? 1.15 : 1;   // cruisers in a chase run hotter than a stolen one
+  const top = d.top * (c.health < 30 ? 0.7 : 1) * (1 + 0.12 * (up.engine || 0)) * (boost ? 1.35 : 1) * chase, acc = d.acc * (1 + 0.15 * (up.engine || 0)) * (boost ? 2.2 : 1) * chase;
   c.boost = boost;
   if (c.dead) inp = { f: 0, s: 0, hb: true };
   if (inp.f > 0) { if (vf < -0.5) vf += 22 * dt; else vf += acc * Math.max(inp.f, boost) * (1 - Math.max(0, vf) / top) * dt * 1.6; }
