@@ -44,6 +44,8 @@ const viewCheck = () => {
     if (over.length) why.push('something added to the page is covering it: ' + over.slice(0, 3).map(descEl).join(', '));
     else if (i < 0) why.push('the 3D view is not on screen at the centre');
   }
+  // only speak up when the view is really hidden: extensions often add styles that change nothing
+  if (!why.length) return;
   const extra = [...document.querySelectorAll('body > *')].filter(el => !startEls.has(el) && !['punchUI'].includes(el.id) && el.tagName !== 'SCRIPT' && el.tagName !== 'STYLE');
   // where does a hiding rule come from? (inline style, an added <style>, another site's stylesheet, adopted sheets)
   const src = [];
