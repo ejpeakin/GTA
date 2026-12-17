@@ -901,6 +901,7 @@ const step = (dt) => {
   }
   A.updatePeds(dt);
   G.sea.update(dt);
+  if (W.airportTick) W.airportTick(dt);
   V.fx.update(dt);
   // pickups
   for (const pk of pickups) {
