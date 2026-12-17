@@ -33,8 +33,9 @@ buttons.
 | Y / N | Accept or decline job texts |
 | Shift | Sprint, or nitro in a car |
 | Space | Handbrake drift |
-| Q | Draw or holster the Bren |
-| Hold click | Fire on foot (Space works too) |
+| Q | Draw or holster your gun |
+| 1-9, 0 / X | Pick a gun / cycle to the next one |
+| Hold click | Fire on foot (Space works too). The crosshair shows where it lands and turns red on a target |
 | H | Horn |
 | R | Change radio station |
 | M | City map (click it to set a GPS waypoint) |
@@ -52,10 +53,10 @@ Progress saves automatically in the browser.
 | `js/game.js` | Main loop, player, police, jobs, phone, map and saving |
 | `js/vehicles.js`, `js/actors.js` | Cars and driving, traffic and police |
 | `js/shops.js`, `js/arcade.js`, `js/palace.js`, `js/boutique.js`, `js/showroom.js` | Shops with checkout, the arcade games, the walk-in Pixel Palace with Power Punch, the walk-in Threads clothing store, and the Sunset Motors showroom |
-| `js/crime.js`, `js/weapons.js`, `js/gps.js`, `js/time.js` | Robberies, the gun, GPS routes, day and night |
+| `js/crime.js`, `js/weapons.js`, `js/gps.js`, `js/time.js` | Robberies, the guns and crosshair, GPS routes, day and night |
 | `js/sea.js` | The open sea and its sharks |
 | `js/citykit.js`, `js/npcs.js`, `js/bus.js`, `js/rusty.js`, `js/policecar.js`, `js/wharf.js`, `js/bren.js`, `js/palm.js`, `js/plane.js`, `js/hero.js`, `js/heroanims.js`, `js/sharks.js` | 3D model and animation data |
-| `img/` | Model textures |
+| `img/`, `models/` | Model textures, and the gun pack loaded as it is |
 
 ## Credits
 
@@ -67,6 +68,7 @@ Progress saves automatically in the browser.
 - **20 NPC Characters Pack – Lowpoly** (CC BY 4.0)
 - **the wharf – Lake Sea** by adventurer (CC BY 4.0)
 - **Low-Poly Bren Gun** by TastyTony (CC BY 4.0)
+- **Guns Low poly** by Satendra Saraswat (CC BY 4.0), the guns at Bay Arms (`models/guns_low_poly.glb`)
 - **C17 Plane Game-Ready** by HaVe (CC BY 4.0)
 - **Blue stick-figure like humanoid** by zerckmod (CC BY 4.0), the player, rigged for the game
 - **Great White Shark** by LostBoyz2078 (CC BY-NC 4.0)

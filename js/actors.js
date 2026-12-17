@@ -64,7 +64,7 @@ A.animate = (m, speed, dt) => {
 // the player: the rigged blue figure (js/hero.js), a skinned mesh. The game swings armL/armR/legL/legR like
 // A.person's limbs (walking, punching, the gun pose); each frame those turns are handed to the rig's upper-arm
 // and thigh bones about their joints, so shoulders and hips bend smoothly.
-const BLUE = '#3a9ae0';
+const WHITE = '#f0efea'; // the player: a plain white figure
 let heroGeo = null;
 A.hero = (o) => {
   const H = G.heroModel, lam = c => new THREE.MeshLambertMaterial({ color: c, skinning: true });
@@ -78,7 +78,7 @@ A.hero = (o) => {
   }
   const bones = H.bones.map(b => { const bn = new THREE.Bone(); bn.name = b.n; bn.position.fromArray(b.t); bn.quaternion.fromArray(b.q); return bn; });
   H.bones.forEach((b, k) => { if (b.p >= 0) bones[b.p].add(bones[k]); });
-  const mats = { shirt: lam(BLUE), pants: lam(BLUE), rest: lam(BLUE) };
+  const mats = { shirt: lam(WHITE), pants: lam(WHITE), rest: lam(WHITE) };
   const mesh = new THREE.SkinnedMesh(heroGeo, [mats.shirt, mats.pants, mats.rest]);
   H.bones.forEach((b, k) => { if (b.p < 0) mesh.add(bones[k]); });
   mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones)); mesh.castShadow = true; mesh.frustumCulled = false;
@@ -99,7 +99,7 @@ A.hero = (o) => {
   const crown = new THREE.Mesh(new THREE.SphereGeometry(hr * 0.86, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), lam(o.cap || '#ffffff')), brim = new THREE.Mesh(new THREE.BoxGeometry(hr * 1.2, 0.02, hr * 0.8), crown.material);
   crown.material.skinning = false; brim.position.set(0, 0, hr * 0.95); cap.add(crown, brim); cap.position.set(H.headC[0], H.headTop - hr * 0.62, H.headC[1]); body.add(cap);
   cap.visible = !!o.cap; crown.castShadow = true;
-  const m = { root, body, legL, legR, armL, armR, torso: mesh, head: mesh, cap, phase: 0, hero: { mats, crown, base: BLUE } };
+  const m = { root, body, legL, legR, armL, armR, torso: mesh, head: mesh, cap, phase: 0, hero: { mats, crown, base: WHITE } };
   if (G.heroAnims) {
     m.anim = heroMixer(mesh);
     // the Bren: grip in the right palm, barrel toward the left palm (both hands hold it in every rifle clip);
