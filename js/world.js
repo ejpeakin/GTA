@@ -254,6 +254,7 @@ for (let bj = 0; bj < N - 1; bj++) for (let bi = 0; bi < N - 1; bi++) {
     blk.ground = '#c9c6bd';
     const b = addBuilding(L.x0 + 4, L.z0 + 4, L.x1 - 4, L.z1 - 14, 24, 'office', '#ffffff', { cross: true });
     W.specials.hospital = { x: cx, z: z1 - 2, name: 'Mercy General', b }; sign('MERCY GENERAL', cx, 18, L.z1 - 14 + 0.06, 20, '#e0372b', '#ffffff');
+    addPlace({ type: 'hospital', name: 'Mercy General', noMap: true }, cx, L.z1 - 11.5, { r: 3.2 });   // the front desk at the entrance
     continue;
   }
   if (sp === 'paint') {

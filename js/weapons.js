@@ -168,7 +168,7 @@ const boom = (x, z, r) => {
     if (c.ai && c.ai.cop) g.crime('cop');
   }
   for (const q of A.peds) { const d = Math.hypot(q.x - x, q.z - z); if (d < r) { q.down = 5; q.vx = (q.x - x) / (d || 1) * 8; q.vz = (q.z - z) / (d || 1) * 8; } }
-  if (!p.car) { const d = Math.hypot(p.x - x, p.z - z); if (d < r) { g.hurt(70 * (1 - d / r)); p.down = 1.6; p.vx = (p.x - x) / (d || 1) * 7; p.vz = (p.z - z) / (d || 1) * 7; } }
+  if (!p.car) { const d = Math.hypot(p.x - x, p.z - z); if (d < r) { g.hurt(70 * (1 - d / r), 'blast'); p.down = 1.6; p.vx = (p.x - x) / (d || 1) * 7; p.vz = (p.z - z) / (d || 1) * 7; } }
   g.crime('boom');
 };
 const fire = (gun) => {
