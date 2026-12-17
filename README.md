@@ -3,7 +3,7 @@
 A cartoony open-city crime game that runs in the browser, set in the sunny coastal city of
 **Palmera Bay**. Steal cars, take jobs that come in as phone texts, rob banks, dodge the
 police, shop for cars and clothes, and walk into the Pixel Palace arcade to play its cabinets and the Power Punch machine, all on a
-day and night cycle.
+day and night cycle. East of the city, Palmera Bay Airport has a runway and a parked C-17 cargo plane.
 
 Plain JavaScript and [three.js](https://threejs.org) (r128, loaded from cdnjs). There is no
 build step.
@@ -47,12 +47,12 @@ Progress saves automatically in the browser.
 | --- | --- |
 | `index.html` | Page, HUD, title screen and styles |
 | `js/core.js` | Shared helpers, input, audio and radio |
-| `js/world.js` | City layout, districts, buildings, roads, palms and lamps |
+| `js/world.js` | City layout, districts, buildings, roads, palms and lamps, and the airport east of the city |
 | `js/game.js` | Main loop, player, police, jobs, phone, map and saving |
 | `js/vehicles.js`, `js/actors.js` | Cars and driving, pedestrians and police |
 | `js/shops.js`, `js/arcade.js`, `js/palace.js`, `js/boutique.js` | Shops with checkout, the arcade games, the walk-in Pixel Palace with Power Punch, and the walk-in Threads clothing store |
 | `js/crime.js`, `js/weapons.js`, `js/gps.js`, `js/time.js` | Robberies, the gun, GPS routes, day and night |
-| `js/citykit.js`, `js/npcs.js`, `js/bus.js`, `js/rusty.js`, `js/policecar.js`, `js/wharf.js`, `js/bren.js`, `js/palm.js` | 3D model data |
+| `js/citykit.js`, `js/npcs.js`, `js/bus.js`, `js/rusty.js`, `js/policecar.js`, `js/wharf.js`, `js/bren.js`, `js/palm.js`, `js/plane.js` | 3D model data |
 | `img/` | Model textures |
 
 ## Credits
@@ -65,5 +65,6 @@ Progress saves automatically in the browser.
 - **20 NPC Characters Pack – Lowpoly** (CC BY 4.0)
 - **the wharf – Lake Sea** by adventurer (CC BY 4.0)
 - **Low-Poly Bren Gun** by TastyTony (CC BY 4.0)
+- **C17 Plane Game-Ready** by HaVe (CC BY 4.0)
 
 The bus and palm tree models were supplied for the project.

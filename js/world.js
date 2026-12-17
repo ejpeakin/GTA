@@ -4,7 +4,7 @@
 const W = G.world = {};
 const CELL = W.CELL = 84, N = W.N = 9, ROAD = W.ROAD = 14, WALK = W.WALK = 4;
 const SIZE = W.SIZE = CELL * (N - 1);
-const B = W.bounds = { x0: -32, x1: SIZE + 32, z0: -32, z1: SIZE + 72 };
+const B = W.bounds = { x0: -32, x1: SIZE + 280, z0: -32, z1: SIZE + 72 }; // the east side reaches out to the airport
 const rnd = G.rng(20261215);
 
 // ---------- geometry builder ----------
@@ -100,7 +100,7 @@ const PLACES = {
   '1,4': { type: 'arcade', name: 'Pixel Palace', sign: 'PIXEL PALACE ARCADE', bg: '#7b2ff7', fg: '#ffe66d', col: '#2b2340' },
   '6,6': { type: 'biz', name: 'Bubbles Car Wash', price: 15000, income: 1200, sign: 'CAR WASH', bg: '#4cc9f0', fg: '#08304a', col: '#e0f4fb' },
 };
-const sign = (text, x, y, z, w, bg, fg, h = 2.2) => W.signs.push({ text, x, y, z, w, h, bg, fg });
+const sign = (text, x, y, z, w, bg, fg, h = 2.2, ry = 0) => W.signs.push({ text, x, y, z, w, h, bg, fg, ry });
 const addPlace = (pl, x, z, extra = {}) => { const o = { ...pl, x, z, r: 2.8, ...extra }; W.places.push(o); return o; };
 function buildPlace(pl, blk, L, cx) {
   const t = pl.type;
@@ -148,6 +148,7 @@ function districtOf(bi, bj) {
 }
 W.zoneName = (x, z) => {
   if (z > SIZE + 8) return 'Sunset Beach';
+  if (x > SIZE + 30) return 'Palmera Bay Airport';
   const b = W.blockAt(x, z); if (!b) return x < 0 || x > SIZE ? 'Bayside Promenade' : 'Harbor Line';
   if (b.special === 'lake') return 'Palmera Lake';
   return { docks: 'The Docks', downtown: 'Downtown', midtown: 'Midtown', beachfront: 'Ocean Drive', shops: 'Market District', hood: 'The Hood', heights: 'Palm Heights' }[b.district];
@@ -323,6 +324,27 @@ for (const t of W.trees) W.circles.push({ x: t.x, z: t.z, r: 0.5 });
 for (const t of W.palms) W.circles.push({ x: t.x, z: t.z, r: 0.4 });
 for (const l of W.lamps) W.circles.push({ x: l.x, z: l.z, r: 0.25 });
 
+// ---------- Palmera Bay Airport, east of the city: terminal, tower, hangar, apron with a parked C-17, runway ----------
+{
+  const ax = SIZE + 40; // west edge of the apron
+  const AP = W.airport = {
+    road: { x0: SIZE + ROAD / 2, z0: 293, x1: ax, z1: 307 },   // from the city's east road onto the apron
+    apron: { x0: ax, z0: 200, x1: ax + 130, z1: 470 },
+    taxi: { x0: ax + 130, z0: 380, x1: SIZE + 200, z1: 400 },
+    run: { x0: SIZE + 200, z0: 30, x1: SIZE + 245, z1: 650 },
+    plane: { x: ax + 78, z: 300, h: 0 },
+  };
+  addBuilding(ax + 18, 165, ax + 118, 195, 14, 'glass', '#e8f1f4');                    // terminal
+  sign('PALMERA BAY AIRPORT', ax + 68, 11, 195.06, 40, '#1d4e89', '#ffffff', 3.2);
+  addBuilding(ax + 2, 236, ax + 12, 246, 28, 'office', '#f3eee3');                      // control tower
+  addBuilding(ax, 234, ax + 14, 248, 33, 'glass', '#cfe4ef', { y0: 28 });
+  addBuilding(ax + 18, 480, ax + 98, 540, 18, 'shed', '#dcdcdc');                       // hangar
+  sign('HANGAR 1', ax + 58, 14, 479.94, 18, '#f2c230', '#1b1b1b', 2.6, Math.PI);
+  // the plane's footprint at walking height (fuselage, belly pods, the four low engines), in its own frame: nose toward +z
+  const P = AP.plane, foot = [[-3.5, -17, 3.5, 21], [-5.3, -10, 5.3, 2], [-16.3, 0, -13.4, 7.4], [13.4, 0, 16.3, 7.4], [-9.8, 5.2, -7.6, 10.1], [7.6, 5.2, 9.8, 10.1]];
+  for (const [x0, z0, x1, z1] of foot) W.solids.push({ x0: P.x + x0, z0: P.z + z0, x1: P.x + x1, z1: P.z + z1, h: 6 });
+}
+
 // ---------- spatial grid ----------
 const GS = 16, gw = Math.ceil((B.x1 - B.x0) / GS), gh = Math.ceil((B.z1 - B.z0) / GS);
 const grid = Array.from({ length: gw * gh }, () => []);
@@ -405,6 +427,23 @@ W.build = (scene) => {
   ground.flat(SIZE + ROAD / 2, -ROAD / 2, B.x1, SIZE + ROAD / 2, 0.12, grass);
   ground.flat(B.x0, SIZE + ROAD / 2, B.x1, SIZE + ROAD / 2 + 5, 0.14, walk);
   ground.flat(B.x0, SIZE + ROAD / 2 + 5, B.x1, B.z1, 0.13, sand);
+  // airport: concrete apron and taxiway, an access road, the runway and its paint
+  const AP = W.airport;
+  if (AP) {
+    const conc = C('#b3b0a8'), tar = C('#4a4e55'), paint = C('#f4f1e6'), yel = C('#f2c230'), R = AP.run, rc = (R.x0 + R.x1) / 2;
+    for (const r of [AP.apron, AP.taxi]) ground.flat(r.x0, r.z0, r.x1, r.z1, 0.15, conc);
+    ground.flat(AP.road.x0, AP.road.z0, AP.road.x1, AP.road.z1, 0.15, tar);
+    ground.flat(R.x0, R.z0, R.x1, R.z1, 0.16, tar);
+    for (let z = R.z0 + 70; z < R.z1 - 80; z += 45) marks.flat(rc - 0.5, z, rc + 0.5, z + 24, 0.18, paint);         // centre line
+    for (const x of [R.x0 + 1, R.x1 - 1.6]) marks.flat(x, R.z0 + 3, x + 0.6, R.z1 - 3, 0.18, paint);                    // edge lines
+    for (const [za, zb] of [[R.z0 + 8, R.z0 + 38], [R.z1 - 38, R.z1 - 8]]) for (let k = 0; k < 8; k++) {             // threshold piano keys
+      const x = k < 4 ? R.x0 + 4 + k * 4 : R.x1 - 4 - (8 - k) * 4 + 1.8; marks.flat(x, za, x + 1.8, zb, 0.18, paint);
+    }
+    const tc = (AP.taxi.z0 + AP.taxi.z1) / 2; marks.flat(AP.taxi.x0 - 40, tc - 0.25, R.x0, tc + 0.25, 0.17, yel); // taxi line onto the runway
+    const P = AP.plane; marks.flat(P.x - 0.25, P.z - 60, P.x + 0.25, AP.taxi.z0 - 2, 0.17, yel);                       // lead-in line to the parked plane
+    marks.flat(P.x - 0.25, AP.taxi.z0 - 2, AP.taxi.x0 - 40, AP.taxi.z0 - 1.5, 0.17, yel);
+    marks.flat(AP.taxi.x0 - 40, AP.taxi.z0 - 2, AP.taxi.x0 - 39.5, tc, 0.17, yel);
+  }
   // blocks: sidewalk box + lot surface
   for (const b of W.blocks) {
     ground.box(b.x0, 0, b.z0, b.x1, 0.2, b.z1, C('#c8c2b6'), { side: C('#9d988c') });
@@ -512,6 +551,18 @@ W.build = (scene) => {
     const rim = new THREE.Mesh(rounded(l, 1.6, 9), new THREE.MeshLambertMaterial({ color: 0xd9c9a0, side: THREE.DoubleSide })); rim.position.y = 0.29; rim.receiveShadow = true; scene.add(rim);
     const wat = new THREE.Mesh(rounded(l, 0, 8), W.waterMat); wat.position.y = 0.32; wat.receiveShadow = true; scene.add(wat);
   }
+  // the parked C-17 (js/plane.js): positions in cm, normals x100, uv x4096
+  if (W.airport && G.planeModel) {
+    const tex = new THREE.TextureLoader().load('img/plane.jpg'); tex.flipY = false; tex.anisotropy = 4;
+    const mat = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }), P = W.airport.plane;
+    for (const part of ['body', 'door']) {
+      const M = G.planeModel[part], g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(M.p.map(v => v / 100), 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(M.n.map(v => v / 100), 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(M.u.map(v => v / 4096), 2)); g.setIndex(M.i);
+      const m = new THREE.Mesh(g, mat); m.position.set(P.x, 0.15, P.z); m.rotation.y = P.h; m.castShadow = true; m.receiveShadow = true; scene.add(m);
+    }
+  }
   if (W.wharves.length && G.wharfModel) {
     const M = G.wharfModel, tex = new THREE.TextureLoader().load('img/wharf.jpg'); tex.flipY = false; tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     const mat = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide });
@@ -533,7 +584,7 @@ W.build = (scene) => {
     }, false);
     const mat = new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.05 });
     W.signMats = W.signMats || []; W.signMats.push(mat);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(sg.w, sg.h), mat); m.position.set(sg.x, sg.y, sg.z); scene.add(m);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(sg.w, sg.h), mat); m.position.set(sg.x, sg.y, sg.z); m.rotation.y = sg.ry || 0; scene.add(m);
   }
   scene.add(roof.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })));
 
@@ -583,6 +634,14 @@ W.minimap = () => {
   for (let k = 0; k < N; k++) { g.fillRect(X(-ROAD / 2), Z(k * CELL - ROAD / 2), (SIZE + ROAD) * sc, ROAD * sc); g.fillRect(X(k * CELL - ROAD / 2), Z(-ROAD / 2), ROAD * sc, (SIZE + ROAD) * sc); }
   for (const b of W.blocks) { g.fillStyle = '#c8c2b6'; g.fillRect(X(b.x0), Z(b.z0), (b.x1 - b.x0) * sc, (b.z1 - b.z0) * sc); g.fillStyle = b.ground; g.fillRect(X(b.lot.x0), Z(b.lot.z0), (b.lot.x1 - b.lot.x0) * sc, (b.lot.z1 - b.lot.z0) * sc); }
   for (const l of W.lakes) { g.fillStyle = '#4fb3d4'; g.fillRect(X(l.x0), Z(l.z0), (l.x1 - l.x0) * sc, (l.z1 - l.z0) * sc); }
+  const AP = W.airport;
+  if (AP) {
+    const R = AP.run, P = AP.plane;
+    g.fillStyle = '#b3b0a8'; for (const r of [AP.apron, AP.taxi]) g.fillRect(X(r.x0), Z(r.z0), (r.x1 - r.x0) * sc, (r.z1 - r.z0) * sc);
+    g.fillStyle = '#4a4e55'; for (const r of [AP.road, R]) g.fillRect(X(r.x0), Z(r.z0), (r.x1 - r.x0) * sc, (r.z1 - r.z0) * sc);
+    g.fillStyle = '#ffffff'; for (let z = R.z0 + 70; z < R.z1 - 80; z += 45) g.fillRect(X((R.x0 + R.x1) / 2 - 0.8), Z(z), 1.6 * sc, 24 * sc);
+    g.fillStyle = '#5b6470'; g.fillRect(X(P.x - 3.2), Z(P.z - 38), 6.4 * sc, 60 * sc); g.fillRect(X(P.x - 30), Z(P.z), 60 * sc, 6 * sc); g.fillRect(X(P.x - 9), Z(P.z - 36), 18 * sc, 4 * sc); // the plane, from above
+  }
   for (const b of W.buildings) { if (b.hidden) continue; g.fillStyle = b.walk ? '#7aa384' : b.gable ? '#c8664a' : b.style === 'glass' ? '#7d93a6' : '#a59d92'; g.fillRect(X(b.x0), Z(b.z0), (b.x1 - b.x0) * sc, (b.z1 - b.z0) * sc); }
   W.mapCanvas = cv;
 };
