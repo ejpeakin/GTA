@@ -615,7 +615,7 @@ const respawn = () => {
 };
 
 // ---------- save ----------
-const saveData = () => ({ money: game.money, jobsDone: game.jobsDone, up: game.up, owned: game.owned, outfits: game.outfits, outfit: game.outfit, personal: game.personal, done: game.done, arcade: game.arcade, bren: game.bren, ammo: (game.ammo || 0) + G.weapon.mag, hour: G.tod.hour, day: G.tod.day });
+const saveData = () => ({ money: game.money, jobsDone: game.jobsDone, up: game.up, owned: game.owned, outfits: game.outfits, outfit: game.outfit, personal: game.personal, done: game.done, arcade: game.arcade, ...G.weapon.save(), hour: G.tod.hour, day: G.tod.day });
 const save = () => { try { localStorage.setItem('sunset-hustle', JSON.stringify(saveData())); } catch (e) {} };
 const load = (data) => {
   let d = data && data.money != null ? data : null;
@@ -623,7 +623,7 @@ const load = (data) => {
   if (d) {
     game.money = d.money || 0; game.jobsDone = d.jobsDone || 0;
     for (const k of ['up', 'owned', 'outfits', 'personal', 'done', 'arcade']) if (d[k]) game[k] = d[k];
-    if (d.bren) { game.bren = true; game.ammo = d.ammo || 0; G.weapon.mag = Math.min(G.weapon.MAG, game.ammo); game.ammo -= G.weapon.mag; }
+    G.weapon.load(d);
     game.outfit = d.outfit || 0; if (d.hour != null) { G.tod.hour = d.hour; G.tod.day = d.day || 1; G.tod.apply(true); }
   }
   A.dress(G.player.m, G.shops.OUTFITS[game.outfit] || G.shops.OUTFITS[0]);
@@ -1008,11 +1008,11 @@ const titleCam = (t) => {
   const sd = G.tod.sunDir || [0.5, 1, 0.35]; sun.position.set(c.x + sd[0] * 120, sd[1] * 120, c.z + sd[2] * 120); sun.target.position.set(c.x, 0, c.z);
   G.tod.follow(camera);
 };
-const TIPS = ['Stash loot at Dex\'s Garage or a home you own to keep it', 'Banks pay more at night, but the vault takes longer to crack', 'Armored trucks roam by day. Ram them until they burst', 'Lose the cops by staying out of sight until the stars fade', 'Businesses you own pay out every midnight', 'Bay Arms in The Hood sells the Bren and ammo', 'Sleep at a home you own to heal and skip time'];
+const TIPS = ['Stash loot at Dex\'s Garage or a home you own to keep it', 'Banks pay more at night, but the vault takes longer to crack', 'Armored trucks roam by day. Ram them until they burst', 'Lose the cops by staying out of sight until the stars fade', 'Businesses you own pay out every midnight', 'Bay Arms in The Hood sells ten guns, from a pistol to a rocket launcher', 'Sleep at a home you own to heal and skip time'];
 const titleMenu = () => {
   const menu = $('menu'), btns = () => [...menu.querySelectorAll('button:not([hidden])')];
   let saved = null; try { saved = JSON.parse(localStorage.getItem('sunset-hustle') || 'null'); } catch (e) {}
-  if (saved && (saved.money || saved.jobsDone || saved.bren || (saved.day || 1) > 1)) {
+  if (saved && (saved.money || saved.jobsDone || saved.bren || saved.arms || (saved.day || 1) > 1)) {
     $('play').firstChild.nodeValue = 'Continue'; $('saveinfo').textContent = `${G.fmt(saved.money || 0)} · Day ${saved.day || 1} · ${saved.jobsDone || 0} jobs done`;
     $('newgame').hidden = false;
   }

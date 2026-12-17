@@ -43,10 +43,14 @@ const items = (pl) => {
     out.push({ name: 'Rob the register', desc: night ? 'Quiet at night: smaller alarm' : 'The clerk will call the cops', price: 'Rob', danger: true, act: () => { S.close(); G.crime.start(pl); } });
   }
   if (pl.type === 'guns') {
-    const has = G.weapon.has();
-    out.push({ name: 'Bren gun', desc: has ? 'Yours. Q to draw it, hold the mouse button or Space to fire' : 'Light machine gun with 90 rounds. Q to draw it, hold the mouse button or Space to fire', price: has ? 'Owned' : 3000, off: has,
-      act: () => { if (!has && pay(3000)) { G.weapon.give(); S.close(); g().big('Bren gun', 'Press Q to draw it. Hold the mouse button or Space to fire'); } } });
-    out.push({ name: 'Ammo box', desc: has ? `90 rounds · you have ${(G2.ammo || 0) + G.weapon.mag}` : 'Buy the gun first', price: 80, off: !has, act: () => { if (pay(80)) G.weapon.addAmmo(90); } });
+    // every gun on the wall, then ammo for the ones you own
+    const Wp = G.weapon;
+    for (const gun of Wp.GUNS) {
+      const has = Wp.has(gun.id);
+      out.push({ name: gun.name, desc: has ? `Yours · ${Wp.rounds(gun.id)} rounds` : `${gun.desc} · comes with ${gun.box[0]} rounds`, price: has ? 'Owned' : gun.price, off: has,
+        act: () => { if (has || !pay(gun.price)) return; Wp.give(gun.id); S.close(); g().big(gun.name, 'Q to draw it · 1-9 or X to switch guns · hold the mouse button or Space to fire'); } });
+    }
+    for (const gun of Wp.owned()) out.push({ name: `${gun.name} ammo`, desc: `${gun.box[0]} rounds · you have ${Wp.rounds(gun.id)}`, price: gun.box[1], act: () => { if (pay(gun.box[1])) Wp.addAmmo(gun.id, gun.box[0]); } });
     out.push({ name: 'First aid kit', desc: 'Full health', price: 90, act: () => { if (pay(90)) heal(100); } });
   }
   if (pl.type === 'arcade') {

@@ -56,7 +56,7 @@ G.ctrl = () => {
     b.addEventListener('touchstart', e => { e.preventDefault(); G.pressed[code] = true; if (hold) G.touch.hb = true; G.keys[code] = true; }, { passive: false });
     b.addEventListener('touchend', e => { e.preventDefault(); if (hold) G.touch.hb = false; G.keys[code] = false; }, { passive: false });
   };
-  btn('tE', 'KeyE'); btn('tSp', 'Space', true); btn('tH', 'KeyH'); btn('tQ', 'KeyQ');
+  btn('tE', 'KeyE'); btn('tSp', 'Space', true); btn('tH', 'KeyH'); btn('tQ', 'KeyQ'); btn('tX', 'KeyX');
 })();
 
 // ---------- audio ----------
