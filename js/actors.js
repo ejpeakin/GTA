@@ -26,34 +26,11 @@ A.person = (o = {}) => {
   body.add(legL, legR, torso, armL, armR, head);
   return { root, body, legL, legR, armL, armR, torso, head, cap, phase: Math.random() * 6 };
 };
-// people from the '20 NPC Characters Pack' (js/npcs.js): body + swinging arms and legs on their pivots
-const npcKit = [];
-A.npcPerson = (k) => {
-  const M = G.npcModels[k];
-  if (!npcKit[k]) {
-    const tex = new THREE.TextureLoader().load('img/npc/' + k + '.jpg'); tex.flipY = false;
-    const geos = {};
-    for (const [name, q] of Object.entries(M.parts)) {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(q.p.map(v => v / 1000), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(q.n.map(v => v / 100), 3));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(q.u.map(v => v / 2048), 2)); g.setIndex(q.i); geos[name] = g;
-    }
-    npcKit[k] = { geos, mat: new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }) };
-  }
-  const kit = npcKit[k], root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const part = name => {
-    const q = M.parts[name], o = q ? new THREE.Mesh(kit.geos[name], kit.mat) : new THREE.Object3D();
-    if (q) { o.position.set(q.o[0], q.o[1], q.o[2]); o.castShadow = true; }
-    body.add(o); return o;
-  };
-  const torso = part('body'), armL = part('armL'), armR = part('armR'), legL = part('legL'), legR = part('legR');
-  return { root, body, legL, legR, armL, armR, torso, head: torso, cap: null, phase: Math.random() * 6, npc: k };
-};
-A.npcPick = cop => {
-  const list = G.npcModels.map((m, k) => k).filter(k => !!G.npcModels[k].cop === !!cop);
-  return G.pick(list);
-};
 A.animate = (m, speed, dt) => {
+  if (m.anim) {
+    const an = m.anim, k = speed < 0.4 ? 'idle' : speed < 2.6 ? 'walk' : 'run', v = an.v(k);
+    an.play(k, v ? G.clamp(speed / v, 0.6, 2.3) : 1); an.mixer.update(dt); return;
+  }
   m.phase += dt * (2 + speed * 2.2);
   const a = Math.min(1, speed / 3) * 0.75;
   m.legL.rotation.x = Math.sin(m.phase) * a; m.legR.rotation.x = -Math.sin(m.phase) * a;
@@ -66,8 +43,9 @@ A.animate = (m, speed, dt) => {
 // and thigh bones about their joints, so shoulders and hips bend smoothly.
 const WHITE = '#f0efea'; // the player: a plain white figure
 let heroGeo = null;
+const heroMats = {};   // one material per colour, shared by everyone wearing it
 A.hero = (o) => {
-  const H = G.heroModel, lam = c => new THREE.MeshLambertMaterial({ color: c, skinning: true });
+  const H = G.heroModel, lam = c => heroMats[c] || (heroMats[c] = new THREE.MeshLambertMaterial({ color: c, skinning: true }));
   if (!heroGeo) {
     const g = heroGeo = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(H.p.map(v => v / 1000), 3));
@@ -78,7 +56,7 @@ A.hero = (o) => {
   }
   const bones = H.bones.map(b => { const bn = new THREE.Bone(); bn.name = b.n; bn.position.fromArray(b.t); bn.quaternion.fromArray(b.q); return bn; });
   H.bones.forEach((b, k) => { if (b.p >= 0) bones[b.p].add(bones[k]); });
-  const mats = { shirt: lam(WHITE), pants: lam(WHITE), rest: lam(WHITE) };
+  const mats = o.npc ? { shirt: lam(o.shirt), pants: lam(o.pants), rest: lam(o.body) } : { shirt: new THREE.MeshLambertMaterial({ color: WHITE, skinning: true }), pants: new THREE.MeshLambertMaterial({ color: WHITE, skinning: true }), rest: new THREE.MeshLambertMaterial({ color: WHITE, skinning: true }) };
   const mesh = new THREE.SkinnedMesh(heroGeo, [mats.shirt, mats.pants, mats.rest]);
   H.bones.forEach((b, k) => { if (b.p < 0) mesh.add(bones[k]); });
   mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones)); mesh.castShadow = true; mesh.frustumCulled = false;
@@ -96,12 +74,13 @@ A.hero = (o) => {
   body.add(mesh);
   // a cap that sits on the head, brim forward (only with outfits that have one)
   const hr = H.headR, cap = new THREE.Group();
-  const crown = new THREE.Mesh(new THREE.SphereGeometry(hr * 0.86, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), lam(o.cap || '#ffffff')), brim = new THREE.Mesh(new THREE.BoxGeometry(hr * 1.2, 0.02, hr * 0.8), crown.material);
+  const crown = new THREE.Mesh(new THREE.SphereGeometry(hr * 0.86, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: o.cap || '#ffffff' })), brim = new THREE.Mesh(new THREE.BoxGeometry(hr * 1.2, 0.02, hr * 0.8), crown.material);
   crown.material.skinning = false; brim.position.set(0, 0, hr * 0.95); cap.add(crown, brim); cap.position.set(H.headC[0], H.headTop - hr * 0.62, H.headC[1]); body.add(cap);
   cap.visible = !!o.cap; crown.castShadow = true;
-  const m = { root, body, legL, legR, armL, armR, torso: mesh, head: mesh, cap, phase: 0, hero: { mats, crown, base: WHITE } };
+  const m = { root, body, legL, legR, armL, armR, torso: mesh, head: mesh, cap, phase: 0, hero: o.npc ? null : { mats, crown, base: WHITE } };
   if (G.heroAnims) {
     m.anim = heroMixer(mesh);
+    if (o.npc) { m.anim.mixer.setTime(Math.random() * 3); return m; }
     // the Bren: grip in the right palm, barrel toward the left palm (both hands hold it in every rifle clip);
     // when the left hand lets go (reloading) it keeps its angle to the right hand instead
     const bn = n => bones.find(b => b.name === n), hR = bn('hand_r'), mR = bn('middle_01_r'), hL = bn('hand_l'), mL = bn('middle_01_l');
@@ -256,9 +235,15 @@ const ringT = (R, x, z) => {
   const c = [[Math.abs(z - R.z0), G.clamp(x - R.x0, 0, w)], [Math.abs(x - R.x1), w + G.clamp(z - R.z0, 0, d)], [Math.abs(z - R.z1), w + d + G.clamp(R.x1 - x, 0, w)], [Math.abs(x - R.x0), 2 * w + d + G.clamp(R.z1 - z, 0, d)]];
   c.sort((a, b) => a[0] - b[0]); return c[0][1];
 };
+// people on foot are the player's own figure, each in one colour of their own; cops in navy with a cap
+const NPC_COLS = ['#ff6b5b', '#ffd166', '#06d6a0', '#118ab2', '#f78fb3', '#8338ec', '#fb8500', '#3a86ff', '#ef476f', '#7fb069', '#e9c46a', '#a26769', '#c77dff', '#4ecdc4'];
+A.npcLook = cop => {
+  if (cop) return { npc: true, shirt: '#1f3b73', pants: '#1a2238', body: '#1f3b73', cap: '#1a2238' };
+  const c = G.pick(NPC_COLS); return { npc: true, shirt: c, pants: c, body: c };
+};
 A.spawnPed = (x, z, o = {}) => {
   const b = W().blockAt(x, z) || W().blocks[0], R = ring(b);
-  const m = G.npcModels ? A.npcPerson(A.npcPick(o.cop)) : A.person(o.cop ? { shirt: '#1f3b73', pants: '#1a2238', cap: '#1a2238' } : {});
+  const m = G.heroModel ? A.hero(A.npcLook(o.cop)) : A.person(o.cop ? { shirt: '#1f3b73', pants: '#1a2238', cap: '#1a2238' } : {});
   G.scene.add(m.root);
   const ped = { x, z, h: 0, vx: 0, vz: 0, m, b, R, t: ringT(R, x, z), dir: Math.random() < 0.5 ? 1 : -1, speed: 1.2 + Math.random() * 0.5, flee: 0, down: 0, cop: !!o.cop, fx: 0, fz: 0, hp: 2 };
   A.peds.push(ped); return ped;
@@ -266,11 +251,16 @@ A.spawnPed = (x, z, o = {}) => {
 A.removePed = p => { G.scene.remove(p.m.root); const i = A.peds.indexOf(p); if (i >= 0) A.peds.splice(i, 1); };
 A.scare = (x, z, rad) => { for (const p of A.peds) if (!p.cop && G.d2(p.x, p.z, x, z) < rad * rad && p.down <= 0) { p.flee = 3 + Math.random() * 3; p.fx = x; p.fz = z; } };
 
+A.PEDS = 26;   // people out walking around the player
 A.updatePeds = (dt) => {
   const pl = G.player, cx = pl.car ? pl.car.x : pl.x, cz = pl.car ? pl.car.z : pl.z;
   // spawn / despawn
-  // no one walks the streets: the only people on foot are cops and drivers who bail out of their cars
   for (const p of A.peds.slice()) if (G.d2(p.x, p.z, cx, cz) > 110 * 110) A.removePed(p);
+  let tries = 4;
+  while (A.peds.filter(p => !p.cop).length < A.PEDS && tries-- > 0) {
+    const s = W().sidewalkPoint(); const dd = G.d2(s.x, s.z, cx, cz);
+    if (dd > 25 * 25 && dd < 100 * 100) A.spawnPed(s.x, s.z);
+  }
   for (const p of A.peds) {
     let speed = 0;
     if (p.down > 0) {
