@@ -7,14 +7,15 @@ const game = G.game = { money: 0, heat: 0, heatT: 0, unseen: 0, paused: true, st
 G.time = 0; G.shake = 0;
 
 // ---------- renderer / scene ----------
-// Graphics: Auto, High or Safe. Safe (no shadows or smoothing, lower resolution) is for school
-// laptops and older devices where the 3D view comes up blank. #safe / #high in the address also pick one.
+// Graphics: Auto, High or Safe. New players start on High; it still drops shadows when the game runs
+// slowly and switches to Safe on its own if the picture comes up blank. Safe (no shadows or smoothing,
+// lower resolution) is for school laptops and older devices. #safe / #high / #auto in the address also pick one.
 const GFX = ['auto', 'high', 'safe'], GFXK = 'gta-graphics';
-const gfxPick = (location.hash.match(/#(safe|high|auto)\b/) || [])[1] || (() => { try { return localStorage.getItem(GFXK); } catch (e) { return null; } })() || 'auto';
+const gfxPick = (location.hash.match(/#(safe|high|auto)\b/) || [])[1] || (() => { try { return localStorage.getItem(GFXK); } catch (e) { return null; } })() || 'high';
 const gfxSet = (m) => { try { localStorage.setItem(GFXK, m); } catch (e) {} };
 const weak = (navigator.deviceMemory || 8) <= 4 || /CrOS/.test(navigator.userAgent);
 const safe = gfxPick === 'safe' || (gfxPick === 'auto' && weak);
-G.gfx = { pick: GFX.includes(gfxPick) ? gfxPick : 'auto', safe };
+G.gfx = { pick: GFX.includes(gfxPick) ? gfxPick : 'high', safe };
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ antialias: !safe, powerPreference: safe ? 'default' : 'high-performance', preserveDrawingBuffer: safe }); }
 catch (e) { document.getElementById('gfxerr').style.display = 'grid'; document.getElementById('gfxmsg').textContent = 'This browser could not start 3D graphics (WebGL). Try updating the browser, turning on hardware acceleration, or another device.'; throw e; }
@@ -24,6 +25,8 @@ renderer.shadowMap.enabled = !safe; renderer.shadowMap.type = THREE.PCFSoftShado
 $('view').appendChild(renderer.domElement);
 // report (never undo) anything outside the game that hides, removes or covers the 3D view
 const startEls = new Set(document.querySelectorAll('*'));
+// added inside one of the game's own panels (shop list, arcade, phone…), not by something else
+const ownUI = (el) => { for (let a = el.parentElement; a; a = a.parentElement) if (startEls.has(a)) return a !== document.body && a !== document.documentElement; return false; };
 const descEl = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '');
 let viewReported = false;
 const viewCheck = () => {
@@ -40,7 +43,7 @@ const viewCheck = () => {
       if (cs.filter && cs.filter !== 'none') why.push(name + ' has a filter: ' + cs.filter.slice(0, 60));
     }
     const stack = document.elementsFromPoint(innerWidth / 2, innerHeight / 2), i = stack.indexOf(cvEl);
-    const over = (i < 0 ? stack : stack.slice(0, i)).filter(el => !startEls.has(el) && !el.closest('#punchUI') && el !== document.documentElement && el !== document.body);
+    const over = (i < 0 ? stack : stack.slice(0, i)).filter(el => !startEls.has(el) && !ownUI(el) && !el.closest('#punchUI') && el !== document.documentElement && el !== document.body);
     if (over.length) why.push('something added to the page is covering it: ' + over.slice(0, 3).map(descEl).join(', '));
     else if (i < 0) why.push('the 3D view is not on screen at the centre');
   }
@@ -129,6 +132,7 @@ addEventListener('resize', resize); resize();
 
 W.build(scene);
 G.palace.build(scene, hemi);
+G.boutique.build(scene, hemi);
 V.fx.init();
 G.tod.init(scene, hemi, sun);
 
@@ -502,11 +506,11 @@ const updateCamera = (dt) => {
   const yaw = cam.yaw + cam.drag, dx = -Math.sin(yaw), dz = -Math.cos(yaw);
   G.mouseLook = !car && cam.free; G.camYaw = yaw;
   // the camera always stays on the player's side of any wall: pull in at once when blocked, ease back out when clear
-  const want = car ? 9.5 + sp * 0.12 : 6.5, inRoom = !car && G.palace.inside(tx, tz), free = inRoom ? Math.min(camRay(tx, tz, dx, dz, want), G.palace.camLimit(tx, tz, dx, dz)) : camRay(tx, tz, dx, dz, want);
+  const want = car ? 9.5 + sp * 0.12 : 6.5, inRoom = car ? null : G.palace.inside(tx, tz) ? G.palace : G.boutique.inside(tx, tz) ? G.boutique : null, free = inRoom ? Math.min(camRay(tx, tz, dx, dz, want), inRoom.camLimit(tx, tz, dx, dz)) : camRay(tx, tz, dx, dz, want);
   cam.dist = cam.snap || free < cam.dist ? free : G.lerp(cam.dist, free, Math.min(1, dt * 3));
   const close = G.clamp(1 - cam.dist / want, 0, 1), hy = Math.max(0.8, (car ? 4.2 + sp * 0.03 : 3.4) + (cam.pitch - 0.3) * want * 0.9) + close * 4;
   cam.y = cam.snap ? hy : G.lerp(cam.y, hy, k);
-  if (inRoom) cam.y = Math.min(cam.y, G.palace.R.H - 0.6); // under the arcade's ceiling
+  if (inRoom) cam.y = Math.min(cam.y, inRoom.R.H - 0.6); // under the arcade's or the shop's ceiling
   cam.snap = false;
   const sh = G.shake * 0.5; G.shake = Math.max(0, G.shake - dt * 2);
   camera.position.set(tx + dx * cam.dist + (Math.random() - 0.5) * sh, cam.y + (Math.random() - 0.5) * sh, tz + dz * cam.dist + (Math.random() - 0.5) * sh);
@@ -617,7 +621,7 @@ const step = (dt) => {
     game.stamina = G.clamp(game.stamina + (running ? -22 : 15) * dt, 0, 100);
     if (game.stamina <= 0) game.tired = true; if (game.tired && game.stamina > 35) game.tired = false;
   }
-  G.palace.update(dt);
+  G.palace.update(dt); G.boutique.update(dt);
   G.radio.volume(p.car && !G.radio.stations[G.radio.idx].off ? 0.5 : 0);
   // AI
   for (const c of V.list) {

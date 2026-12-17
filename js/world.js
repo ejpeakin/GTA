@@ -114,11 +114,13 @@ function buildPlace(pl, blk, L, cx) {
     W.porticos.push({ x0: cx - w * 0.42, x1: cx + w * 0.42, z0: fz, z1: fz + 3.6, y: h * 0.62 });
     mz = fz + 4.8;
   }
-  if (t === 'arcade') { // Pixel Palace is hollow: a 20 x 12 m room behind an open front door
+  if (t === 'arcade' || t === 'clothes') { // Pixel Palace and Threads are hollow: a room behind an open front door
+    const half = t === 'arcade' ? 10 : 11;
     b.hollow = true; b.door = 1.6;
-    const R = { x0: cx - 10, x1: cx + 10, z0: fz - 12, z1: fz, cx, door: 1.6, wall: 0.3 };
-    W.palace = { b, R };
+    const R = { x0: cx - half, x1: cx + half, z0: fz - 12, z1: fz, cx, door: 1.6, wall: 0.3 };
+    if (t === 'arcade') W.palace = { b, R }; else W.boutique = { b, R };
     for (const [x0, z0, x1, z1] of [[b.x0, b.z0, R.x0 + 0.3, b.z1], [R.x1 - 0.3, b.z0, b.x1, b.z1], [R.x0, b.z0, R.x1, R.z0 + 0.3], [R.x0, fz - 0.3, cx - 1.6, fz], [cx + 1.6, fz - 0.3, R.x1, fz]]) W.solids.push({ x0, z0, x1, z1, h });
+    if (t === 'clothes') mz = R.z0 + 3.2; // pay at the counter inside
   }
   if (t === 'store' || t === 'clothes' || t === 'biz' || t === 'arcade') W.awnings.push({ x0: cx - w / 2 + 1, x1: cx + w / 2 - 1, z: fz, c: pl.bg });
   if (t === 'home' && pl.price > 20000) { addBuilding(cx - 9, fz - d + 2, cx + 9, fz - 3, 8.8, 'glass', '#ffffff', { y0: 4.6 }); blk.pools = [{ x: cx + 18, z: fz + 5 }]; W.palms.push({ x: cx - 18, z: fz + 6 }, { x: cx + 24, z: fz - 4 }); }
