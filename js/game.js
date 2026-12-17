@@ -629,7 +629,7 @@ const step = (dt) => {
     G.weapon.update(dt);
   } else {
     G.audio.engine(0, 0, false);
-    if (G.palace.busy) { /* at the punch machine: Power Punch moves the player */ }
+    if (G.palace.busy) { if (p.m.anim) A.heroAnim(p, 0, dt); /* at the punch machine: Power Punch moves the player */ }
     else { if (game.over <= 0) A.updatePlayerFoot(p, dt); G.weapon.update(dt); }
     const ctl = G.ctrl(), running = ctl.sprint && (ctl.f || ctl.s) && !game.tired;
     game.stamina = G.clamp(game.stamina + (running ? -22 : 15) * dt, 0, 100);

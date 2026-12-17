@@ -53,6 +53,7 @@ const wallDist = (x, z, dx, dz, max) => {
 const onLine = (x, z, dx, dz, qx, qz) => { const rx = qx - x, rz = qz - z; return [rx * dx + rz * dz, Math.abs(rx * dz - rz * dx)]; };
 
 const fire = () => {
+  Wp.shotT = G.time;
   const p = G.player, g = G.game;
   let h = p.h;
   // gentle auto-aim: snap to the closest person or car in a narrow cone
@@ -122,10 +123,13 @@ addEventListener('blur', () => { Wp.held = false; });
 
 Wp.update = (dt) => {
   const p = G.player, g = G.game;
-  if (!gun) { gun = build(); p.m.body.add(gun); }
+  if (!gun) {
+    gun = build(); p.m.body.add(gun);   // the hero places it in his hands every frame (p.m.holdGun)
+  }
   if (G.hit('KeyQ') && !p.car && g.over <= 0) Wp.toggle();
   const ready = Wp.out && !p.car && p.down <= 0 && g.over <= 0;
   gun.visible = Wp.out;
+  if (gun.visible && !p.car && p.m.holdGun) p.m.holdGun(gun);
   Wp.cool -= dt; Wp.crimeT -= dt;
   if (Wp.flashT > 0) { Wp.flashT -= dt; if (Wp.flashT <= 0) { flash.visible = false; light.intensity = 0; } }
   for (const t of tracers) if (t.life > 0) { t.life -= dt; t.line.material.opacity = Math.max(0, t.life / 0.07) * 0.9; if (t.life <= 0) t.line.visible = false; }

@@ -89,7 +89,7 @@ A.hero = (o) => {
     const bone = bones.find(b => b.name === name), bw = bone.getWorldQuaternion(new THREE.Quaternion());
     const pwInv = bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert(), hang = new THREE.Quaternion().setFromAxisAngle(Z, hangZ), q = new THREE.Quaternion();
     const d = new THREE.Object3D();
-    d.updateMatrixWorld = function (force) { q.setFromEuler(this.rotation).multiply(hang); bone.quaternion.copy(pwInv).multiply(q).multiply(bw); THREE.Object3D.prototype.updateMatrixWorld.call(this, force); };
+    d.updateMatrixWorld = function (force) { if (!G.heroAnims) { q.setFromEuler(this.rotation).multiply(hang); bone.quaternion.copy(pwInv).multiply(q).multiply(bw); } THREE.Object3D.prototype.updateMatrixWorld.call(this, force); };
     body.add(d); return d;   // added before the mesh, so the bones are set before the skeleton updates
   };
   const D = H.drivers, armL = driver(D.armL), armR = driver(D.armR), legL = driver(D.legL), legR = driver(D.legR);
@@ -99,7 +99,71 @@ A.hero = (o) => {
   const crown = new THREE.Mesh(new THREE.SphereGeometry(hr * 0.86, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), lam(o.cap || '#ffffff')), brim = new THREE.Mesh(new THREE.BoxGeometry(hr * 1.2, 0.02, hr * 0.8), crown.material);
   crown.material.skinning = false; brim.position.set(0, 0, hr * 0.95); cap.add(crown, brim); cap.position.set(H.headC[0], H.headTop - hr * 0.62, H.headC[1]); body.add(cap);
   cap.visible = !!o.cap; crown.castShadow = true;
-  return { root, body, legL, legR, armL, armR, torso: mesh, head: mesh, cap, phase: 0, hero: { mats, crown, base: BLUE } };
+  const m = { root, body, legL, legR, armL, armR, torso: mesh, head: mesh, cap, phase: 0, hero: { mats, crown, base: BLUE } };
+  if (G.heroAnims) {
+    m.anim = heroMixer(mesh);
+    // the Bren: grip in the right palm, barrel toward the left palm (both hands hold it in every rifle clip);
+    // when the left hand lets go (reloading) it keeps its angle to the right hand instead
+    const bn = n => bones.find(b => b.name === n), hR = bn('hand_r'), mR = bn('middle_01_r'), hL = bn('hand_l'), mL = bn('middle_01_l');
+    const mountQ = new THREE.Quaternion().fromArray(G.heroAnims.gun.q), rp = new THREE.Vector3(), lp = new THREE.Vector3(), t = new THREE.Vector3();
+    const X = new THREE.Vector3(), Y = new THREE.Vector3(), Zd = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), bq = new THREE.Quaternion(), mtx = new THREE.Matrix4();
+    const palm = (h, mid, out) => body.worldToLocal(out.copy(h.getWorldPosition(t)).lerp(mid.getWorldPosition(t), 0.55));
+    m.holdGun = (gun) => {
+      root.updateMatrixWorld(true);   // the bones as this frame's animation left them
+      palm(hR, mR, rp); palm(hL, mL, lp); const d = lp.sub(rp), len = d.length();
+      if (len > 0.15 && len < 0.75 && !(G.weapon.reload > 0)) Zd.copy(d).normalize();
+      else { body.getWorldQuaternion(bq).invert(); hR.getWorldQuaternion(q).premultiply(bq).multiply(mountQ); Zd.set(0, 0, 1).applyQuaternion(q); }
+      X.crossVectors(UP, Zd).normalize(); Y.crossVectors(Zd, X);
+      gun.quaternion.setFromRotationMatrix(mtx.makeBasis(X, Y, Zd)); gun.position.copy(rp).addScaledVector(Y, -0.02);
+    };
+  }
+  return m;
+};
+// the hero's animation clips (js/heroanims.js), built once, and a mixer that cross-fades between them
+let heroClips = null;
+const heroMixer = (mesh) => {
+  if (!heroClips) {
+    const H = G.heroModel; heroClips = {};
+    for (const [k, c] of Object.entries(G.heroAnims.clips)) {
+      const tracks = c.t.map(([b, kind, times, vals]) => {
+        const name = H.bones[b].n, t = times.map(v => v / 1000);
+        return kind === 0 ? new THREE.QuaternionKeyframeTrack(name + '.quaternion', t, vals.map(v => v / 10000))
+          : new THREE.VectorKeyframeTrack(name + '.position', t, vals.map(v => v / 1000));
+      });
+      heroClips[k] = { clip: new THREE.AnimationClip(k, c.d, tracks), v: c.v, d: c.d };
+    }
+  }
+  const mixer = new THREE.AnimationMixer(mesh), acts = {};
+  for (const [k, c] of Object.entries(heroClips)) acts[k] = mixer.clipAction(c.clip);
+  const an = { mixer, cur: null, lock: 0, v: k => heroClips[k].v, d: k => heroClips[k].d,
+    // loop clip k at speed ts, fading over from whatever was playing
+    play(k, ts = 1, fade = 0.2) {
+      const a = acts[k]; a.timeScale = ts; if (this.cur === k) return;
+      a.reset().setLoop(THREE.LoopRepeat).play(); a.fadeIn(fade); if (this.cur) acts[this.cur].fadeOut(fade); this.cur = k;
+    },
+    // play clip k once, and hold off other clips until it's done
+    once(k, ts = 1) {
+      const a = acts[k]; a.reset().setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = ts; a.play(); a.fadeIn(0.08);
+      if (this.cur && this.cur !== k) acts[this.cur].fadeOut(0.08); this.cur = k; this.lock = heroClips[k].d / ts;
+    } };
+  an.play('idle', 1, 0);
+  return an;
+};
+// pick the player's clip from what they're doing: standing, walking, running, hurt, the gun out, firing, reloading
+A.heroAnim = (p, speed, dt) => {
+  const an = p.m.anim, Wp = G.weapon;
+  if (an.lock > 0) an.lock -= dt;
+  else {
+    const gun = Wp.out && !p.car, back = p.vx * Math.sin(p.h) + p.vz * Math.cos(p.h) < -0.3, still = p.down > 0 || speed < 0.4;
+    // backing up is always a walk played in reverse
+    let k;
+    if (gun) k = still ? (Wp.reload > 0 ? 'rifleReload' : G.time - (Wp.shotT || -9) < 0.25 ? 'rifleFire' : 'rifleIdle') : speed < 2.2 || back ? 'rifleWalk' : 'rifleRun';
+    else k = still ? 'idle' : speed < 2.2 || back ? (p.health < 30 ? 'hurtWalk' : 'walk') : 'run';
+    // moving clips play as fast as the player really moves, so the feet don't skate (backwards: in reverse)
+    const v = an.v(k), ts = v ? G.clamp(speed / v, 0.6, 2.3) * (back ? -1 : 1) : k === 'rifleReload' ? an.d(k) / 2 : 1;
+    an.play(k, ts);
+  }
+  an.mixer.update(dt);
 };
 
 // ---------- player on foot ----------
@@ -163,7 +227,7 @@ const syncPerson = (p, dt, speed) => {
   p.m.root.position.set(p.x, 0, p.z); p.m.root.rotation.y = p.h;
   p.m.root.rotation.x = G.lerp(p.m.root.rotation.x, p.down > 0 ? -Math.PI / 2 : 0, Math.min(1, dt * 10));
   p.m.root.position.y = p.down > 0 ? 0.25 : 0;
-  A.animate(p.m, p.down > 0 ? 0 : speed, dt);
+  if (p.m.anim) A.heroAnim(p, p.down > 0 ? 0 : speed, dt); else A.animate(p.m, p.down > 0 ? 0 : speed, dt);
 };
 
 // ---------- pedestrians ----------
