@@ -27,7 +27,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--deep);color:var(
 .bars label{display:flex;align-items:center;gap:6px;font:700 12px Barlow,sans-serif;color:#fff8ee}
 .bars span{width:clamp(100px,16vw,150px);height:9px;border-radius:5px;background:#0008;overflow:hidden;border:2px solid #0009}
 .bars i{display:block;height:100%;width:100%;transition:width .15s}
-#hp i{background:#ff4d4d}#st i{background:#ffd23f}#st.tired i{background:#a08a3a}#cb i{background:#7fd1ff}#nb i{background:#3aa0ff}
+#xb i{background:linear-gradient(90deg,#3a86ff,#ff5fa2,#ff9a2e)}#xpPop{font:700 13px Barlow,sans-serif;color:#ffd6f0;text-shadow:0 1px 2px #000;opacity:0;transition:opacity .3s;min-height:16px}#xpPop.on{opacity:1}#hp i{background:#ff4d4d}#st i{background:#ffd23f}#st.tired i{background:#a08a3a}#cb i{background:#7fd1ff}#nb i{background:#3aa0ff}
 #clock{font:700 clamp(13px,2vw,16px) Barlow,sans-serif;color:#fff8ee}
 #loot{top:clamp(150px,20vh,190px);right:16px;background:#3a2a00d9;color:#ffd166;padding:6px 12px;border-radius:8px;font-weight:700;text-shadow:none;max-width:60vw}
 #prog{bottom:clamp(160px,24vh,210px);left:50%;transform:translateX(-50%);display:none;width:min(320px,70vw);text-align:center;font-weight:700;text-shadow:0 2px 0 #000}
@@ -186,9 +186,11 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
   <div class="bars">
     <label>Health<span id="hp"><i></i></span></label>
     <label>Stamina<span id="st"><i></i></span></label>
+    <label id="xpl">Lv 1<span id="xb"><i></i></span></label>
     <label id="carl">Car<span id="cb"><i></i></span></label>
     <label id="nol">Nitro<span id="nb"><i></i></span></label>
   </div>
+  <div id="xpPop"></div>
   <div id="clock"></div>
   <div id="zone">Palmera Bay</div>
 </div>

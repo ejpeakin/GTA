@@ -127,6 +127,8 @@ const end = () => {
   const gm = AR.GAMES[key], g2 = G.game; g2.arcade = g2.arcade || {};
   st.record = st.score > best(key); if (st.record) g2.arcade[key] = st.score;
   st.won = st.score >= gm.target; if (st.won) { g2.addMoney(gm.prize); G.audio.sfx('cash'); } else beep(196, 0.4, 'triangle', 0.08);
+  // XP for every game: more for a better score, a bonus for beating the target
+  g2.addXp(10 + 15 * Math.min(2, st.score / gm.target) + (st.won ? 20 : 0), 'arcade');
   g2.save();
 };
 const reset = () => { st = { score: 0, over: false }; ptr.tap = false; ptr.swipe = null; GAMEFN[key].init(); };

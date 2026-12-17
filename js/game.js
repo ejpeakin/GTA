@@ -167,6 +167,8 @@ const JOBS = [
   { title: 'Fast Fare', give: 'A passenger is late for a flight. Step on it!', kind: 'deliver', pay: 400, time: 0.85 },
   { title: 'Car Collector', give: 'Bring any Viento GT sports car to Dex\'s Garage.', kind: 'collect', pay: 900, want: 'sports' },
   { title: 'Street Race', give: 'Beat Rosa\'s crew through every checkpoint to the finish.', kind: 'race', pay: 550 },
+  // unlocked at level 3 (XP from swimming, the arcade and driving)
+  { title: 'Deep Dive', give: 'Swim out past the surf for a lost crate, then get it to Dex\'s Garage. Mind the sharks.', kind: 'dive', pay: 1500, lvl: 3 },
 ];
 const TEXTS = [
   { from: "Luigi's Pizza", c: '#e63946', msg: "Big order and my driver quit. Get this pie across town before it's cold?" },
@@ -175,19 +177,24 @@ const TEXTS = [
   { from: 'Sunny Cab Dispatch', c: '#f4a261', msg: "Passenger's about to miss a flight. Can you step on it?" },
   { from: 'Dex', c: '#1d7a6b', msg: 'Got a buyer for a Viento GT. Find one and bring it to the garage, I pay top dollar.' },
   { from: 'Rosa', c: '#ff5d8f', msg: 'Street race in an hour, winner takes the pot. Meet my crew at the start line. You in?' },
+  { from: 'Marisol', c: '#0096c7', msg: "Word is you can swim now. A crate went off my boat way out past the beach. Sharks out there, so be quick. Bring it to Dex's." },
 ];
 game.done = {};
-const showJobs = () => { if (JOBS.every((j, k) => game.done[k])) { game.done = {}; game.replay = true; } };
+// a job with a level (lvl) stays locked until the player has the XP for it
+const unlocked = k => !JOBS[k].lvl || game.level() >= JOBS[k].lvl;
+const showJobs = () => { if (JOBS.every((j, k) => game.done[k] || !unlocked(k))) { game.done = {}; game.replay = true; } };
 // ---------- phone: job offers by text ----------
 const phone = { offer: null, wait: 10, skip: -1 };
 const nextOffer = () => {
-  const open = JOBS.map((j, k) => k).filter(k => !game.done[k]);
+  const open = JOBS.map((j, k) => k).filter(k => !game.done[k] && unlocked(k));
+  if (phone.fresh != null && open.includes(phone.fresh)) return phone.fresh;   // a mission just unlocked: that text comes first
   const pick = open.filter(k => k !== phone.skip);
   return (pick.length ? pick : open)[0];
 };
 const showPhone = (k) => {
   const T = TEXTS[k], J = JOBS[k], el = $('phone');
   phone.offer = { k, t: 25 };
+  if (k === phone.fresh) phone.fresh = null;   // a new mission jumps the queue once
   el.querySelector('.av').textContent = T.from[0]; el.querySelector('.av').style.background = T.c;
   el.querySelector('.who').textContent = T.from; el.querySelector('.bub').textContent = T.msg;
   el.querySelector('.pay').textContent = `${J.title} · pays ${G.fmt(J.pay)}`;
@@ -223,20 +230,27 @@ const startJob = (k, def = JOBS[k]) => {
   if (def.kind === 'deliver') { const p = roadPoint(250, 520, px, pz); job.dest = mkMarker(p.x, p.z, 0x3ccf6e, 3); job.t = Math.round(Math.hypot(p.x - px, p.z - pz) / 9 * def.time + 12); }
   if (def.kind === 'getaway') { const p = roadPoint(120, 260, px, pz); job.dest = mkMarker(p.x, p.z, 0x5ab0ff, 3); }
   if (def.kind === 'collect') { job.dest = mkMarker(W.specials.garage.x, W.specials.garage.z, 0x3ccf6e, 4); if (def.want) { const s = roadPoint(60, 140, px, pz); const c = V.spawn(def.want, s.x, s.z, Math.random() * 6); c.parked = true; } }
+  if (def.kind === 'dive') {
+    // meet at the beach straight south of wherever you are, then swim far enough out that the sharks come
+    const bx = G.clamp(px, 30, 820);
+    job.dest = mkMarker(bx, W.bounds.z1 - 6, 0x3ccf6e, 3);
+    job.crateAt = { x: G.clamp(bx + (Math.random() - 0.5) * 60, 20, 830), z: W.bounds.z1 + 105 + Math.random() * 20 };
+  }
   big(def.title, def.give); G.audio.sfx('job');
 };
 const endJob = (ok, msg, title) => {
   const j = game.job; if (!j) return;
   rmMarker(j.dest); game.job = null;
   if (j.race) endRace();
+  if (j.crate) scene.remove(j.crate);
   const st = j.def.starter;
   if (ok && !st) game.done[j.k] = true;
-  const left = JOBS.filter((x, k) => !game.done[k]).length;
+  const left = JOBS.filter((x, k) => !game.done[k] && unlocked(k)).length;
   showJobs();
   if (ok && !left && !st) toast('Every job done! Your contacts will text you for replays');
   if (!st) phone.skip = j.k;
   phone.wait = ok ? 15 : 25;
-  if (ok) { addMoney(j.def.pay); game.jobsDone++; big('Job done!', `${msg || j.def.title} · +${G.fmt(j.def.pay)}`); G.audio.sfx('job'); }
+  if (ok) { addMoney(j.def.pay); game.jobsDone++; game.addXp(25, 'job done'); big('Job done!', `${msg || j.def.title} · +${G.fmt(j.def.pay)}`); G.audio.sfx('job'); }
   else { big(title || 'Job failed', msg); G.audio.sfx('fail'); }
   if (ok && st && phoneOn()) { phone.wait = 8; toast('Word is out. Your phone will buzz when there\'s work'); }
   save();
@@ -284,7 +298,71 @@ const updateJob = (dt) => {
     if (there && fits) { endJob(true, 'Nice wheels'); car.driver = null; G.player.car = null; exitCar(car, true); V.remove(car); }
   } else if (d.kind === 'race') {
     updateRaceJob(j, car, at, dt);
+  } else if (d.kind === 'dive') {
+    const gz = W.specials.garage;
+    if (j.stage === 0) {
+      objective('Get to the <b>beach</b>');
+      if (at(j.dest)) {
+        j.stage = 1; rmMarker(j.dest); const c = j.crateAt;
+        j.dest = mkMarker(c.x, c.z, 0xffcc00, 3); j.dest.g.position.y = W.SEA_Y;
+        j.crate = crateMesh(); j.crate.position.set(c.x, W.SEA_Y, c.z); scene.add(j.crate);
+        toast('Swim out to the crate. Watch for sharks!');
+      }
+    } else if (j.stage === 1) {
+      objective(`Swim out to the <b>crate</b> · ${Math.round(Math.hypot(j.crateAt.x - px, j.crateAt.z - pz))} m`);
+      j.crate.position.y = W.SEA_Y + 0.05 + Math.sin(G.time * 1.6) * 0.15; j.crate.rotation.z = Math.sin(G.time * 1.1) * 0.12;
+      if (!car && at(j.dest)) {
+        scene.remove(j.crate); j.crate = null; rmMarker(j.dest);
+        j.stage = 2; j.dest = mkMarker(gz.x, gz.z, 0x3ccf6e, 4); toast('Got the crate! Get it to Dex\'s Garage'); G.audio.sfx('cash');
+      }
+    } else {
+      objective('Bring the crate to <b>Dex\'s Garage</b>');
+      if (G.d2(px, pz, gz.x, gz.z) < 9 * 9) endJob(true, 'Crate delivered');
+    }
   }
+};
+
+// the lost crate: a wooden box with an orange float, bobbing on the swell
+const crateMesh = () => {
+  const g = new THREE.Group(), wood = new THREE.MeshLambertMaterial({ color: 0xa87a4f }), band = new THREE.MeshLambertMaterial({ color: 0x5b4029 });
+  const b = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.9, 1.0), wood); b.position.y = 0.1; b.castShadow = true; g.add(b);
+  for (const x of [-0.45, 0.45]) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.92, 1.02), band); s.position.set(x, 0.1, 0); g.add(s); }
+  const f = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), new THREE.MeshLambertMaterial({ color: 0xff7a1a, emissive: 0x552200 })); f.position.set(0, 0.85, 0); g.add(f);
+  return g;
+};
+
+// ---------- XP: swimming, the arcade, driving and jobs all earn it; new levels unlock missions ----------
+game.xp = 0;
+const xpFor = L => 50 * (L - 1) * L;                    // total XP for level L: 2 at 100, 3 at 300, 4 at 600, 5 at 1000...
+const levelOf = xp => { let L = 1; while (xp >= xpFor(L + 1)) L++; return L; };
+game.level = () => levelOf(game.xp);
+const xp = { drive: 0, swim: 0, pop: null, dirty: 0 };
+game.addXp = (n, why) => {
+  n = Math.round(n); if (n <= 0) return;
+  const was = levelOf(game.xp); game.xp += n; xp.dirty += n;
+  // gains in a row from the same thing add up in one note
+  if (xp.pop && xp.pop.why === why && xp.pop.t > 0) xp.pop.n += n; else xp.pop = { n, why };
+  xp.pop.t = 2.2; $('xpPop').textContent = `+${xp.pop.n} XP · ${why}`; $('xpPop').classList.add('on');
+  const L = levelOf(game.xp);
+  if (L > was) {
+    const fresh = JOBS.map((j, k) => k).filter(k => JOBS[k].lvl > was && JOBS[k].lvl <= L);
+    big('Level ' + L, fresh.length ? `New mission unlocked: ${JOBS[fresh[0]].title}` : 'Keep it up');
+    G.audio.sfx('job');
+    if (fresh.length) { phone.fresh = fresh[0]; phone.wait = Math.min(phone.wait, 6); }
+    save(); xp.dirty = 0;
+  }
+};
+const updateXp = (dt) => {
+  const p = G.player;
+  if (game.over <= 0) {
+    // driving: a point for every 40 m behind the wheel; swimming: a point every 2 s in the water
+    if (p.car && !p.car.dead) { const sp = V.speed(p.car); if (sp > 3) { xp.drive += sp * dt; if (xp.drive >= 40) { const n = Math.floor(xp.drive / 40); xp.drive -= n * 40; game.addXp(n, 'driving'); } } }
+    else if (p.swim) { xp.swim += dt; if (xp.swim >= 2) { xp.swim -= 2; game.addXp(1, 'swimming'); } }
+  }
+  if (xp.pop && (xp.pop.t -= dt) <= 0) { $('xpPop').classList.remove('on'); xp.pop = null; }
+  if (xp.dirty >= 15) { xp.dirty = 0; save(); }
+  const L = levelOf(game.xp), a = xpFor(L), b = xpFor(L + 1);
+  $('xpl').firstChild.nodeValue = 'Lv ' + L; $('xb').firstChild.style.width = Math.min(100, (game.xp - a) / (b - a) * 100) + '%';
 };
 
 // ---------- street race: Rosa books it for an hour after her text, then her crew races you for real ----------
@@ -615,13 +693,13 @@ const respawn = () => {
 };
 
 // ---------- save ----------
-const saveData = () => ({ money: game.money, jobsDone: game.jobsDone, up: game.up, owned: game.owned, outfits: game.outfits, outfit: game.outfit, personal: game.personal, done: game.done, arcade: game.arcade, ...G.weapon.save(), hour: G.tod.hour, day: G.tod.day });
+const saveData = () => ({ money: game.money, jobsDone: game.jobsDone, xp: game.xp, up: game.up, owned: game.owned, outfits: game.outfits, outfit: game.outfit, personal: game.personal, done: game.done, arcade: game.arcade, ...G.weapon.save(), hour: G.tod.hour, day: G.tod.day });
 const save = () => { try { localStorage.setItem('sunset-hustle', JSON.stringify(saveData())); } catch (e) {} };
 const load = (data) => {
   let d = data && data.money != null ? data : null;
   if (!d) try { d = JSON.parse(localStorage.getItem('sunset-hustle') || 'null'); } catch (e) {}
   if (d) {
-    game.money = d.money || 0; game.jobsDone = d.jobsDone || 0;
+    game.money = d.money || 0; game.jobsDone = d.jobsDone || 0; game.xp = d.xp || 0;
     for (const k of ['up', 'owned', 'outfits', 'personal', 'done', 'arcade']) if (d[k]) game[k] = d[k];
     G.weapon.load(d);
     game.outfit = d.outfit || 0; if (d.hour != null) { G.tod.hour = d.hour; G.tod.day = d.day || 1; G.tod.apply(true); }
@@ -931,6 +1009,7 @@ const step = (dt) => {
   for (const m of markers) { m.arrow.position.y = 5 + Math.sin(G.time * 3) * 0.4; m.arrow.rotation.y += dt * 2; }
   let hint = '';
   updatePhone(dt);
+  updateXp(dt);
   const sh = updateStarter(); if (sh) hint = sh;
   const ps = W.specials.paint;
   if (p.car && G.d2(p.car.x, p.car.z, ps.x, ps.z) < 30) {
