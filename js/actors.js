@@ -61,55 +61,41 @@ A.animate = (m, speed, dt) => {
   m.body.position.y = Math.abs(Math.sin(m.phase)) * 0.05 * Math.min(1, speed / 2);
 };
 
-// the player's own body ('Low Poly Male Character', js/hero.js): same parts as A.person, so walking,
-// punching, the gun pose and outfits all work on it. Shirt, pants, skin, hair and shoes are separate materials.
-let heroGeos = null;
-A.hero = (o) => {
-  const H = G.heroModel, lam = c => new THREE.MeshLambertMaterial({ color: c });
-  if (!heroGeos) {
-    heroGeos = {};
-    for (const [k, q] of Object.entries(H.parts)) {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(q.p.map(v => v / 1000), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(q.n.map(v => v / 100), 3)); g.setIndex(q.i);
-      heroGeos[k] = g;
-    }
-    if (H.parts.hair) heroGeos.headC = [H.headC[0], 0, H.headC[1]];   // the model has its own hair
-    else {
-      // short hair: the top and back of the head, puffed out a little
-      const hq = H.parts.head, hp = heroGeos.head.attributes.position.array, idx = hq.i, top = H.headTop, keep = [];
-      const isHair = v => hp[v * 3 + 1] > top - 0.09 || (hp[v * 3 + 1] > top - 0.2 && hp[v * 3 + 2] < -0.03);
-      for (let t = 0; t < idx.length; t += 3) if (isHair(idx[t]) && isHair(idx[t + 1]) && isHair(idx[t + 2])) keep.push(idx[t], idx[t + 1], idx[t + 2]);
-      let cx = 0, cy = 0, cz = 0, n = hp.length / 3; for (let v = 0; v < n; v++) { cx += hp[v * 3]; cy += hp[v * 3 + 1]; cz += hp[v * 3 + 2]; } cx /= n; cy /= n; cz /= n;
-      const g = new THREE.BufferGeometry(), pos = new Float32Array(hp.length);
-      for (let v = 0; v < n; v++) { pos[v * 3] = cx + (hp[v * 3] - cx) * 1.07; pos[v * 3 + 1] = cy + (hp[v * 3 + 1] - cy) * 1.07; pos[v * 3 + 2] = cz + (hp[v * 3 + 2] - cz) * 1.07; }
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(keep); g.computeVertexNormals(); heroGeos.hair = g; heroGeos.headC = [cx, cy, cz];
-    }
-  }
+// the player: a white stick figure, built from rounded sticks and a floating ball head. Same parts as A.person
+// (pivoting arms and legs), so walking, punching, the gun pose and outfits all work on it.
+const STICK = '#f4f4f2';
+A.stick = (o) => {
+  const lam = c => new THREE.MeshLambertMaterial({ color: c });
+  const mats = { shirt: lam(STICK), pants: lam(STICK), head: lam(STICK) };
+  // a stick from a to b (local points), rounded at both ends
+  const stick = (a, b, r, mat) => {
+    const A3 = new THREE.Vector3(...a), B3 = new THREE.Vector3(...b), len = A3.distanceTo(B3), g = new THREE.Group();
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), mat); tube.position.y = len / 2;
+    const e1 = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 6), mat), e2 = e1.clone(); e2.position.y = len;
+    g.add(tube, e1, e2); g.position.copy(A3);
+    g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B3.clone().sub(A3).normalize());
+    g.traverse(m => { m.castShadow = true; }); return g;
+  };
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const mats = { shirt: lam(o.shirt), pants: lam(o.pants), skin: lam(o.skin), hair: lam(o.hair), shoes: lam('#2a2a2e') };
-  const matOf = { torso: 'shirt', armL: 'shirt', armR: 'shirt', hips: 'pants', legL: 'pants', legR: 'pants', head: 'skin', handL: 'skin', handR: 'skin', footL: 'shoes', footR: 'shoes', hair: 'hair' };
-  const pivots = {};
-  const pivot = (k) => pivots[k] || (pivots[k] = (() => { const gr = new THREE.Group(); gr.position.set(...H.parts[k].o); body.add(gr); return gr; })());
-  const meshes = { shirt: [], pants: [] };
-  for (const [k, q] of Object.entries(H.parts)) {
-    const mesh = new THREE.Mesh(heroGeos[k], mats[matOf[k]]); mesh.castShadow = true;
-    (q.parent ? pivot(q.parent) : body).add(mesh);
-    if (meshes[matOf[k]]) meshes[matOf[k]].push(mesh);
-  }
-  const head = body.children.find(c => c.geometry === heroGeos.head);
-  if (!H.parts.hair) { const hair = new THREE.Mesh(heroGeos.hair, mats.hair); hair.castShadow = true; body.add(hair); }
-  // a cap that sits on the head, brim forward
-  const [hx, , hz] = heroGeos.headC, cap = new THREE.Group();
-  const hr = H.headR || 0.135, crown = new THREE.Mesh(new THREE.CylinderGeometry(hr, hr + 0.01, 0.09, 14), lam(o.cap || '#ffffff')), brim = new THREE.Mesh(new THREE.BoxGeometry(hr * 1.6, 0.02, 0.14), crown.material);
-  crown.position.y = 0.035; brim.position.set(0, -0.005, hr + 0.015); cap.add(crown, brim); cap.position.set(hx, H.headTop - 0.035, hz + 0.01); body.add(cap);
-  cap.visible = !!o.cap; cap.castShadow = true; crown.castShadow = true;
-  return { root, body, legL: pivot('legL'), legR: pivot('legR'), armL: pivot('armL'), armR: pivot('armR'), torso: head, head, cap, phase: 0, hero: { meshes, mats, crown } };
+  const R = 0.055, HIP = 0.9, SH = 1.46;
+  body.add(stick([0, HIP, 0], [0, SH, 0], R, mats.shirt));                     // the spine
+  body.add(stick([-0.15, SH - 0.02, 0], [0.15, SH - 0.02, 0], R * 0.9, mats.shirt));   // the shoulder bar
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 20, 14), mats.head); head.position.y = 1.72; head.castShadow = true; body.add(head);
+  const limbOn = (x, y, to, mat) => { const gr = new THREE.Group(); gr.position.set(x, y, 0); gr.add(stick([0, 0, 0], to, R * 0.9, mat)); body.add(gr); return gr; };
+  // the game's armL/legL sit at -x; arms hang a touch out from the body, legs splay from the hip like the drawing
+  const armL = limbOn(-0.15, SH - 0.02, [-0.06, -0.6, 0], mats.shirt), armR = limbOn(0.15, SH - 0.02, [0.06, -0.6, 0], mats.shirt);
+  const legL = limbOn(-0.03, HIP, [-0.2, -0.85, 0], mats.pants), legR = limbOn(0.03, HIP, [0.2, -0.85, 0], mats.pants);
+  // a cap that sits on the ball, brim forward (only with outfits that have one)
+  const cap = new THREE.Group();
+  const crown = new THREE.Mesh(new THREE.SphereGeometry(0.185, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), lam(o.cap || '#ffffff')), brim = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.02, 0.16), crown.material);
+  brim.position.set(0, 0, 0.2); cap.add(crown, brim); cap.position.set(0, 1.76, 0); body.add(cap);
+  cap.visible = !!o.cap; crown.castShadow = true;
+  return { root, body, legL, legR, armL, armR, torso: head, head, cap, phase: 0, hero: { mats, crown } };
 };
 
 // ---------- player on foot ----------
 A.makePlayer = (x, z) => {
-  const look = { shirt: '#ff5d4a', pants: '#24364a', skin: '#c98e63', hair: '#1c1410', cap: '#ffb547' };
-  const m = G.heroModel ? A.hero(look) : A.person(look);
+  const m = A.stick({});
   G.scene.add(m.root);
   return { x, z, h: Math.PI, vx: 0, vz: 0, health: 100, car: null, m, down: 0 };
 };
@@ -117,8 +103,9 @@ A.makePlayer = (x, z) => {
 // change the player's clothes (own materials so pedestrians keep theirs)
 A.dress = (m, o) => {
   if (m.hero) {
-    const h = m.hero; h.mats.shirt.color.set(o.shirt); h.mats.pants.color.set(o.pants);
-    m.cap.visible = !!o.cap; if (o.cap) h.crown.material.color.set(o.cap);
+    // the free starter outfit is the plain white stick figure; bought ones colour the body, legs and cap
+    const plain = !o.price, h = m.hero; h.mats.shirt.color.set(plain ? STICK : o.shirt); h.mats.pants.color.set(plain ? STICK : o.pants);
+    m.cap.visible = !plain && !!o.cap; if (o.cap) h.crown.material.color.set(o.cap);
     return;
   }
   const shirt = new THREE.MeshLambertMaterial({ color: o.shirt }), pants = new THREE.MeshLambertMaterial({ color: o.pants });
