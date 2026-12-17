@@ -154,9 +154,10 @@ A.heroAnim = (p, speed, dt) => {
   const an = p.m.anim, Wp = G.weapon;
   if (an.lock > 0) an.lock -= dt;
   else {
-    const gun = Wp.out && !p.car, back = p.vx * Math.sin(p.h) + p.vz * Math.cos(p.h) < -0.3, still = p.down > 0 || speed < 0.4;
+    const gun = Wp.out && !p.car && !p.swim, back = p.vx * Math.sin(p.h) + p.vz * Math.cos(p.h) < -0.3, still = p.down > 0 || speed < 0.4;
     // backing up is always a walk played in reverse
     let k;
+    if (p.swim) { k = still ? 'swimIdle' : 'swim'; an.play(k, k === 'swim' ? G.clamp(speed / 2.4, 0.7, 1.8) : 1, 0.35); an.mixer.update(dt); return; }
     if (gun) k = still ? (Wp.reload > 0 ? 'rifleReload' : G.time - (Wp.shotT || -9) < 0.25 ? 'rifleFire' : 'rifleIdle') : speed < 2.2 || back ? 'rifleWalk' : 'rifleRun';
     else k = still ? 'idle' : speed < 2.2 || back ? (p.health < 30 ? 'hurtWalk' : 'walk') : 'run';
     // moving clips play as fast as the player really moves, so the feet don't skate (backwards: in reverse)
@@ -204,21 +205,28 @@ A.carPush = carPush;
 
 A.updatePlayerFoot = (p, dt) => {
   const c = G.ctrl();
-  if (p.down > 0) { p.down -= dt; p.vx *= 0.9; p.vz *= 0.9; p.x += p.vx * dt; p.z += p.vz * dt; W().collide(p, 0.4); syncPerson(p, dt, 0); return; }
+  // in the sea: swimming once the water is deeper than about a metre, slower than running
+  const sea = W().seaAt(p.x, p.z), wasSwim = p.swim;
+  p.swim = !sea.land && sea.depth > 1.05; p.sea = sea;
+  if (p.swim && !wasSwim) { p.down = 0; V().fx.puff(p.x, W().SEA_Y + 0.2, p.z, 0xffffff, 0, 2.2, 1.6); G.audio.sfx('thud'); }
+  const run = p.swim ? 4.3 : 7.5, walk = p.swim ? 2.6 : 4.2;
+  if (p.down > 0) { p.down -= dt; p.vx *= 0.9; p.vz *= 0.9; p.x += p.vx * dt; p.z += p.vz * dt; W().collide(p, 0.4, true); syncPerson(p, dt, 0); return; }
   let tx, tz;
   if (G.mouseLook) { // camera-relative: W goes where the camera looks, A/D strafe
     const yaw = G.camYaw, fx = Math.sin(yaw), fz = Math.cos(yaw), mx = fx * c.f + fz * c.s, mz = fz * c.f - fx * c.s, m = Math.hypot(mx, mz);
-    const spd = m > 0.1 ? (c.sprint && !G.game.tired ? 7.5 : 4.2) : 0;
+    const spd = m > 0.1 ? (c.sprint && !G.game.tired ? run : walk) : 0;
     tx = m > 0.1 ? mx / m * spd : 0; tz = m > 0.1 ? mz / m * spd : 0;
-    if (m > 0.1) p.h += G.angDiff(p.h, Math.atan2(mx, mz)) * Math.min(1, dt * 12);
+    if (m > 0.1) p.h += G.angDiff(p.h, Math.atan2(mx, mz)) * Math.min(1, dt * (p.swim ? 5 : 12));
   } else {
     p.h += c.s * 3.4 * dt;
-    const spd = c.f > 0 ? (c.sprint && !G.game.tired ? 7.5 : 4.2) * c.f : c.f * 2.4;
+    const spd = c.f > 0 ? (c.sprint && !G.game.tired ? run : walk) * c.f : c.f * (p.swim ? 1.2 : 2.4);
     tx = Math.sin(p.h) * spd; tz = Math.cos(p.h) * spd;
   }
-  p.vx = G.lerp(p.vx, tx, Math.min(1, dt * 10)); p.vz = G.lerp(p.vz, tz, Math.min(1, dt * 10));
+  const grip = Math.min(1, dt * (p.swim ? 2.5 : 10)); // water: you glide in and out of a stroke
+  p.vx = G.lerp(p.vx, tx, grip); p.vz = G.lerp(p.vz, tz, grip);
   p.x += p.vx * dt; p.z += p.vz * dt;
-  W().collide(p, 0.4);
+  W().collide(p, 0.4, true);
+  if (p.swim && Math.hypot(p.vx, p.vz) > 1 && Math.random() < dt * 6) V().fx.puff(p.x - Math.sin(p.h) * 0.8, W().SEA_Y + 0.1, p.z - Math.cos(p.h) * 0.8, 0xffffff, 0, 0.7, 0.5);
   const hit = carPush(p, 0.4);
   if (hit) { p.down = 1.6; p.vx = hit.nx * hit.rel * 0.8; p.vz = hit.nz * hit.rel * 0.8; G.game.hurt(hit.rel * 2.5); G.audio.sfx('thud'); }
   syncPerson(p, dt, Math.hypot(p.vx, p.vz));
@@ -226,7 +234,11 @@ A.updatePlayerFoot = (p, dt) => {
 const syncPerson = (p, dt, speed) => {
   p.m.root.position.set(p.x, 0, p.z); p.m.root.rotation.y = p.h;
   p.m.root.rotation.x = G.lerp(p.m.root.rotation.x, p.down > 0 ? -Math.PI / 2 : 0, Math.min(1, dt * 10));
-  p.m.root.position.y = p.down > 0 ? 0.25 : 0;
+  // the player's height: on the ground, down the beach into the water, or floating with the head out (lower when stroking)
+  const sea = p.sea, SY = W().SEA_Y;
+  const want = p.swim ? SY - (speed > 0.4 ? 1.02 : 1.42) : sea && !sea.land ? Math.min(0, sea.floor) : 0;
+  p.baseY = p.baseY == null ? want : G.lerp(p.baseY, want, Math.min(1, dt * 5));
+  p.m.root.position.y = p.baseY + (p.down > 0 ? 0.25 : 0);
   if (p.m.anim) A.heroAnim(p, p.down > 0 ? 0 : speed, dt); else A.animate(p.m, p.down > 0 ? 0 : speed, dt);
 };
 

@@ -127,9 +127,9 @@ Wp.update = (dt) => {
   if (!gun) {
     gun = build(); p.m.body.add(gun);   // the hero places it in his hands every frame (p.m.holdGun)
   }
-  if (G.hit('KeyQ') && !p.car && g.over <= 0) Wp.toggle();
-  const ready = Wp.out && !p.car && p.down <= 0 && g.over <= 0;
-  gun.visible = Wp.out;
+  if (G.hit('KeyQ') && !p.car && g.over <= 0) { if (p.swim) g.toast('You can\'t use the gun while swimming'); else Wp.toggle(); }
+  const ready = Wp.out && !p.car && !p.swim && p.down <= 0 && g.over <= 0;
+  gun.visible = Wp.out && !p.swim;
   if (gun.visible && !p.car && p.m.holdGun) p.m.holdGun(gun);
   Wp.cool -= dt; Wp.crimeT -= dt;
   if (Wp.flashT > 0) { Wp.flashT -= dt; if (Wp.flashT <= 0) { flash.visible = false; light.intensity = 0; } }
@@ -150,7 +150,7 @@ Wp.update = (dt) => {
     }
   } else { p.m.armR.rotation.z = 0; p.m.armL.rotation.z = 0; }
   const el = $('ammo');
-  if (Wp.out && !p.car) { el.style.display = ''; el.firstChild.nodeValue = Wp.reload > 0 ? 'Reloading' : Wp.mag; el.lastChild.textContent = Wp.reload > 0 ? 'Bren' : `Bren · ${g.ammo || 0} spare`; }
+  if (Wp.out && !p.car && !p.swim) { el.style.display = ''; el.firstChild.nodeValue = Wp.reload > 0 ? 'Reloading' : Wp.mag; el.lastChild.textContent = Wp.reload > 0 ? 'Bren' : `Bren · ${g.ammo || 0} spare`; }
   else el.style.display = 'none';
 };
 })();

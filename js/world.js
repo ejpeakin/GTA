@@ -361,7 +361,7 @@ for (const c of W.circles) { c.circle = true; gAdd(c.x - c.r, c.z - c.r, c.x + c
 W.near = (x, z) => { const i = Math.floor((x - B.x0) / GS), j = Math.floor((z - B.z0) / GS); return (i < 0 || j < 0 || i >= gw || j >= gh) ? [] : grid[j * gw + i]; };
 
 // push circle (p.x,p.z,r) out of static geometry; returns deepest contact normal or null
-W.collide = (p, r) => {
+W.collide = (p, r, swim) => {
   let hit = null;
   const i0 = Math.floor((p.x - r - B.x0) / GS), i1 = Math.floor((p.x + r - B.x0) / GS), j0 = Math.floor((p.z - r - B.z0) / GS), j1 = Math.floor((p.z + r - B.z0) / GS);
   const seen = new Set();
@@ -384,6 +384,12 @@ W.collide = (p, r) => {
       if (!hit || pen > hit.pen) hit = { nx, nz, pen, o };
     }
   }
+  // swimmers can go off the edge into the sea, out to a limit
+  if (swim) {
+    const L = W.SEA_OUT, x = G.clamp(p.x, B.x0 - L, B.x1 + L), z = G.clamp(p.z, B.z0 - L, B.z1 + L);
+    if (x !== p.x || z !== p.z) { const nx = Math.sign(x - p.x), nz = Math.sign(z - p.z); p.x = x; p.z = z; hit = { nx, nz, pen: 0.1, edge: true }; }
+    return hit;
+  }
   // island edge (sea wall)
   const e = [[p.x - r - B.x0 - 2, 1, 0], [B.x1 - 2 - p.x - r, -1, 0], [p.z - r - B.z0 - 2, 0, 1], [B.z1 - 2 - p.z - r, 0, -1]];
   for (const [d, nx, nz] of e) if (d < 0) { p.x -= nx * d; p.z -= nz * d; if (!hit || -d > hit.pen) hit = { nx, nz, pen: -d, edge: true }; }
@@ -400,6 +406,16 @@ W.onRoad = (x, z) => {
   const dx = Math.abs(x - Math.round(x / CELL) * CELL), dz = Math.abs(z - Math.round(z / CELL) * CELL);
   return dx < ROAD / 2 || dz < ROAD / 2;
 };
+// the sea around the island: surface height, how far out from land a point is, and the sea floor there.
+// Off the beach (south) the sand slopes gently into the water; off the sea walls it's deep right away.
+W.SEA_Y = -1.2; W.SEA_OUT = 420; W.FLOOR = -14;
+W.seaAt = (x, z) => {
+  const dx = Math.max(B.x0 - x, 0, x - B.x1), dz = Math.max(B.z0 - z, 0, z - B.z1), d = Math.hypot(dx, dz);
+  if (d <= 0) return { d: 0, floor: 0, land: true };
+  const beach = z > B.z1 && x > B.x0 && x < B.x1;
+  const floor = Math.max(W.FLOOR, beach ? 0.13 - (z - B.z1) * 0.25 : W.SEA_Y - 3 - d * 0.25);
+  return { d, floor, land: false, depth: W.SEA_Y - floor };
+};
 W.nodePos = (i, j) => ({ x: i * CELL, z: j * CELL });
 W.nearestNode = (x, z) => ({ i: G.clamp(Math.round(x / CELL), 0, N - 1), j: G.clamp(Math.round(z / CELL), 0, N - 1) });
 // a random sidewalk point (for peds / pickups)
@@ -413,14 +429,20 @@ W.sidewalkPoint = (r = Math.random) => {
 // ---------- build meshes ----------
 W.build = (scene) => {
   // sea
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshPhongMaterial({ color: 0x1f8fa3, shininess: 80, specular: 0x88ccdd }));
-  sea.rotation.x = -Math.PI / 2; sea.position.set(SIZE / 2, -1.2, SIZE / 2); sea.receiveShadow = true; scene.add(sea); W.sea = sea;
+  // see-through enough to spot what swims under it; a dark sea floor below, and the beach sloping down to it
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshPhongMaterial({ color: 0x1f8fa3, shininess: 80, specular: 0x88ccdd, transparent: true, opacity: 0.8 }));
+  sea.rotation.x = -Math.PI / 2; sea.position.set(SIZE / 2, W.SEA_Y, SIZE / 2); sea.receiveShadow = true; sea.renderOrder = 1; scene.add(sea); W.sea = sea;
+  const bed = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshLambertMaterial({ color: 0x15414d }));
+  bed.rotation.x = -Math.PI / 2; bed.position.set(SIZE / 2, W.FLOOR, SIZE / 2); scene.add(bed);
+  { const run = (0.13 - W.FLOOR) / 0.25, g = new THREE.BufferGeometry(), y0 = 0.13, y1 = W.FLOOR, z0 = B.z1, z1 = B.z1 + run;
+    g.setAttribute('position', new THREE.Float32BufferAttribute([B.x0, y0, z0, B.x0, y1, z1, B.x1, y1, z1, B.x0, y0, z0, B.x1, y1, z1, B.x1, y0, z0], 3)); g.computeVertexNormals();
+    const slope = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xd9c48f })); slope.receiveShadow = true; scene.add(slope); }
   // land base (asphalt) + beach
   const land = new THREE.Mesh(new THREE.PlaneGeometry(B.x1 - B.x0, B.z1 - B.z0), new THREE.MeshLambertMaterial({ map: asphalt }));
   land.rotation.x = -Math.PI / 2; land.position.set((B.x0 + B.x1) / 2, 0, (B.z0 + B.z1) / 2); land.receiveShadow = true; scene.add(land);
   const ground = new GeoB(), marks = new GeoB();
   // land edge walls (sides of the island)
-  ground.box(B.x0, -1.4, B.z0, B.x1, 0, B.z1, C('#8d8a80'), { top: false });
+  ground.box(B.x0, W.FLOOR, B.z0, B.x1, 0, B.z1, C('#8d8a80'), { top: false });
   // outer strip: promenade (grass) and beach
   const grass = C('#86c06e'), sand = C('#f1dca6'), walk = C('#d9d2c3');
   ground.flat(B.x0, B.z0, B.x1, -ROAD / 2 - 0.01, 0.12, grass);

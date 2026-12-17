@@ -4,6 +4,7 @@ A cartoony open-city crime game that runs in the browser, set in the sunny coast
 **Palmera Bay**. Steal cars, take jobs that come in as phone texts, rob banks, dodge the
 police, shop for cars and clothes, and walk into the Pixel Palace arcade to play its cabinets and the Power Punch machine, all on a
 day and night cycle. East of the city, Palmera Bay Airport has a runway and a parked C-17 cargo plane.
+Walk off the beach or the sea wall to swim, but don't go out too far: sharks hunt in the deep water.
 
 Plain JavaScript and [three.js](https://threejs.org) (r128, loaded from cdnjs). There is no
 build step.
@@ -52,7 +53,8 @@ Progress saves automatically in the browser.
 | `js/vehicles.js`, `js/actors.js` | Cars and driving, traffic and police |
 | `js/shops.js`, `js/arcade.js`, `js/palace.js`, `js/boutique.js`, `js/showroom.js` | Shops with checkout, the arcade games, the walk-in Pixel Palace with Power Punch, the walk-in Threads clothing store, and the Sunset Motors showroom |
 | `js/crime.js`, `js/weapons.js`, `js/gps.js`, `js/time.js` | Robberies, the gun, GPS routes, day and night |
-| `js/citykit.js`, `js/npcs.js`, `js/bus.js`, `js/rusty.js`, `js/policecar.js`, `js/wharf.js`, `js/bren.js`, `js/palm.js`, `js/plane.js`, `js/hero.js`, `js/heroanims.js` | 3D model and animation data |
+| `js/sea.js` | The open sea and its sharks |
+| `js/citykit.js`, `js/npcs.js`, `js/bus.js`, `js/rusty.js`, `js/policecar.js`, `js/wharf.js`, `js/bren.js`, `js/palm.js`, `js/plane.js`, `js/hero.js`, `js/heroanims.js`, `js/sharks.js` | 3D model and animation data |
 | `img/` | Model textures |
 
 ## Credits
@@ -67,5 +69,7 @@ Progress saves automatically in the browser.
 - **Low-Poly Bren Gun** by TastyTony (CC BY 4.0)
 - **C17 Plane Game-Ready** by HaVe (CC BY 4.0)
 - **Blue stick-figure like humanoid** by zerckmod (CC BY 4.0), the player, rigged for the game
+- **Great White Shark** by LostBoyz2078 (CC BY-NC 4.0)
+- **PS1/Low Poly Great White Shark** by Jellypack (CC BY-NC 4.0)
 
 The bus and palm tree models were supplied for the project.
