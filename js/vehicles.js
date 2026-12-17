@@ -14,9 +14,10 @@ V.TYPES = {
   bus: { name: 'Metro Bus', len: 8.07, wid: 2.42, hgt: 2.3, top: 24, acc: 5.5, grip: 6.5, turn: 1.75, mass: 6500, colors: ['#f7f7f4'] },
   roadster: { name: 'Sol Roadster', len: 4.4, wid: 2.25, hgt: 1.26, top: 62, acc: 19, grip: 9.5, turn: 2.6, mass: 1100, colors: ['#ffd23f', '#e63946', '#2a6fdb', '#1d1d22', '#f1f1ee', '#2bb673', '#ff8c1a', '#7b4bd6'] },
   rusty: { name: 'Old Rust Bucket', len: 5.2, wid: 1.87, hgt: 1.32, top: 31, acc: 6.5, grip: 6, turn: 2.05, mass: 1700, colors: ['#ffffff'] },
+  pickup: { name: 'Dune Hauler', len: 5.3, wid: 2.05, hgt: 1.9, top: 43, acc: 11.5, grip: 7.5, turn: 2.15, mass: 2100, colors: ['#c62d2d', '#2f3a40', '#f4f1ea', '#3c6e91', '#6b7f3a', '#d98e2b', '#8a8f94'] },
   police: { name: 'Patrol Interceptor', len: 4.7, wid: 1.95, hgt: 1.45, top: 46, acc: 11, grip: 8.5, turn: 2.45, mass: 1500, colors: ['#f5f7fa'] },
 };
-V.trafficMix = ['bus', 'roadster', 'compact', 'compact', 'sedan', 'sedan', 'sedan', 'taxi', 'van', 'muscle', 'sports'];
+V.trafficMix = ['bus', 'roadster', 'compact', 'compact', 'sedan', 'sedan', 'sedan', 'taxi', 'van', 'pickup', 'pickup', 'muscle', 'sports'];
 
 const matCache = {};
 V.mat = (hex, o = {}) => { const k = hex + JSON.stringify(o); return matCache[k] || (matCache[k] = new THREE.MeshLambertMaterial({ color: hex, ...o })); };
@@ -137,6 +138,51 @@ const rustyModel = () => {
   g.add(m, new THREE.Mesh(rustyKit.glass, rustyKit.glassMat));
   return g;
 };
+// pickup truck: lifted on big tyres, a long hood, a two-door cab and an open bed that sometimes carries a load
+const pickupModel = (root, body, d, color) => {
+  const L = d.len, Wd = d.wid, bodyM = V.mat(color), low = 0.55, bh = 0.6, belt = low + bh, chrome = V.mat('#d9dde1'), liner = V.mat('#2a2c30');
+  const cabF = L / 2 - 1.55, cabB = -0.6, bedB = -L / 2;
+  box(Wd, bh, L, bodyM, 0, low + bh / 2, 0, body).receiveShadow = true;                      // lower body, end to end
+  box(Wd * 0.97, 0.16, L / 2 - cabF, bodyM, 0, belt + 0.08, (L / 2 + cabF) / 2, body);          // hood, a little proud of the fenders
+  box(Wd * 0.7, 0.03, 0.9, dark, 0, belt + 0.17, L / 2 - 0.9, body);                           // hood scoop line
+  // cab: glass all round under a painted roof, a pillar between the doors
+  const ch = 0.62, cl = cabF - cabB;
+  box(Wd * 0.9, ch, cl, glass, 0, belt + ch / 2, (cabF + cabB) / 2, body);
+  box(Wd * 0.92, 0.1, cl * 0.92, bodyM, 0, belt + ch + 0.05, (cabF + cabB) / 2 - 0.03, body);
+  for (const sx of [-1, 1]) box(0.04, ch, 0.12, bodyM, sx * Wd * 0.45, belt + ch / 2, (cabF + cabB) / 2 - 0.1, body);
+  box(Wd * 0.9, ch, 0.08, bodyM, 0, belt + ch / 2, cabB + 0.04, body);
+  // bed: liner floor, side rails, tailgate, and a roll bar behind the cab
+  box(Wd - 0.18, 0.04, cabB - bedB - 0.12, liner, 0, belt + 0.01, (cabB + bedB) / 2 - 0.02, body);
+  for (const sx of [-1, 1]) { box(0.09, 0.48, cabB - bedB, bodyM, sx * (Wd / 2 - 0.045), belt + 0.24, (cabB + bedB) / 2, body); box(0.13, 0.04, cabB - bedB, dark, sx * (Wd / 2 - 0.06), belt + 0.5, (cabB + bedB) / 2, body); }
+  box(Wd, 0.48, 0.09, bodyM, 0, belt + 0.24, bedB + 0.045, body);
+  box(Wd * 0.5, 0.12, 0.03, chrome, 0, belt + 0.3, bedB - 0.005, body);
+  for (const sx of [-1, 1]) box(0.08, 0.62, 0.08, dark, sx * (Wd / 2 - 0.2), belt + 0.31 + 0.2, cabB - 0.12, body);
+  box(Wd - 0.32, 0.08, 0.08, dark, 0, belt + 0.82, cabB - 0.12, body);
+  // a load in the bed: crates, a tool chest, or nothing
+  const r = Math.random();
+  if (r < 0.35) { const cr = V.mat('#a87a4f'); box(0.8, 0.5, 0.7, cr, -0.45, belt + 0.28, bedB + 0.7, body); box(0.7, 0.45, 0.6, cr, 0.4, belt + 0.25, bedB + 1.2, body); box(0.6, 0.4, 0.55, cr, -0.4, belt + 0.73, bedB + 0.75, body); }
+  else if (r < 0.6) box(Wd - 0.2, 0.42, 0.5, chrome, 0, belt + 0.72, cabB - 0.32, body);
+  // grille, bumpers, lights, fender flares, side steps, mirrors
+  box(Wd * 0.72, 0.36, 0.06, dark, 0, belt - 0.2, L / 2 + 0.02, body);
+  for (let k = 0; k < 3; k++) box(Wd * 0.7, 0.03, 0.07, chrome, 0, belt - 0.32 + k * 0.12, L / 2 + 0.03, body);
+  box(Wd + 0.06, 0.22, 0.16, chrome, 0, low + 0.06, L / 2 + 0.06, body); box(Wd + 0.06, 0.22, 0.16, chrome, 0, low + 0.06, -L / 2 - 0.06, body);
+  for (const sx of [-1, 1]) {
+    box(0.36, 0.16, 0.06, V.hl, sx * (Wd / 2 - 0.28), belt - 0.14, L / 2 + 0.02, body);
+    box(0.12, 0.34, 0.06, V.tl, sx * (Wd / 2 - 0.08), belt + 0.08, -L / 2 - 0.01, body);
+    for (const wz of [L / 2 - 0.95, -L / 2 + 1.0]) box(0.12, 0.16, 1.15, dark, sx * (Wd / 2 + 0.03), low + 0.32, wz, body);
+    box(0.22, 0.06, 1.7, dark, sx * (Wd / 2 + 0.06), low - 0.05, (cabF + cabB) / 2, body);
+    box(0.16, 0.16, 0.08, dark, sx * (Wd / 2 + 0.1), belt + 0.22, cabF - 0.1, body);
+  }
+  const beam = new THREE.Mesh(V.beamGeo, V.beamMat); beam.position.set(0, 0.06, L / 2 + 5.2); root.add(beam);
+  // big off-road tyres
+  const wheels = [], wx = Wd / 2 - 0.1, wz = L / 2 - 0.95;
+  for (const [x, z] of [[-wx, wz], [wx, wz], [-wx, -wz + 0.05], [wx, -wz + 0.05]]) {
+    const piv = new THREE.Group(); piv.position.set(x, 0.46, z);
+    const w = new THREE.Mesh(wheelGeo, tyre); w.scale.set(1.25, 1.28, 1.28); w.castShadow = true; piv.add(w); w.add(new THREE.Mesh(rimGeo, rimM));
+    root.add(piv); wheels.push({ piv, w, front: z > 0 });
+  }
+  return { root, body, wheels, extra: {}, bodyM };
+};
 V.model = (type, color) => {
   const d = V.TYPES[type], root = new THREE.Group(), body = new THREE.Group();
   root.add(body);
@@ -206,6 +252,7 @@ V.model = (type, color) => {
     const beam = new THREE.Mesh(V.beamGeo, V.beamMat); beam.position.set(0, 0.06, d.len / 2 + 5.2); root.add(beam);
     return { root, body, wheels, extra: {}, bodyM: m.material };
   }
+  if (type === 'pickup') return pickupModel(root, body, d, color);
   const L = d.len, Wd = d.wid, bodyM = V.mat(color);
   const sporty = type === 'sports' || type === 'super', boxy = type === 'van' || type === 'armored';
   const low = sporty ? 0.32 : 0.36, bh = boxy ? 1.5 : sporty ? 0.5 : 0.62;
@@ -267,7 +314,8 @@ V.drive = (c, inp, dt) => {
   let vf = c.vx * fx + c.vz * fz, vr = c.vx * rx + c.vz * rz;
   const mine = c.driver === 'player', up = (mine && G.game && G.game.up) || {};
   const boost = mine && inp.nitro && up.nitro && G.game.nitro > 0 ? 1 : 0;
-  const top = d.top * (c.health < 30 ? 0.7 : 1) * (1 + 0.12 * (up.engine || 0)) * (boost ? 1.35 : 1), acc = d.acc * (1 + 0.15 * (up.engine || 0)) * (boost ? 2.2 : 1);
+  const chase = c.ai && c.ai.cop ? 1.15 : 1;   // cruisers in a chase run hotter than a stolen one
+  const top = d.top * (c.health < 30 ? 0.7 : 1) * (1 + 0.12 * (up.engine || 0)) * (boost ? 1.35 : 1) * chase, acc = d.acc * (1 + 0.15 * (up.engine || 0)) * (boost ? 2.2 : 1) * chase;
   c.boost = boost;
   if (c.dead) inp = { f: 0, s: 0, hb: true };
   if (inp.f > 0) { if (vf < -0.5) vf += 22 * dt; else vf += acc * Math.max(inp.f, boost) * (1 - Math.max(0, vf) / top) * dt * 1.6; }
