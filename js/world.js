@@ -113,6 +113,13 @@ function buildPlace(pl, blk, L, cx) {
     for (let k = 0; k < 6; k++) { const x = cx - w * 0.36 + k * (w * 0.72 / 5); W.columns.push({ x, z: fz + 2.6, h: h * 0.62 }); W.circles.push({ x, z: fz + 2.6, r: 0.75 }); }
     W.porticos.push({ x0: cx - w * 0.42, x1: cx + w * 0.42, z0: fz, z1: fz + 3.6, y: h * 0.62 });
     mz = fz + 4.8;
+    // walk in under the portico: a marble hall with the teller counter, and the vault door at the back
+    const half = bigBank ? 17 : 12, deep = 18, door = 2;
+    b.hollow = true; b.door = door; b.doorH = 4.2;
+    const R = { x0: cx - half, x1: cx + half, z0: fz - deep, z1: fz, cx, door, wall: 0.3, H: bigBank ? 8 : 7 };
+    (W.banks = W.banks || []).push(b.bankRec = { b, R });
+    for (const [x0, z0, x1, z1] of [[b.x0, b.z0, R.x0 + 0.3, b.z1], [R.x1 - 0.3, b.z0, b.x1, b.z1], [R.x0, b.z0, R.x1, R.z0 + 0.3], [R.x0, fz - 0.3, cx - door, fz], [cx + door, fz - 0.3, R.x1, fz]]) W.solids.push({ x0, z0, x1, z1, h });
+    mz = R.z0 + 2.6;   // crack the vault standing in front of it
   }
   if (t === 'arcade' || t === 'clothes' || t === 'cars') { // Pixel Palace, Threads and Sunset Motors are hollow: a room behind an open front door
     const half = { arcade: 10, clothes: 11, cars: 15 }[t], deep = t === 'cars' ? 15 : 12;
@@ -128,6 +135,7 @@ function buildPlace(pl, blk, L, cx) {
   sign(pl.sign, cx, Math.min(h - 1.4, t === 'bank' ? h * 0.62 + 2 : 4.6), (t === 'bank' ? fz + 3.65 : fz) + 0.06, Math.min(w * 0.8, pl.sign.length * 1.25 + 2), pl.bg, pl.fg);
   const place = addPlace(pl, t === 'cars' ? cx - 15 + 2.9 : cx, mz, { b });
   if (t === 'cars') place.spawn = { x: cx, z: blk.z1 + 1.6, h: Math.PI / 2 };
+  if (b.bankRec) b.bankRec.pl = place;   // the hall's vault follows this place's robberies
   // fill the back of the block with ordinary buildings
   const back2 = { x0: L.x0, z0: L.z0, x1: L.x1, z1: fz - d - 5 };
   if (back2.z1 - back2.z0 > 10) for (const p of parcels(back2, 2, 1, 5)) addBuilding(p.x0 + 1, p.z0 + 1, p.x1 - 1, p.z1 - 1, t === 'bank' ? 30 + rnd() * 30 : 8 + rnd() * 14, 'office', G.pick(offices, rnd));
@@ -575,7 +583,7 @@ W.build = (scene) => {
     const fo = { us: dims[0] * BAYS, vs: dims[1] * BAYS, uo: Math.floor(rnd() * BAYS) / BAYS, top: false };
     if (b.hollow) { // thin outer walls with a doorway in the middle of the front
       const cx = (b.x0 + b.x1) / 2, t = 0.3, dw = b.door, F = fac[b.style];
-      for (const [x0, y0, z0, x1, y1, z1] of [[b.x0, 0.2, b.z0, b.x1, b.h, b.z0 + t], [b.x0, 0.2, b.z0, b.x0 + t, b.h, b.z1], [b.x1 - t, 0.2, b.z0, b.x1, b.h, b.z1], [b.x0, 0.2, b.z1 - t, cx - dw, b.h, b.z1], [cx + dw, 0.2, b.z1 - t, b.x1, b.h, b.z1], [cx - dw, 3, b.z1 - t, cx + dw, b.h, b.z1]]) F.box(x0, y0, z0, x1, y1, z1, b.col, fo);
+      for (const [x0, y0, z0, x1, y1, z1] of [[b.x0, 0.2, b.z0, b.x1, b.h, b.z0 + t], [b.x0, 0.2, b.z0, b.x0 + t, b.h, b.z1], [b.x1 - t, 0.2, b.z0, b.x1, b.h, b.z1], [b.x0, 0.2, b.z1 - t, cx - dw, b.h, b.z1], [cx + dw, 0.2, b.z1 - t, b.x1, b.h, b.z1], [cx - dw, b.doorH || 3, b.z1 - t, cx + dw, b.h, b.z1]]) F.box(x0, y0, z0, x1, y1, z1, b.col, fo);
     } else fac[b.style].box(b.x0, b.y0 || 0.2, b.z0, b.x1, b.h, b.z1, b.col, fo);
     if (b.gable) { roof.gable(b.x0 - 0.4, b.h, b.z0 - 0.4, b.x1 + 0.4, b.z1 + 0.4, 2.4, tile); continue; }
     const rc = b.style === 'glass' ? C('#6f7a84') : roofC;

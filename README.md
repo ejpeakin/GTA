@@ -2,7 +2,7 @@
 
 A cartoony open-city crime game that runs in the browser, set in the sunny coastal city of
 **Palmera Bay**. Steal cars, take jobs that come in as phone texts, rob banks, dodge the
-police, shop for cars and clothes, and walk into the Pixel Palace arcade to play its cabinets and the Power Punch machine, all on a
+police, shop for cars and clothes, and walk into the Pixel Palace arcade to play its cabinets and the Power Punch machine, walk into either bank and crack the vault at the back, all on a
 day and night cycle. East of the city, Palmera Bay Airport has a glass terminal under a wave roof with jet bridges and two Palmera Air airliners, a control tower, a hangar, a fire station, a fuel farm, a car park, a lit runway and a parked C-17 cargo plane.
 Walk off the beach or the sea wall to swim, but don't go out too far: sharks hunt in the deep water.
 Keep yourself fed, watered and rested: empty hunger, thirst or energy bars eat away your health. Get run over, blown up or bitten and you may break a leg, bleed or be concussed until a doctor at Mercy General treats you, and hospital bills are steep.
@@ -56,6 +56,7 @@ Progress saves automatically in the browser.
 | `js/airport.js` | How the airport looks: terminal, jet bridges, airliners, tower, hangar, fire station, fuel farm, radar, lights |
 | `js/body.js` | Hunger, thirst and sleep, injuries, hospital bills and napping |
 | `js/campaign.js` | The story: chapters, conversations and mission steps |
+| `js/bank.js` | Inside the banks: the marble hall, teller counter and the vault door |
 | `js/game.js` | Main loop, player, police, jobs, phone, XP and levels, map and saving |
 | `js/vehicles.js`, `js/actors.js` | Cars and driving, traffic, pedestrians and police |
 | `js/shops.js`, `js/arcade.js`, `js/palace.js`, `js/boutique.js`, `js/showroom.js` | Shops with checkout, the arcade games, the walk-in Pixel Palace with Power Punch, the walk-in Threads clothing store, and the Sunset Motors showroom |
