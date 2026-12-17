@@ -646,4 +646,114 @@ W.minimap = () => {
   for (const b of W.buildings) { if (b.hidden) continue; g.fillStyle = b.walk ? '#7aa384' : b.gable ? '#c8664a' : b.style === 'glass' ? '#7d93a6' : '#a59d92'; g.fillRect(X(b.x0), Z(b.z0), (b.x1 - b.x0) * sc, (b.z1 - b.z0) * sc); }
   W.mapCanvas = cv;
 };
+
+// ---------- the big map (M): a detailed aerial-style picture of the land, cropped to it ----------
+// Asphalt with kerbs, lane lines and crosswalks, shaded roofs with shadows, parks with their trees, shoreline,
+// beach, the airport's runway markings and district names. Built the first time the map is opened.
+W.bigMap = () => {
+  const M = 26, PX = 2, x0 = B.x0 - M, z0 = B.z0 - M, w = (B.x1 - B.x0 + 2 * M) * PX, h = (B.z1 - B.z0 + 2 * M) * PX;
+  const cv = document.createElement('canvas'); cv.width = Math.round(w); cv.height = Math.round(h);
+  const g = cv.getContext('2d'), X = x => (x - x0) * PX, Z = z => (z - z0) * PX, L = m => m * PX;
+  const rect = (x0_, z0_, x1_, z1_, c) => { g.fillStyle = c; g.fillRect(X(x0_), Z(z0_), L(x1_ - x0_), L(z1_ - z0_)); };
+  W.bigT = { ox: x0, oz: z0, sc: PX, w: cv.width, h: cv.height };
+  // the sea: deep offshore, lighter over the shallows near the land
+  g.fillStyle = '#1d6f93'; g.fillRect(0, 0, cv.width, cv.height);
+  g.save(); g.shadowColor = '#5cc3d8'; g.shadowBlur = L(22); rect(B.x0, B.z0, B.x1, B.z1, '#3fa3bf'); g.restore();
+  rect(B.x0 - 3, B.z0 - 3, B.x1 + 3, B.z1 + 3, '#7fd0dc');                                       // surf line
+  // land, and the beach fading from dry sand to wet sand at the water
+  rect(B.x0, B.z0, B.x1, B.z1, '#9cc17f');
+  const bz = SIZE + ROAD / 2 + 5, sand = g.createLinearGradient(0, Z(bz), 0, Z(B.z1));
+  sand.addColorStop(0, '#efdcae'); sand.addColorStop(0.75, '#e8d19c'); sand.addColorStop(1, '#cdb889');
+  g.fillStyle = sand; g.fillRect(X(B.x0), Z(bz), L(B.x1 - B.x0), L(B.z1 - bz));
+  // the promenade ring and blocks: pavement, then each lot's ground
+  rect(-ROAD / 2 - WALK, -ROAD / 2 - WALK, SIZE + ROAD / 2 + WALK, SIZE + ROAD / 2 + WALK, '#cfcac0');
+  for (const b of W.blocks) {
+    rect(b.x0, b.z0, b.x1, b.z1, '#d6d1c7');
+    g.strokeStyle = '#b9b3a8'; g.lineWidth = L(0.35); g.strokeRect(X(b.x0), Z(b.z0), L(b.x1 - b.x0), L(b.z1 - b.z0));
+    if (b.lot) rect(b.lot.x0, b.lot.z0, b.lot.x1, b.lot.z1, b.ground || '#d8cfbf');
+    if (b.special === 'park' && b.lot) { const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2; rect(b.lot.x0, cz - 1.5, b.lot.x1, cz + 1.5, '#e3d6b8'); rect(cx - 1.5, b.lot.z0, cx + 1.5, b.lot.z1, '#e3d6b8'); }
+    if (b.special === 'lot') { g.strokeStyle = '#f2f2ea'; g.lineWidth = L(0.18); for (const q of W.parking) if (W.blockAt(q.x, q.z) === b) { g.beginPath(); g.moveTo(X(q.x - 3.1), Z(q.z - 2.6)); g.lineTo(X(q.x - 3.1), Z(q.z + 2.6)); g.stroke(); } }
+    if (b.pools) for (const q of b.pools) { rect(q.x - 2.9, q.z - 2, q.x + 2.9, q.z + 2, '#f4f1ea'); rect(q.x - 2.5, q.z - 1.6, q.x + 2.5, q.z + 1.6, '#41c7e2'); }
+  }
+  // lakes, with a lighter edge where it's shallow
+  for (const l of W.lakes) { rect(l.x0 - 1, l.z0 - 1, l.x1 + 1, l.z1 + 1, '#8fd3e0'); rect(l.x0, l.z0, l.x1, l.z1, '#3c9fc4'); rect(l.x0 + 4, l.z0 + 4, l.x1 - 4, l.z1 - 4, '#3592b8'); }
+  // roads: asphalt, a double yellow centre line, white lane dashes, and crosswalks at the junctions
+  const asphalt = '#3d4148', E = SIZE + ROAD / 2;
+  for (let k = 0; k < N; k++) { const t = k * CELL; rect(-ROAD / 2, t - ROAD / 2, E, t + ROAD / 2, asphalt); rect(t - ROAD / 2, -ROAD / 2, t + ROAD / 2, E, asphalt); }
+  const junction = v => { const r = ((v % CELL) + CELL) % CELL; return r < ROAD / 2 + 2.5 || r > CELL - ROAD / 2 - 2.5; };
+  for (let k = 0; k < N; k++) {
+    const t = k * CELL;
+    for (let u = -ROAD / 2; u < E; u += 0.5) {
+      if (junction(u)) continue;
+      rect(u, t - 0.32, u + 0.5, t - 0.12, '#f2c94c'); rect(u, t + 0.12, u + 0.5, t + 0.32, '#f2c94c');   // along x
+      rect(t - 0.32, u, t - 0.12, u + 0.5, '#f2c94c'); rect(t + 0.12, u, t + 0.32, u + 0.5, '#f2c94c');   // along z
+      if ((u % 6 + 6) % 6 < 3) for (const o of [-3.5, 3.5]) { rect(u, t + o - 0.1, u + 0.5, t + o + 0.1, '#e9e9e3'); rect(t + o - 0.1, u, t + o + 0.1, u + 0.5, '#e9e9e3'); }
+    }
+    for (let m = 0; m < N; m++) {   // zebra crossings on the four sides of junction (k, m)
+      const cx = k * CELL, cz = m * CELL;
+      for (let s = -ROAD / 2 + 0.6; s < ROAD / 2 - 0.4; s += 1.4) {
+        for (const d of [-1, 1]) {
+          const a = cx + d * (ROAD / 2 + 1.4), b = cz + d * (ROAD / 2 + 1.4);
+          if (a > -ROAD / 2 && a < E) rect(a - 1, cz + s, a + 1, cz + s + 0.7, '#ecece6');
+          if (b > -ROAD / 2 && b < E) rect(cx + s, b - 1, cx + s + 0.7, b + 1, '#ecece6');
+        }
+      }
+    }
+  }
+  // the airport: apron and taxiway in concrete, the access road, and a marked runway
+  const AP = W.airport;
+  if (AP) {
+    const R = AP.run, P = AP.plane;
+    for (const r of [AP.apron, AP.taxi]) rect(r.x0, r.z0, r.x1, r.z1, '#b9b6ae');
+    rect(AP.road.x0, AP.road.z0, AP.road.x1, AP.road.z1, asphalt);
+    rect(R.x0 - 4, R.z0 - 4, R.x1 + 4, R.z1 + 4, '#8fae74'); rect(R.x0, R.z0, R.x1, R.z1, '#34383e');
+    const rc = (R.x0 + R.x1) / 2;
+    rect(R.x0 + 1, R.z0 + 1, R.x0 + 1.6, R.z1 - 1, '#f0f0ea'); rect(R.x1 - 1.6, R.z0 + 1, R.x1 - 1, R.z1 - 1, '#f0f0ea');
+    for (let z = R.z0 + 70; z < R.z1 - 80; z += 45) rect(rc - 0.8, z, rc + 0.8, z + 24, '#f0f0ea');
+    for (const [za, dir] of [[R.z0 + 6, 1], [R.z1 - 6, -1]]) {
+      for (let x = R.x0 + 4; x < R.x1 - 4; x += 3.2) if (Math.abs(x - rc) > 3) rect(x, Math.min(za, za + dir * 30), x + 1.8, Math.max(za, za + dir * 30), '#f0f0ea');   // threshold bars
+      g.save(); g.translate(X(rc), Z(za + dir * 44)); if (dir < 0) g.rotate(Math.PI); g.fillStyle = '#f0f0ea'; g.font = `bold ${L(11)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(dir > 0 ? '36' : '18', 0, 0); g.restore();
+    }
+    g.strokeStyle = '#f2c94c'; g.lineWidth = L(0.5); g.beginPath(); const tx = (AP.taxi.x0 + AP.taxi.x1) / 2; g.moveTo(X(tx), Z(AP.taxi.z0)); g.lineTo(X(tx), Z(AP.taxi.z1)); g.stroke();
+    g.save(); g.fillStyle = '#00000033'; g.translate(X(P.x + 2), Z(P.z + 2));
+    g.fillRect(L(-3.2), L(-38), L(6.4), L(60)); g.fillRect(L(-30), 0, L(60), L(6)); g.fillRect(L(-9), L(-36), L(18), L(4)); g.restore();
+    g.fillStyle = '#dfe3e8'; g.fillRect(X(P.x - 3.2), Z(P.z - 38), L(6.4), L(60)); g.fillRect(X(P.x - 30), Z(P.z), L(60), L(6)); g.fillRect(X(P.x - 9), Z(P.z - 36), L(18), L(4));
+  }
+  // trees and palms where they stand: a soft shadow, then the crown
+  for (const t of W.trees) { const r = 2.3 * (t.s || 1); g.fillStyle = '#00000026'; g.beginPath(); g.arc(X(t.x + 0.9), Z(t.z + 0.9), L(r), 0, 7); g.fill(); g.fillStyle = '#4c8a3f'; g.beginPath(); g.arc(X(t.x), Z(t.z), L(r), 0, 7); g.fill(); g.fillStyle = '#62a350'; g.beginPath(); g.arc(X(t.x - r * 0.25), Z(t.z - r * 0.25), L(r * 0.55), 0, 7); g.fill(); }
+  for (const t of W.palms) { g.fillStyle = '#00000022'; g.beginPath(); g.arc(X(t.x + 1), Z(t.z + 1), L(2), 0, 7); g.fill(); g.strokeStyle = '#3f8f3a'; g.lineWidth = L(0.7); for (let a = 0; a < 6; a++) { g.beginPath(); g.moveTo(X(t.x), Z(t.z)); g.lineTo(X(t.x + Math.cos(a + t.x) * 2.4), Z(t.z + Math.sin(a + t.x) * 2.4)); g.stroke(); } }
+  // buildings: a shadow cast toward the south-east by height, then the roof with a lit edge
+  const shade = (c, k) => '#' + c.clone().multiplyScalar(k).getHexString();
+  for (const b of W.buildings) { if (b.hidden) continue; const o = Math.min(9, (b.h || 6) * 0.22); g.fillStyle = '#0000002e'; g.fillRect(X(b.x0 + o), Z(b.z0 + o), L(b.x1 - b.x0), L(b.z1 - b.z0)); }
+  for (const b of W.buildings) {
+    if (b.hidden) continue;
+    const wx = L(b.x1 - b.x0), wz = L(b.z1 - b.z0), col = b.col || new THREE.Color('#a59d92');
+    const roof = b.walk ? new THREE.Color('#7aa384') : b.gable ? new THREE.Color('#b9593f') : b.style === 'glass' ? new THREE.Color('#8ea6ba').lerp(col, 0.25) : new THREE.Color('#b7b2aa').lerp(col, 0.35);
+    g.fillStyle = '#' + roof.getHexString(); g.fillRect(X(b.x0), Z(b.z0), wx, wz);
+    if (b.gable) { g.fillStyle = shade(roof, 0.8); if (wx > wz) g.fillRect(X(b.x0), Z(b.z0) + wz / 2, wx, wz / 2); else g.fillRect(X(b.x0) + wx / 2, Z(b.z0), wx / 2, wz); }
+    else if (b.style === 'glass') { const gr = g.createLinearGradient(X(b.x0), Z(b.z0), X(b.x1), Z(b.z1)); gr.addColorStop(0, '#ffffff55'); gr.addColorStop(0.5, '#ffffff00'); gr.addColorStop(1, '#00000022'); g.fillStyle = gr; g.fillRect(X(b.x0), Z(b.z0), wx, wz); }
+    else if (wx > L(8) && wz > L(8)) { g.fillStyle = shade(roof, 0.9); g.fillRect(X(b.x0) + L(1.2), Z(b.z0) + L(1.2), wx - L(2.4), wz - L(2.4)); g.fillStyle = shade(roof, 0.75); g.fillRect(X(b.x0) + wx * 0.6, Z(b.z0) + wz * 0.25, L(2.2), L(2.2)); }   // parapet and a roof unit
+    g.strokeStyle = shade(roof, 0.62); g.lineWidth = L(0.3); g.strokeRect(X(b.x0), Z(b.z0), wx, wz);
+  }
+  // district names, faint and spaced out, over the middle of each district
+  const dist = {};
+  for (const b of W.blocks) { const n = W.zoneName((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2); (dist[n] = dist[n] || []).push(b); }
+  const label = (txt, x, z, size) => { g.save(); g.font = `800 ${L(size)}px Barlow, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; if (g.letterSpacing !== undefined) g.letterSpacing = `${L(size * 0.18)}px`; g.lineWidth = L(size * 0.16); g.strokeStyle = '#ffffffb0'; g.strokeText(txt.toUpperCase(), X(x), Z(z)); g.fillStyle = '#2b2f36c8'; g.fillText(txt.toUpperCase(), X(x), Z(z)); g.restore(); };
+  // each name goes on one of its own blocks, the one nearest the district's middle whose road edge is free
+  const used = [];
+  for (const [n, bl] of Object.entries(dist).sort((a, b) => b[1].length - a[1].length)) {
+    if (n === 'Palmera Lake') continue;
+    let mx = 0, mz = 0; for (const b of bl) { mx += (b.x0 + b.x1) / 2; mz += (b.z0 + b.z1) / 2; } mx /= bl.length; mz /= bl.length;
+    const order = bl.slice().sort((a, b) => Math.hypot((a.x0 + a.x1) / 2 - mx, (a.z0 + a.z1) / 2 - mz) - Math.hypot((b.x0 + b.x1) / 2 - mx, (b.z0 + b.z1) / 2 - mz));
+    for (const b of order) {
+      const x = (b.x0 + b.x1) / 2, z = b.z1 + ROAD / 2 + 0.5, half = n.length * 6.2;   // on the road along the block's south edge
+      if (used.some(u => Math.abs(u.x - x) < half + u.half && Math.abs(u.z - z) < 12)) continue;
+      used.push({ x, z, half }); label(n, x, z, 10); break;
+    }
+  }
+  label('Sunset Beach', SIZE / 2, (bz + B.z1) / 2, 13);
+  if (AP) label('Palmera Bay Airport', (AP.apron.x0 + AP.apron.x1) / 2, AP.apron.z0 - 14, 10);
+  label('Palmera Bay', (B.x0 + B.x1) / 2, B.z0 - M / 2, 9);
+  W.bigMapCanvas = cv;
+};
 })();
