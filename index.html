@@ -124,8 +124,8 @@ body.intitle .hud,body.intitle #touch{visibility:hidden}
 #title .over{display:flex;align-items:center;gap:12px;font:700 13px Barlow,sans-serif;letter-spacing:.42em;text-transform:uppercase;color:#ffb547;animation:rise .9s .2s both}
 #title .over::before{content:"";width:34px;height:2px;background:currentColor}
 #title h1{margin:0;font:clamp(42px,min(7vw,11vh),92px)/.9 Bungee,Impact,sans-serif;letter-spacing:-.01em;animation:rise 1s .35s both}
-/* the name in hard bands, not blended: blue on top, pink in the middle, orange at the bottom of every letter */
-#title h1 span,#title h1 em{display:block;padding:.12em 0 .06em;margin:-.12em 0 -.06em;background:linear-gradient(180deg,#2f8cff 0 40%,#ff4fa3 40% 64%,#ff9a1f 64% 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 5px 16px #0009)}
+/* the name fades from blue at the top through pink to orange at the bottom of every letter */
+#title h1 span,#title h1 em{display:block;padding:.12em 0 .06em;margin:-.12em 0 -.06em;background:linear-gradient(180deg,#2f8cff 18%,#ff4fa3 52%,#ff9a1f 86%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 5px 16px #0009)}
 #title h1 em{font-style:normal;font-size:.62em;letter-spacing:.06em}
 #title .tag{margin:0;max-width:440px;font:500 clamp(15px,1.7vw,18px)/1.45 Barlow,sans-serif;color:#d9d3c8;animation:rise 1s .5s both}
 #title nav{display:grid;gap:2px;justify-items:start;animation:rise 1s .65s both}

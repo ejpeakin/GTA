@@ -112,9 +112,8 @@ A.makePlayer = (x, z) => {
 // change the player's clothes (own materials so pedestrians keep theirs)
 A.dress = (m, o) => {
   if (m.hero) {
-    // the free starter outfit is the plain blue figure; bought ones colour the chest and arms, the legs and the cap
-    const plain = !o.price, h = m.hero; h.mats.shirt.color.set(plain ? h.base : o.shirt); h.mats.pants.color.set(plain ? h.base : o.pants);
-    m.cap.visible = !plain && !!o.cap; if (o.cap) h.crown.material.color.set(o.cap);
+    // the player wears no clothes: always the plain blue figure, no cap
+    m.cap.visible = false;
     return;
   }
   const shirt = new THREE.MeshLambertMaterial({ color: o.shirt }), pants = new THREE.MeshLambertMaterial({ color: o.pants });
