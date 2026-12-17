@@ -61,7 +61,7 @@ A.animate = (m, speed, dt) => {
   m.body.position.y = Math.abs(Math.sin(m.phase)) * 0.05 * Math.min(1, speed / 2);
 };
 
-// the player's own body ('Base Mesh Low Poly Character', js/hero.js): same parts as A.person, so walking,
+// the player's own body ('Low Poly Male Character', js/hero.js): same parts as A.person, so walking,
 // punching, the gun pose and outfits all work on it. Shirt, pants, skin, hair and shoes are separate materials.
 let heroGeos = null;
 A.hero = (o) => {
@@ -73,18 +73,21 @@ A.hero = (o) => {
       g.setAttribute('position', new THREE.Float32BufferAttribute(q.p.map(v => v / 1000), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(q.n.map(v => v / 100), 3)); g.setIndex(q.i);
       heroGeos[k] = g;
     }
-    // short hair: the top and back of the head, puffed out a little
-    const hq = H.parts.head, hp = heroGeos.head.attributes.position.array, idx = hq.i, top = H.headTop, keep = [];
-    const isHair = v => hp[v * 3 + 1] > top - 0.09 || (hp[v * 3 + 1] > top - 0.2 && hp[v * 3 + 2] < -0.03);
-    for (let t = 0; t < idx.length; t += 3) if (isHair(idx[t]) && isHair(idx[t + 1]) && isHair(idx[t + 2])) keep.push(idx[t], idx[t + 1], idx[t + 2]);
-    let cx = 0, cy = 0, cz = 0, n = hp.length / 3; for (let v = 0; v < n; v++) { cx += hp[v * 3]; cy += hp[v * 3 + 1]; cz += hp[v * 3 + 2]; } cx /= n; cy /= n; cz /= n;
-    const g = new THREE.BufferGeometry(), pos = new Float32Array(hp.length);
-    for (let v = 0; v < n; v++) { pos[v * 3] = cx + (hp[v * 3] - cx) * 1.07; pos[v * 3 + 1] = cy + (hp[v * 3 + 1] - cy) * 1.07; pos[v * 3 + 2] = cz + (hp[v * 3 + 2] - cz) * 1.07; }
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(keep); g.computeVertexNormals(); heroGeos.hair = g; heroGeos.headC = [cx, cy, cz];
+    if (H.parts.hair) heroGeos.headC = [H.headC[0], 0, H.headC[1]];   // the model has its own hair
+    else {
+      // short hair: the top and back of the head, puffed out a little
+      const hq = H.parts.head, hp = heroGeos.head.attributes.position.array, idx = hq.i, top = H.headTop, keep = [];
+      const isHair = v => hp[v * 3 + 1] > top - 0.09 || (hp[v * 3 + 1] > top - 0.2 && hp[v * 3 + 2] < -0.03);
+      for (let t = 0; t < idx.length; t += 3) if (isHair(idx[t]) && isHair(idx[t + 1]) && isHair(idx[t + 2])) keep.push(idx[t], idx[t + 1], idx[t + 2]);
+      let cx = 0, cy = 0, cz = 0, n = hp.length / 3; for (let v = 0; v < n; v++) { cx += hp[v * 3]; cy += hp[v * 3 + 1]; cz += hp[v * 3 + 2]; } cx /= n; cy /= n; cz /= n;
+      const g = new THREE.BufferGeometry(), pos = new Float32Array(hp.length);
+      for (let v = 0; v < n; v++) { pos[v * 3] = cx + (hp[v * 3] - cx) * 1.07; pos[v * 3 + 1] = cy + (hp[v * 3 + 1] - cy) * 1.07; pos[v * 3 + 2] = cz + (hp[v * 3 + 2] - cz) * 1.07; }
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(keep); g.computeVertexNormals(); heroGeos.hair = g; heroGeos.headC = [cx, cy, cz];
+    }
   }
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const mats = { shirt: lam(o.shirt), pants: lam(o.pants), skin: lam(o.skin), hair: lam(o.hair), shoes: lam('#2a2a2e') };
-  const matOf = { torso: 'shirt', armL: 'shirt', armR: 'shirt', hips: 'pants', legL: 'pants', legR: 'pants', head: 'skin', handL: 'skin', handR: 'skin', footL: 'shoes', footR: 'shoes' };
+  const matOf = { torso: 'shirt', armL: 'shirt', armR: 'shirt', hips: 'pants', legL: 'pants', legR: 'pants', head: 'skin', handL: 'skin', handR: 'skin', footL: 'shoes', footR: 'shoes', hair: 'hair' };
   const pivots = {};
   const pivot = (k) => pivots[k] || (pivots[k] = (() => { const gr = new THREE.Group(); gr.position.set(...H.parts[k].o); body.add(gr); return gr; })());
   const meshes = { shirt: [], pants: [] };
@@ -94,11 +97,11 @@ A.hero = (o) => {
     if (meshes[matOf[k]]) meshes[matOf[k]].push(mesh);
   }
   const head = body.children.find(c => c.geometry === heroGeos.head);
-  const hair = new THREE.Mesh(heroGeos.hair, mats.hair); hair.castShadow = true; body.add(hair);
+  if (!H.parts.hair) { const hair = new THREE.Mesh(heroGeos.hair, mats.hair); hair.castShadow = true; body.add(hair); }
   // a cap that sits on the head, brim forward
   const [hx, , hz] = heroGeos.headC, cap = new THREE.Group();
-  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.145, 0.09, 14), lam(o.cap || '#ffffff')), brim = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.02, 0.14), crown.material);
-  crown.position.y = 0.035; brim.position.set(0, -0.005, 0.15); cap.add(crown, brim); cap.position.set(hx, H.headTop - 0.035, hz + 0.01); body.add(cap);
+  const hr = H.headR || 0.135, crown = new THREE.Mesh(new THREE.CylinderGeometry(hr, hr + 0.01, 0.09, 14), lam(o.cap || '#ffffff')), brim = new THREE.Mesh(new THREE.BoxGeometry(hr * 1.6, 0.02, 0.14), crown.material);
+  crown.position.y = 0.035; brim.position.set(0, -0.005, hr + 0.015); cap.add(crown, brim); cap.position.set(hx, H.headTop - 0.035, hz + 0.01); body.add(cap);
   cap.visible = !!o.cap; cap.castShadow = true; crown.castShadow = true;
   return { root, body, legL: pivot('legL'), legR: pivot('legR'), armL: pivot('armL'), armR: pivot('armR'), torso: head, head, cap, phase: 0, hero: { meshes, mats, crown } };
 };

@@ -66,6 +66,6 @@ Progress saves automatically in the browser.
 - **the wharf – Lake Sea** by adventurer (CC BY 4.0)
 - **Low-Poly Bren Gun** by TastyTony (CC BY 4.0)
 - **C17 Plane Game-Ready** by HaVe (CC BY 4.0)
-- **Base Mesh Low Poly Character** by YOPN (CC BY 4.0), the player
+- **Low Poly Male Character [Free Download]** by alicewithalex (CC BY 4.0), the player
 
 The bus and palm tree models were supplied for the project.
