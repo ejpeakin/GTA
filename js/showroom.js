@@ -40,9 +40,9 @@ const card = (d, price) => tex(256, 160, (g, w, h) => {
 
 // the cars on show: type, x offset from the middle, and where along the room (b = from the back wall, f = from the front)
 const SHOW = [
-  ['compact', -10, 'b', 3.1], ['sedan', 0, 'b', 3.1], ['muscle', 10, 'b', 3.1],   // back row
+  ['compact', -10, 'b', 2.9], ['sedan', 0, 'b', 2.9], ['muscle', 10, 'b', 2.9],   // back row
   ['sports', -9.5, 'f', 3.3], ['roadster', 9.5, 'f', 3.3],                          // front corners
-  ['super', 0, 'f', 4.3],                                                          // the star, just inside the door (room to walk round)
+  ['super', 0, 'f', 5.8],                                                          // the star, set back from the door: a 3 m walkway inside the entrance
 ];
 
 SR.build = (scene, hemiLight) => {
