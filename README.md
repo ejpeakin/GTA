@@ -52,7 +52,7 @@ Progress saves automatically in the browser.
 | `js/vehicles.js`, `js/actors.js` | Cars and driving, pedestrians and police |
 | `js/shops.js`, `js/arcade.js`, `js/palace.js`, `js/boutique.js` | Shops with checkout, the arcade games, the walk-in Pixel Palace with Power Punch, and the walk-in Threads clothing store |
 | `js/crime.js`, `js/weapons.js`, `js/gps.js`, `js/time.js` | Robberies, the gun, GPS routes, day and night |
-| `js/citykit.js`, `js/npcs.js`, `js/bus.js`, `js/rusty.js`, `js/policecar.js`, `js/wharf.js`, `js/bren.js`, `js/palm.js` | 3D model data |
+| `js/citykit.js`, `js/npcs.js`, `js/bus.js`, `js/rusty.js`, `js/policecar.js`, `js/wharf.js`, `js/bren.js`, `js/palm.js`, `js/hero.js` | 3D model data |
 | `img/` | Model textures |
 
 ## Credits
@@ -65,5 +65,6 @@ Progress saves automatically in the browser.
 - **20 NPC Characters Pack – Lowpoly** (CC BY 4.0)
 - **the wharf – Lake Sea** by adventurer (CC BY 4.0)
 - **Low-Poly Bren Gun** by TastyTony (CC BY 4.0)
+- **Base Mesh Low Poly Character** by YOPN (CC BY 4.0), the player
 
 The bus and palm tree models were supplied for the project.
