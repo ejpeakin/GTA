@@ -255,7 +255,7 @@ A.PEDS = 26;   // people out walking around the player
 A.updatePeds = (dt) => {
   const pl = G.player, cx = pl.car ? pl.car.x : pl.x, cz = pl.car ? pl.car.z : pl.z;
   // spawn / despawn
-  for (const p of A.peds.slice()) if (G.d2(p.x, p.z, cx, cz) > 110 * 110) A.removePed(p);
+  for (const p of A.peds.slice()) if (G.d2(p.x, p.z, cx, cz) > 110 * 110 && !p.keep) A.removePed(p);
   let tries = 4;
   while (A.peds.filter(p => !p.cop).length < A.PEDS && tries-- > 0) {
     const s = W().sidewalkPoint(); const dd = G.d2(s.x, s.z, cx, cz);

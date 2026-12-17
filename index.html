@@ -91,6 +91,13 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--deep);color:var(
 #maphint{font:600 14px Barlow,sans-serif;color:#fff;background:#000a;padding:6px 14px;border-radius:999px;white-space:nowrap}
 #phone{position:fixed;left:16px;top:16px;width:min(320px,calc(100vw - 32px));background:#10151bf2;color:#f2efe9;border-radius:18px;padding:12px 14px 10px;box-shadow:0 14px 40px #000a;border:1px solid #ffffff1f;transform:translateX(calc(-100% - 30px));transition:transform .45s cubic-bezier(.2,.8,.2,1);z-index:5;font-family:Barlow,sans-serif;display:grid;gap:9px}
 #phone.on{transform:none}
+#talk{position:fixed;left:50%;bottom:clamp(70px,14vh,130px);transform:translate(-50%,20px);width:min(640px,calc(100vw - 32px));background:#10151bf2;color:#f2efe9;border-radius:14px;border-left:5px solid #fff;padding:14px 18px 12px;box-shadow:0 14px 40px #000a;font-family:Barlow,sans-serif;z-index:6;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;cursor:pointer}
+#talk.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#talk .who{display:block;font:800 13px Barlow,sans-serif;letter-spacing:.16em;text-transform:uppercase;margin-bottom:4px}
+#talk .say{margin:0;font-size:clamp(16px,2.2vw,20px);line-height:1.35}
+#talk small{display:block;text-align:right;color:#9aa3ad;font-size:12px;margin-top:6px}
+body.intitle #talk{display:none}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:7}
 body.intitle #phone{display:none}
 #phone .top{display:flex;justify-content:space-between;font:700 11px Barlow,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#9aa3ad}
 #phone .row{display:flex;gap:10px;align-items:flex-start}
@@ -204,6 +211,8 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 <div id="wasted"></div>
 <div class="hud" id="obj"><span id="objtxt"></span><span id="timer"></span></div>
 <div class="hud bung" id="toast"></div>
+<div id="talk"><b class="who"></b><p class="say"></p><small><kbd>Space</kbd> next</small></div>
+<div id="flash"></div>
 <div class="hud bung" id="big"></div>
 <div class="hud bung" id="area"></div>
 <div class="hud" id="hint"></div>
@@ -280,6 +289,7 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
       <kbd>R</kbd><span>Change radio station</span>
       <kbd>M</kbd><span>City map</span>
       <kbd>Z</kbd><span>Nap on the street when tired (4 hours)</span>
+      <kbd>Space</kbd><span>Next line when someone is talking (story)</span>
       <kbd>P / Esc</kbd><span>Pause</span>
     </div>
   </div>
@@ -311,5 +321,6 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 <script src="js/beach.js"></script>
 <script src="js/body.js"></script>
 <script src="js/game.js"></script>
+<script src="js/campaign.js"></script>
 </body>
 </html>
