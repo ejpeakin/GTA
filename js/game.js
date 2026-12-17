@@ -596,7 +596,15 @@ const step = (dt) => {
     // jobs, shops and robberies: hold E while the ring fills. Cars: a quick tap
     const mc = G.palace.near(), pl = mc ? null : G.shops.near(), eDown = G.down('KeyE', 'KeyF');
     const act = mc ? () => G.palace.use(mc) : (pl && !G.crime.job) ? () => G.shops.openPlace(pl) : null;
-    const carTap = () => { if (p.car) { if (V.speed(p.car) < 5) exitCar(p.car); } else if (p.down <= 0) enterCar(); };
+    const carTap = () => {
+      if (!p.car) { if (p.down <= 0) enterCar(); return; }
+      const c = p.car, sp = V.speed(c);
+      if (sp < 5) exitCar(c);
+      else if (c.burn) {   // on fire: dive out at any speed, and tumble along the road
+        const vx = c.vx, vz = c.vz; exitCar(c);
+        p.vx = vx * 0.5; p.vz = vz * 0.5; p.down = 1.2; game.hurt(Math.min(25, sp)); G.audio.sfx('thud');
+      }
+    };
     if (act) {
       // by a shop a hold opens it, and a quick tap still gets you in or out of a car
       G.hit('KeyE', 'KeyF');
@@ -661,7 +669,7 @@ const step = (dt) => {
   }
   // burning / explosions
   for (const c of V.list.slice()) {
-    if (c.burn && !c.dead) { c.burn += dt; if (Math.random() < dt * 20) V.fx.puff(c.x, 1.3, c.z, 0xff6a00, 1, 1.6, 3); if (c.burn > 4) {
+    if (c.burn && !c.dead) { if (c === p.car && !c.warned) { c.warned = true; toast('Your car is on fire! Tap E to bail out'); } c.burn += dt; if (Math.random() < dt * 20) V.fx.puff(c.x, 1.3, c.z, 0xff6a00, 1, 1.6, 3); if (c.burn > 4) {
       V.wreck(c); if (c.driver === 'player') { game.crime('boom'); gameOver('Wasted', 'Hospital bill: ' + G.fmt(Math.min(game.money, 250)), 'hospital'); }
       for (const o of V.list) if (o !== c && G.d2(o.x, o.z, c.x, c.z) < 64) { V.damage(o, 40); const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz) || 1; o.vx += dx / d * 10; o.vz += dz / d * 10; }
       if (!p.car && G.d2(p.x, p.z, c.x, c.z) < 49) { game.hurt(50); p.down = 2; }
