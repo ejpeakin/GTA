@@ -240,6 +240,7 @@ const startJob = (k, def = JOBS[k]) => {
 };
 const endJob = (ok, msg, title) => {
   const j = game.job; if (!j) return;
+  if (j.def.story) { game.job = null; phone.wait = 20; G.story.end(ok, msg, title); save(); return; }
   rmMarker(j.dest); game.job = null;
   if (j.race) endRace();
   if (j.crate) scene.remove(j.crate);
@@ -298,6 +299,8 @@ const updateJob = (dt) => {
     if (there && fits) { endJob(true, 'Nice wheels'); car.driver = null; G.player.car = null; exitCar(car, true); V.remove(car); }
   } else if (d.kind === 'race') {
     updateRaceJob(j, car, at, dt);
+  } else if (d.kind === 'story') {
+    G.story.update(j, dt);
   } else if (d.kind === 'dive') {
     const gz = W.specials.garage;
     if (j.stage === 0) {
@@ -555,7 +558,7 @@ const heatEls = [...$('heat').children];
 // Graphics button (title and pause menus): Auto → High → Safe, then reload with the new setting
 const gfxLabel = () => 'Graphics: ' + { auto: 'Auto', high: 'High', safe: 'Safe' }[G.gfx.pick] + (G.gfx.pick === 'auto' ? (safe ? ' (Safe)' : ' (High)') : '');
 for (const id of ['gfxbtn', 'gfxbtn2']) { const b = $(id); if (!b) continue; b.textContent = gfxLabel(); b.onclick = () => { const nx = GFX[(GFX.indexOf(G.gfx.pick) + 1) % GFX.length]; gfxSet(nx); if (game.started) save(); try { sessionStorage.removeItem('gta-safe-tried'); } catch (e) {} location.replace(location.pathname + location.search); }; }
-Object.assign(game, { snapCam: () => { cam.snap = true; }, toast: t => toast(t), big: (a, b) => big(a, b), addMoney: v => addMoney(v), setHeat: h => setHeat(h), save: () => save(), resume: () => { last = performance.now(); } });
+Object.assign(game, { mkMarker: (x, z, c, r) => mkMarker(x, z, c, r), rmMarker: m => rmMarker(m), objective: h => objective(h), endJob: (a, b, c) => endJob(a, b, c), phoneOn: () => phoneOn(), hidePhone: w => hidePhone(w), crateMesh: () => crateMesh(), exitCar: (c, f) => exitCar(c, f), snapCam: () => { cam.snap = true; }, toast: t => toast(t), big: (a, b) => big(a, b), addMoney: v => addMoney(v), setHeat: h => setHeat(h), save: () => save(), resume: () => { last = performance.now(); } });
 const setHeat = h => {
   h = G.clamp(h, 0, 5);
   if (h > game.heat) G.audio.sfx('heat');
@@ -654,7 +657,7 @@ const manageCars = () => {
   }
 };
 // a police car the AI drives, on patrol in traffic or in a chase
-const isPolice = c => c.type === 'police' && !!c.ai && c.driver !== 'player';
+const isPolice = c => c.type === 'police' && !!c.ai && c.driver !== 'player' && !c.story;
 const managePolice = (dt) => {
   const p = G.player, px = p.car ? p.car.x : p.x, pz = p.car ? p.car.z : p.z;
   // while you're wanted, every police car nearby switches its lights on and joins the chase
@@ -710,7 +713,7 @@ const respawn = () => {
 };
 
 // ---------- save ----------
-const saveData = () => ({ ...G.body.save(), money: game.money, jobsDone: game.jobsDone, xp: game.xp, up: game.up, owned: game.owned, outfits: game.outfits, outfit: game.outfit, personal: game.personal, done: game.done, arcade: game.arcade, ...G.weapon.save(), hour: G.tod.hour, day: G.tod.day });
+const saveData = () => ({ ...G.body.save(), story: game.story || 0, money: game.money, jobsDone: game.jobsDone, xp: game.xp, up: game.up, owned: game.owned, outfits: game.outfits, outfit: game.outfit, personal: game.personal, done: game.done, arcade: game.arcade, ...G.weapon.save(), hour: G.tod.hour, day: G.tod.day });
 const save = () => { try { localStorage.setItem('sunset-hustle', JSON.stringify(saveData())); } catch (e) {} };
 const load = (data) => {
   let d = data && data.money != null ? data : null;
@@ -719,7 +722,7 @@ const load = (data) => {
     game.money = d.money || 0; game.jobsDone = d.jobsDone || 0; game.xp = d.xp || 0;
     for (const k of ['up', 'owned', 'outfits', 'personal', 'done', 'arcade']) if (d[k]) game[k] = d[k];
     G.weapon.load(d); G.body.load(d);
-    game.outfit = d.outfit || 0; if (d.hour != null) { G.tod.hour = d.hour; G.tod.day = d.day || 1; G.tod.apply(true); }
+    game.outfit = d.outfit || 0; game.story = d.story || 0; if (d.hour != null) { G.tod.hour = d.hour; G.tod.day = d.day || 1; G.tod.apply(true); }
   }
   A.dress(G.player.m, G.shops.OUTFITS[game.outfit] || G.shops.OUTFITS[0]);
   showJobs();
@@ -969,8 +972,8 @@ const step = (dt) => {
     // the player's car is tougher than the cars it hits; a big enough hit sets a car on fire
     const mine0 = a.driver === 'player' || b.driver === 'player';
     for (const c of [a, b]) {
-      V.damage(c, (imp - 2.5) * (c.driver === 'player' ? 1.25 : c.racer ? 1 : 3.2));
-      if (c.driver !== 'player' && imp > 26 && !(c.racer && !mine0) && c.type !== 'armored' && !c.dead) { c.health = 0; if (!c.burn) c.burn = 0.001; }
+      V.damage(c, (imp - 2.5) * (c.driver === 'player' ? 1.25 : c.racer ? 1 : c.story ? 1.6 : 3.2));
+      if (c.driver !== 'player' && imp > 26 && !(c.racer && !mine0) && !c.story && c.type !== 'armored' && !c.dead) { c.health = 0; if (!c.burn) c.burn = 0.001; }
     }
     if (nx != null) { V.crumple(a, nx, nz, imp); V.crumple(b, -nx, -nz, imp); if (imp > 6) crashFx(hx, hz, a.driver === 'player' ? b : a, imp); }
     const mine = a.driver === 'player' ? b : b.driver === 'player' ? a : null;
@@ -979,7 +982,7 @@ const step = (dt) => {
   };
   for (let i = 0; i < V.list.length; i++) for (let j = i + 1; j < V.list.length; j++) V.collidePair(V.list[i], V.list[j], pairHit);
   // wrecked-out cars: the driver gives up and runs for it
-  for (const c of V.list) if (c.ai && !c.dead && c.health < 25 && c !== p.car && c.type !== 'armored') {
+  for (const c of V.list) if (c.ai && !c.dead && c.health < 25 && c !== p.car && c.type !== 'armored' && !c.story) {
     const cop = c.ai.cop; c.ai = null; c.siren = false; c.npc = false; c.parked = true;
     const s = A.spawnPed(c.x + Math.cos(c.h) * 2.2, c.z - Math.sin(c.h) * 2.2, { cop: false }); s.flee = 8; s.fx = c.x; s.fz = c.z;
     if (cop) toast('Cruiser disabled');
@@ -1019,7 +1022,7 @@ const step = (dt) => {
     gpsT = 0.3;
     const px = p.car ? p.car.x : p.x, pz = p.car ? p.car.z : p.z, way = G.gps.way;
     if (way && G.d2(px, pz, way.x, way.z) < 144) { clearWay(); toast('You have arrived'); G.audio.sfx('cash'); }
-    const tg = G.gps.pick(game.job || (game.race && game.race.m && { dest: game.race.m, name: 'Street race start' }) || (starter.m && { dest: starter.m, name: STARTERS[starter.i].title }), G.crime.loot, G.crime.stashes(), px, pz);
+    const tg = G.gps.pick(game.job || (game.race && game.race.m && { dest: game.race.m, name: 'Street race start' }) || (starter.m && { dest: starter.m, name: STARTERS[starter.i].title }) || (G.story && G.story.contact()), G.crime.loot, G.crime.stashes(), px, pz);
     G.gps.route = tg ? G.gps.plan(px, pz, tg.x, tg.z) : null;
     const el = $('gps');
     if (tg) { el.style.display = 'flex'; el.innerHTML = ''; const b = document.createElement('b'), s = document.createElement('span'); b.textContent = 'GPS'; b.style.width = 'auto'; b.style.padding = '0 6px'; b.style.borderRadius = '999px'; s.textContent = tg.name; el.append(b, G.gps.fmt(G.gps.length(G.gps.route)) + ' · ', s); }
@@ -1048,6 +1051,7 @@ const step = (dt) => {
   $('hint').style.setProperty('--p', Math.min(1, holdT / HOLD).toFixed(3));
   updateRace(dt);
   updateJob(dt);
+  { const sh = G.story ? G.story.tick() : ''; if (sh && !hint) { $('hint').innerHTML = sh; $('hint').style.display = 'block'; } }
   if (!game.job && !game.race) $('obj').style.display = 'none';
   managePolice(dt);
   if ((fpsN & 15) === 0) manageCars();
@@ -1085,6 +1089,7 @@ const frame = (now) => {
   let dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (G.arcade.open) G.pressed = {};
   else if (G.shops.open) { if (G.hit('Escape', 'KeyE', 'KeyP')) G.shops.back(); for (const k in G.pressed) if (G.pressed[k]) G.shops.key(k); }
+  else if (G.story && G.story.talking && !game.paused) { if (G.hit('Space', 'Enter', 'KeyE', 'KeyF')) G.story.next(); else if (G.hit('KeyP', 'Escape')) togglePause(); G.keys = {}; G.pressed = {}; }
   else if (G.hit('KeyP', 'Escape') && game.started) togglePause();
   if (!game.paused) {
     // fixed sub-steps for stable physics

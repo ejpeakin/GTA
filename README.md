@@ -7,6 +7,7 @@ day and night cycle. East of the city, Palmera Bay Airport has a glass terminal 
 Walk off the beach or the sea wall to swim, but don't go out too far: sharks hunt in the deep water.
 Keep yourself fed, watered and rested: empty hunger, thirst or energy bars eat away your health. Get run over, blown up or bitten and you may break a leg, bleed or be concussed until a doctor at Mercy General treats you, and hospital bills are steep.
 Swimming, driving, arcade games and finished jobs earn XP; reach level 3 and Marisol texts you a new mission, Deep Dive.
+Play the story too: seven chapters about Victor Crane, the crooked businessman buying up Palmera Bay, and Sergeant Hollis, the cop on his payroll. Each chapter starts at a gold marker, and later ones unlock as you level up.
 
 Plain JavaScript and [three.js](https://threejs.org) (r128, loaded from cdnjs). There is no
 build step.
@@ -54,6 +55,7 @@ Progress saves automatically in the browser.
 | `js/world.js` | City layout, districts, buildings, roads, palms and lamps, and the airport's layout east of the city |
 | `js/airport.js` | How the airport looks: terminal, jet bridges, airliners, tower, hangar, fire station, fuel farm, radar, lights |
 | `js/body.js` | Hunger, thirst and sleep, injuries, hospital bills and napping |
+| `js/campaign.js` | The story: chapters, conversations and mission steps |
 | `js/game.js` | Main loop, player, police, jobs, phone, XP and levels, map and saving |
 | `js/vehicles.js`, `js/actors.js` | Cars and driving, traffic, pedestrians and police |
 | `js/shops.js`, `js/arcade.js`, `js/palace.js`, `js/boutique.js`, `js/showroom.js` | Shops with checkout, the arcade games, the walk-in Pixel Palace with Power Punch, the walk-in Threads clothing store, and the Sunset Motors showroom |
