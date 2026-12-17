@@ -50,7 +50,7 @@ Progress saves automatically in the browser.
 | `js/world.js` | City layout, districts, buildings, roads, palms and lamps |
 | `js/game.js` | Main loop, player, police, jobs, phone, map and saving |
 | `js/vehicles.js`, `js/actors.js` | Cars and driving, pedestrians and police |
-| `js/shops.js`, `js/arcade.js`, `js/palace.js` | Shops with checkout, the arcade games, and the walk-in Pixel Palace with Power Punch |
+| `js/shops.js`, `js/arcade.js`, `js/palace.js`, `js/boutique.js` | Shops with checkout, the arcade games, the walk-in Pixel Palace with Power Punch, and the walk-in Threads clothing store |
 | `js/crime.js`, `js/weapons.js`, `js/gps.js`, `js/time.js` | Robberies, the gun, GPS routes, day and night |
 | `js/citykit.js`, `js/npcs.js`, `js/bus.js`, `js/rusty.js`, `js/policecar.js`, `js/wharf.js`, `js/bren.js`, `js/palm.js` | 3D model data |
 | `img/` | Model textures |
