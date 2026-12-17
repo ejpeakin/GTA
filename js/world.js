@@ -321,6 +321,29 @@ const kiosk = (x, z) => { addBuilding(x - 2.6, z - 2, x + 2.6, z + 2, 3.2, 'offi
   addPlace({ type: 'food', name: 'Taco Loco', price: 6000, income: 500 }, x, z + 4.2);
   W.trees = W.trees.filter(t => G.d2(t.x, t.z, x, z) > 30); W.palms = W.palms.filter(t => G.d2(t.x, t.z, x, z) > 30); };
 { const pk = W.blocks.find(b => b.bi === 2 && b.bj === 5); kiosk((pk.x0 + pk.x1) / 2 + 12, pk.lot.z1 - 7); kiosk(SIZE * 0.42, SIZE + ROAD / 2 + 16); }
+// ---------- the beach: boardwalks, lifeguard towers, a volleyball court, umbrellas with towels and loungers ----------
+// Only where things stand and what you bump into lives here; js/beach.js builds how they look.
+{
+  const br = G.rng(4242), z0 = SIZE + ROAD / 2 + 5, BE = W.beach = { z0, z1: B.z1, walks: [], towers: [], spots: [], rocks: [], castles: [], boards: [] };
+  const kx = SIZE * 0.42, clear = (x, z, r) => G.d2(x, z, kx, z0 + 11) > 144 && W.palms.every(t => G.d2(x, z, t.x, t.z) > r * r);
+  const post = (x, z, r) => W.circles.push({ x, z, r });
+  for (const x of [60, 200, 380, 520, 660, 800]) { BE.walks.push({ x, z1: z0 + 28 }); post(x + 2.6, z0 + 27, 0.15); post(x - 2.6, z0 + 5, 0.35); }
+  for (const x of [130, 450, 750]) {
+    const z = B.z1 - 22; BE.towers.push({ x, z }); W.solids.push({ x0: x - 1.6, z0: z - 1.6, x1: x + 1.6, z1: z + 1.6, h: 4.6 });
+    for (let k = 0; k < 3; k++) { BE.boards.push({ x: x + 4.2, z: z - 1.2 + k * 1.2, c: k }); post(x + 4.2, z - 1.2 + k * 1.2, 0.3); }
+  }
+  BE.court = { x: 590, z: z0 + 28 }; post(590, z0 + 24, 0.15); post(590, z0 + 32, 0.15);
+  const near = (x, z) => BE.walks.some(w => Math.abs(x - w.x) < 6 && z < w.z1 + 3) || BE.towers.some(t => G.d2(x, z, t.x, t.z) < 100) || (Math.abs(x - 590) < 12 && Math.abs(z - BE.court.z) < 8);
+  for (let x = -14; x < 840; x += 8 + br() * 8) {
+    const z = z0 + 16 + br() * 30, kind = br();
+    if (near(x, z) || !clear(x, z, 3.5)) continue;
+    const spot = { x, z, c: Math.floor(br() * 5), kind: kind < 0.45 ? 'towels' : kind < 0.8 ? 'loungers' : 'cooler', ball: br() < 0.25 };
+    BE.spots.push(spot); post(x, z, 0.15);
+    if (spot.kind === 'loungers') for (const dx of [-1.1, 1.1]) W.solids.push({ x0: x + dx - 0.35, z0: z + 0.4, x1: x + dx + 0.35, z1: z + 2.4, h: 0.8 });
+  }
+  for (const [cx, n] of [[-22, 9], [850, 6]]) for (let k = 0; k < n; k++) { const r = { x: cx + (br() - 0.5) * 16, z: z0 + 18 + br() * 38, r: 0.7 + br() * 1.4, a: br() * 6 }; BE.rocks.push(r); post(r.x, r.z, r.r * 0.9); }
+  for (const x of [240, 505, 690]) BE.castles.push({ x, z: B.z1 - 6 });
+}
 for (const t of W.trees) W.circles.push({ x: t.x, z: t.z, r: 0.5 });
 for (const t of W.palms) W.circles.push({ x: t.x, z: t.z, r: 0.4 });
 for (const l of W.lamps) W.circles.push({ x: l.x, z: l.z, r: 0.25 });
@@ -434,9 +457,10 @@ W.build = (scene) => {
   sea.rotation.x = -Math.PI / 2; sea.position.set(SIZE / 2, W.SEA_Y, SIZE / 2); sea.receiveShadow = true; sea.renderOrder = 1; scene.add(sea); W.sea = sea;
   const bed = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshLambertMaterial({ color: 0x15414d }));
   bed.rotation.x = -Math.PI / 2; bed.position.set(SIZE / 2, W.FLOOR, SIZE / 2); scene.add(bed);
+  // wet sand slopes down under the water
   { const run = (0.13 - W.FLOOR) / 0.25, g = new THREE.BufferGeometry(), y0 = 0.13, y1 = W.FLOOR, z0 = B.z1, z1 = B.z1 + run;
     g.setAttribute('position', new THREE.Float32BufferAttribute([B.x0, y0, z0, B.x0, y1, z1, B.x1, y1, z1, B.x0, y0, z0, B.x1, y1, z1, B.x1, y0, z0], 3)); g.computeVertexNormals();
-    const slope = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xd9c48f })); slope.receiveShadow = true; scene.add(slope); }
+    const slope = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x9c8558 })); slope.receiveShadow = true; scene.add(slope); }
   // land base (asphalt) + beach
   const land = new THREE.Mesh(new THREE.PlaneGeometry(B.x1 - B.x0, B.z1 - B.z0), new THREE.MeshLambertMaterial({ map: asphalt }));
   land.rotation.x = -Math.PI / 2; land.position.set((B.x0 + B.x1) / 2, 0, (B.z0 + B.z1) / 2); land.receiveShadow = true; scene.add(land);
@@ -574,6 +598,7 @@ W.build = (scene) => {
     const rim = new THREE.Mesh(rounded(l, 1.6, 9), new THREE.MeshLambertMaterial({ color: 0xd9c9a0, side: THREE.DoubleSide })); rim.position.y = 0.29; rim.receiveShadow = true; scene.add(rim);
     const wat = new THREE.Mesh(rounded(l, 0, 8), W.waterMat); wat.position.y = 0.32; wat.receiveShadow = true; scene.add(wat);
   }
+  if (W.buildBeach) W.buildBeach(scene);
   // the parked C-17 (js/plane.js): positions in cm, normals x100, uv x4096
   if (W.airport && G.planeModel) {
     const tex = new THREE.TextureLoader().load('img/plane.jpg'); tex.flipY = false; tex.anisotropy = 4;

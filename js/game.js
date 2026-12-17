@@ -899,6 +899,7 @@ const step = (dt) => {
     if (c.dead) { c.wreckT -= dt; if (c.wreckT < 0 && c !== p.car && G.d2(c.x, c.z, p.x, p.z) > 3600) V.remove(c); }
     V.sync(c, dt);
   }
+  if (W.beachTick) W.beachTick(dt);
   A.updatePeds(dt);
   G.sea.update(dt);
   V.fx.update(dt);
