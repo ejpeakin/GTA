@@ -88,7 +88,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--deep);color:var(
 #gps{left:16px;bottom:calc(clamp(120px,22vw,190px) + 30px);display:none;align-items:center;gap:8px;padding:5px 12px 5px 8px;border-radius:999px;background:#120a1ccc;border:1px solid #b46bff88;font:700 14px Barlow,sans-serif;color:#f4ecff;text-shadow:none}
 #gps b{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#b46bff;color:#1a0b2a;font-size:12px}
 #gps span{color:#d8b8ff;font-weight:600}
-#maphint{position:absolute;left:50%;bottom:-2px;transform:translate(-50%,100%);font:600 14px Barlow,sans-serif;color:#fff;background:#000a;padding:6px 14px;border-radius:999px;white-space:nowrap}
+#maphint{font:600 14px Barlow,sans-serif;color:#fff;background:#000a;padding:6px 14px;border-radius:999px;white-space:nowrap}
 #phone{position:fixed;left:16px;top:16px;width:min(320px,calc(100vw - 32px));background:#10151bf2;color:#f2efe9;border-radius:18px;padding:12px 14px 10px;box-shadow:0 14px 40px #000a;border:1px solid #ffffff1f;transform:translateX(calc(-100% - 30px));transition:transform .45s cubic-bezier(.2,.8,.2,1);z-index:5;font-family:Barlow,sans-serif;display:grid;gap:9px}
 #phone.on{transform:none}
 body.intitle #phone{display:none}
@@ -164,8 +164,9 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 #pause{background:#082a33cc;display:none}
 #pause .card{display:grid;gap:14px;justify-items:center}
 #gfxbtn2{font:700 14px Barlow,sans-serif;letter-spacing:.08em;padding:8px 18px;min-height:36px;background:#ffffff22;box-shadow:none}
-#bigmap{position:fixed;inset:5vh 5vw;display:none;place-items:center;pointer-events:none}
-#bigmap canvas{pointer-events:auto;cursor:crosshair;max-width:100%;max-height:100%;aspect-ratio:1;border-radius:14px;border:4px solid #000a;box-shadow:0 10px 40px #000a}
+#bigmap{position:fixed;inset:0;display:none;place-content:center;justify-items:center;gap:10px;pointer-events:none;background:#0008}
+/* sized to fit the screen whole, with room for the hint under it */
+#bigmap canvas{pointer-events:auto;cursor:crosshair;width:min(94vw,calc((100vh - 70px) * 1.25));height:auto;max-height:calc(100vh - 70px);border-radius:14px;border:4px solid #000a;box-shadow:0 10px 40px #000a}
 #touch{position:fixed;inset:0;display:none;pointer-events:none}
 #touch .tb{position:absolute;pointer-events:auto;width:64px;height:64px;border-radius:50%;background:#0008;border:2px solid #fff6;color:#fff;font:14px Bungee,Impact,sans-serif;display:grid;place-items:center}
 #stick{position:absolute;left:20px;bottom:calc(clamp(120px,22vw,190px) + 40px);width:130px;height:130px;border-radius:50%;background:#0005;border:2px solid #fff4;pointer-events:auto}
@@ -202,7 +203,7 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 <div class="hud bung" id="spd">0<small>mph</small></div>
 <div class="hud bung" id="ammo" style="display:none">0<small>Bren</small></div>
 <div class="hud" id="radio"></div>
-<div id="bigmap"><canvas id="bigc" width="900" height="900"></canvas><div id="maphint">Click the map to set a GPS waypoint · click it again to clear · M to close</div></div>
+<div id="bigmap"><canvas id="bigc" width="1600" height="1250"></canvas><div id="maphint">Click the map to set a GPS waypoint · click it again to clear · M to close</div></div>
 <div class="hud" id="gps"></div>
 <div id="phone"><div class="top"><span>Messages</span><span>now</span></div>
   <div class="row"><div class="av"></div><div><div class="who"></div><div class="bub"></div></div></div>

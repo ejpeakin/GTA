@@ -563,15 +563,66 @@ const drawMap = (g, S, scale, rotate) => {
   g.restore();
 };
 
+// ---------- the big map (M) ----------
+// W.bigMap paints the land once; on top go the GPS route, places with labels that don't overlap, cops and you
+const BIG_W = 1600;
+const bigK = () => BIG_W / W.bigT.w * W.bigT.sc;   // canvas pixels per metre
+const drawBig = () => {
+  if (!W.bigMapCanvas) { W.bigMap(); bigc.canvas.width = BIG_W; bigc.canvas.height = Math.round(BIG_W * W.bigT.h / W.bigT.w); }
+  const T = W.bigT, g = bigc, cw = g.canvas.width, ch = g.canvas.height, k = bigK(), p = G.player;
+  const P = (x, z) => [(x - T.ox) * k, (z - T.oz) * k];
+  g.clearRect(0, 0, cw, ch); g.drawImage(W.bigMapCanvas, 0, 0, cw, ch);
+  const R = G.gps.route;
+  if (R && R.length > 1) {
+    g.lineJoin = g.lineCap = 'round'; g.beginPath(); R.forEach((q, i) => { const [x, y] = P(q.x, q.z); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.strokeStyle = '#1a0b2acc'; g.lineWidth = 10; g.stroke(); g.strokeStyle = '#b46bff'; g.lineWidth = 6; g.stroke();
+  }
+  const dot = (x, z, col, r) => { const [px, py] = P(x, z); g.fillStyle = col; g.beginPath(); g.arc(px, py, r, 0, 7); g.fill(); g.strokeStyle = '#000b'; g.lineWidth = 2; g.stroke(); };
+  for (const pk of pickups) if (pk.kind === 'cash' && pk.m.visible) dot(pk.x, pk.z, '#3ccf6e', 4);
+  for (const m of markers) if (m.g.visible) dot(m.x, m.z, '#' + m.color.toString(16).padStart(6, '0'), 8);
+  const SPEC = { police: ['#2a6bff', 'Police station'], hospital: ['#ff4d6d', 'Hospital'], paint: ['#ffcf6e', 'Quick Coat Paint'], garage: ['#9fd4c6', ''] };
+  const ICON = { bank: ['#e9c46a', 'B'], store: ['#e63946', 'S'], clothes: ['#ff5d8f', 'C'], cars: ['#ff7a00', 'V'], mods: ['#1d7a6b', 'D'], food: ['#2a9d8f', 'T'], home: ['#118ab2', 'H'], biz: ['#4cc9f0', 'W'], guns: ['#55606b', 'G'], arcade: ['#7b2ff7', 'A'] };
+  const pins = [];
+  for (const [kk, [c, name]] of Object.entries(SPEC)) { const sp = W.specials[kk]; if (sp) pins.push({ x: sp.x, z: sp.z, c, l: '+', name }); }
+  for (const pl of W.places) if (!pl.noMap) { const [c, l] = ICON[pl.type]; pins.push({ x: pl.x, z: pl.z, c, l, name: pl.name }); }
+  // pins first, then each label in the first free spot around its pin (right, left, below, above), else left out
+  const taken = [];
+  for (const q of pins) { const [px, py] = P(q.x, q.z); q.px = px; q.py = py; taken.push([px - 12, py - 12, px + 12, py + 12]); }
+  for (const q of pins) { g.fillStyle = q.c; g.beginPath(); g.arc(q.px, q.py, 11, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.stroke(); g.fillStyle = '#fff'; g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(q.l, q.px, q.py + 0.5); }
+  g.font = '700 17px Barlow, sans-serif'; g.textBaseline = 'middle';
+  const hit = (a) => taken.some(b => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]);
+  for (const q of pins) {
+    if (!q.name) continue;
+    const tw = g.measureText(q.name).width, th = 20;
+    const spots = [[q.px + 16, q.py - th / 2, 'left'], [q.px - 16 - tw, q.py - th / 2, 'left'], [q.px - tw / 2, q.py + 14, 'left'], [q.px - tw / 2, q.py - 14 - th, 'left']];
+    for (const [lx, ly] of spots) {
+      const box = [lx - 3, ly, lx + tw + 3, ly + th];
+      if (box[0] < 2 || box[2] > cw - 2 || box[1] < 2 || box[3] > ch - 2 || hit(box)) continue;
+      taken.push(box); g.textAlign = 'left'; g.lineWidth = 4; g.strokeStyle = '#000c'; g.strokeText(q.name, lx, ly + th / 2); g.fillStyle = '#fff'; g.fillText(q.name, lx, ly + th / 2); break;
+    }
+  }
+  if (G.gps.way) { const [x, y] = P(G.gps.way.x, G.gps.way.z); g.fillStyle = '#b46bff'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 10, 0, 7); g.fill(); g.stroke(); }
+  if (G.crime.truck) { const c = G.crime.truck; dot(c.x, c.z, '#ffd23f', 7); }
+  if (G.shops.mine && V.list.includes(G.shops.mine)) dot(G.shops.mine.x, G.shops.mine.z, '#7fd1ff', 6);
+  for (const c of V.list) if (c.ai && c.ai.cop) dot(c.x, c.z, Math.sin(G.time * 10) > 0 ? '#ff2a2a' : '#2a6bff', 6);
+  // you: a white arrow in a soft halo
+  const [ax, ay] = P(p.car ? p.car.x : p.x, p.car ? p.car.z : p.z);
+  g.save(); g.translate(ax, ay); g.fillStyle = '#ffffff40'; g.beginPath(); g.arc(0, 0, 22, 0, 7); g.fill(); g.rotate(-(p.car ? p.car.h : p.h));
+  g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, 14); g.lineTo(10, -10); g.lineTo(0, -3); g.lineTo(-10, -10); g.closePath(); g.fill(); g.stroke(); g.restore();
+  // a compass in the corner
+  g.save(); g.translate(cw - 44, 44); g.fillStyle = '#000a'; g.beginPath(); g.arc(0, 0, 26, 0, 7); g.fill(); g.fillStyle = '#ff5d4a'; g.beginPath(); g.moveTo(0, -20); g.lineTo(7, 2); g.lineTo(-7, 2); g.closePath(); g.fill();
+  g.fillStyle = '#fff'; g.font = 'bold 15px sans-serif'; g.textAlign = 'center'; g.fillText('N', 0, 13); g.restore();
+};
+
 // ---------- GPS waypoint: click the big map ----------
 let gpsT = 0, wayMarker = null;
 const clearWay = () => { G.gps.way = null; rmMarker(wayMarker); wayMarker = null; gpsT = 0; };
 bigc.canvas.addEventListener('click', e => {
-  const r = bigc.canvas.getBoundingClientRect(), T = W.mapT;
-  const cx = (e.clientX - r.left) / r.width * 900, cy = (e.clientY - r.top) / r.height * 900;
-  const mx = (cx - 450) / 0.88 + T.S / 2, my = (cy - 450) / 0.88 + T.S / 2;
-  let x = mx / T.sc + T.ox, z = my / T.sc + T.oz, name = 'Waypoint';
-  const near = (ax, az) => Math.hypot(ax - x, az - z) * T.sc * 0.88 < 22; // within ~22 map pixels
+  if (!W.bigT) return;
+  const r = bigc.canvas.getBoundingClientRect(), T = W.bigT, k = bigK();
+  const cx = (e.clientX - r.left) / r.width * bigc.canvas.width, cy = (e.clientY - r.top) / r.height * bigc.canvas.height;
+  let x = cx / k + T.ox, z = cy / k + T.oz, name = 'Waypoint';
+  const near = (ax, az) => Math.hypot(ax - x, az - z) * k < 26; // within ~26 map pixels
   if (G.gps.way && near(G.gps.way.x, G.gps.way.z)) { clearWay(); toast('Waypoint cleared'); return; }
   for (const pl of W.places) if (!pl.noMap && near(pl.x, pl.z)) { x = pl.x; z = pl.z; name = pl.name; break; }
   for (const k of ['garage', 'hospital', 'police', 'paint']) { const s = W.specials[k]; if (s && near(s.x, s.z)) { x = s.x; z = s.z; name = { garage: "Dex's Garage", hospital: 'Hospital', police: 'Police station', paint: 'Quick Coat Paint' }[k]; } }
@@ -755,7 +806,7 @@ const step = (dt) => {
   }
   if (game.areaT > 0) { game.areaT -= dt; if (game.areaT <= 0) $('area').style.opacity = 0; }
   drawMap(mini, 380, 1.6, true);
-  if ($('bigmap').style.display === 'grid') drawMap(bigc, 900, 0.88, false);
+  if ($('bigmap').style.display === 'grid') drawBig();
 };
 const frame = (now) => {
   requestAnimationFrame(frame);
