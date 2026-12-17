@@ -155,6 +155,7 @@ S.near = () => {
     const r = pl.type === 'mods' ? 6 : pl.r + 1;
     if (G.d2(px, pz, pl.x, pl.z) > r * r) continue;
     if (p.car && pl.type !== 'mods' && pl.type !== 'biz') continue;
+    if (pl.type === 'mods' && (!p.car || (G.game.job && G.game.job.def.kind === 'collect'))) continue; // tuning needs a car; and a car for a Dex job is a delivery
     return pl;
   }
   return null;

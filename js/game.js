@@ -276,8 +276,11 @@ const updateJob = (dt) => {
     if (!car && j.stage > 0) endJob(false, 'You ditched the crew.');
   } else if (d.kind === 'collect') {
     const fits = car && (d.want ? car.type === d.want : !car.mine);
-    objective(`Bring ${d.want ? 'a <b>Viento GT</b>' : 'any <b>car</b> (not your own)'} to Dex's Garage${fits ? ` · condition ${Math.round(car.health)}%` : ''}`);
-    if (at(j.dest) && fits) { endJob(true, 'Nice wheels'); car.driver = null; G.player.car = null; exitCar(car, true); V.remove(car); }
+    // anywhere in the yard in front of the garage counts, not just the middle of the marker
+    const there = car && G.d2(px, pz, j.dest.x, j.dest.z) < 9 * 9;
+    const why = there && !fits ? (d.want ? `Dex wants a <b>Viento GT</b>, not a ${car.d.name}` : 'Dex won\'t take <b>your own car</b>. Bring him a different one') : '';
+    objective(why || `Bring ${d.want ? 'a <b>Viento GT</b>' : 'any <b>car</b> (not your own)'} to Dex's Garage${fits ? ` · condition ${Math.round(car.health)}%` : ''}`);
+    if (there && fits) { endJob(true, 'Nice wheels'); car.driver = null; G.player.car = null; exitCar(car, true); V.remove(car); }
   } else if (d.kind === 'race') {
     objective(`Checkpoint <b>${j.stage + 1} / ${j.cps.length}</b>`);
     if (at(j.dest)) {
@@ -577,7 +580,7 @@ bigc.canvas.addEventListener('click', e => {
 });
 
 // ---------- main loop ----------
-let gfxFrames = 0, last = performance.now(), fpsAcc = 0, fpsN = 0, lowCheck = 0, hintT = 0, holdT = 0, holdLock = false;
+let gfxFrames = 0, last = performance.now(), fpsAcc = 0, fpsN = 0, lowCheck = 0, hintT = 0, holdT = 0, holdLock = false, tapT = 0;
 const HOLD = 0.6, HOLDK = '<span class="hold"><svg viewBox="0 0 34 34"><circle class="bg" cx="17" cy="17" r="14"/><circle class="fg" cx="17" cy="17" r="14"/></svg><b>E</b></span>';
 const step = (dt) => {
   G.time += dt;
@@ -592,13 +595,15 @@ const step = (dt) => {
     // jobs, shops and robberies: hold E while the ring fills. Cars: a quick tap
     const mc = G.palace.near(), pl = mc ? null : G.shops.near(), eDown = G.down('KeyE', 'KeyF');
     const act = mc ? () => G.palace.use(mc) : (pl && !G.crime.job) ? () => G.shops.openPlace(pl) : null;
+    const carTap = () => { if (p.car) { if (V.speed(p.car) < 5) exitCar(p.car); } else if (p.down <= 0) enterCar(); };
     if (act) {
+      // by a shop a hold opens it, and a quick tap still gets you in or out of a car
       G.hit('KeyE', 'KeyF');
-      if (eDown && !holdLock) { holdT += dt; if (holdT >= HOLD) { holdT = 0; holdLock = true; act(); } }
-      else if (!eDown) { holdT = Math.max(0, holdT - dt * 3); holdLock = false; }
+      if (eDown && !holdLock) { holdT += dt; tapT += dt; if (holdT >= HOLD) { holdT = 0; tapT = 0; holdLock = true; act(); } }
+      else if (!eDown) { if (tapT > 0 && tapT < 0.25) carTap(); tapT = 0; holdT = Math.max(0, holdT - dt * 3); holdLock = false; }
     } else {
-      holdT = 0;
-      if (G.hit('KeyE', 'KeyF') && !holdLock) { if (p.car) { if (V.speed(p.car) < 5) exitCar(p.car); } else if (p.down <= 0) enterCar(); }
+      holdT = 0; tapT = 0;
+      if (G.hit('KeyE', 'KeyF') && !holdLock) carTap();
       if (!eDown) holdLock = false;
     }
   }
