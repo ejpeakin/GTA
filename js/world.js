@@ -321,11 +321,35 @@ const kiosk = (x, z) => { addBuilding(x - 2.6, z - 2, x + 2.6, z + 2, 3.2, 'offi
   addPlace({ type: 'food', name: 'Taco Loco', price: 6000, income: 500 }, x, z + 4.2);
   W.trees = W.trees.filter(t => G.d2(t.x, t.z, x, z) > 30); W.palms = W.palms.filter(t => G.d2(t.x, t.z, x, z) > 30); };
 { const pk = W.blocks.find(b => b.bi === 2 && b.bj === 5); kiosk((pk.x0 + pk.x1) / 2 + 12, pk.lot.z1 - 7); kiosk(SIZE * 0.42, SIZE + ROAD / 2 + 16); }
+// ---------- the beach: boardwalks, lifeguard towers, a volleyball court, umbrellas with towels and loungers ----------
+// Only where things stand and what you bump into lives here; js/beach.js builds how they look.
+{
+  const br = G.rng(4242), z0 = SIZE + ROAD / 2 + 5, BE = W.beach = { z0, z1: B.z1, walks: [], towers: [], spots: [], rocks: [], castles: [], boards: [] };
+  const kx = SIZE * 0.42, clear = (x, z, r) => G.d2(x, z, kx, z0 + 11) > 144 && W.palms.every(t => G.d2(x, z, t.x, t.z) > r * r);
+  const post = (x, z, r) => W.circles.push({ x, z, r });
+  for (const x of [60, 200, 380, 520, 660, 800]) { BE.walks.push({ x, z1: z0 + 28 }); post(x + 2.6, z0 + 27, 0.15); post(x - 2.6, z0 + 5, 0.35); }
+  for (const x of [130, 450, 750]) {
+    const z = B.z1 - 22; BE.towers.push({ x, z }); W.solids.push({ x0: x - 1.6, z0: z - 1.6, x1: x + 1.6, z1: z + 1.6, h: 4.6 });
+    for (let k = 0; k < 3; k++) { BE.boards.push({ x: x + 4.2, z: z - 1.2 + k * 1.2, c: k }); post(x + 4.2, z - 1.2 + k * 1.2, 0.3); }
+  }
+  BE.court = { x: 590, z: z0 + 28 }; post(590, z0 + 24, 0.15); post(590, z0 + 32, 0.15);
+  const near = (x, z) => BE.walks.some(w => Math.abs(x - w.x) < 6 && z < w.z1 + 3) || BE.towers.some(t => G.d2(x, z, t.x, t.z) < 100) || (Math.abs(x - 590) < 12 && Math.abs(z - BE.court.z) < 8);
+  for (let x = -14; x < 840; x += 8 + br() * 8) {
+    const z = z0 + 16 + br() * 30, kind = br();
+    if (near(x, z) || !clear(x, z, 3.5)) continue;
+    const spot = { x, z, c: Math.floor(br() * 5), kind: kind < 0.45 ? 'towels' : kind < 0.8 ? 'loungers' : 'cooler', ball: br() < 0.25 };
+    BE.spots.push(spot); post(x, z, 0.15);
+    if (spot.kind === 'loungers') for (const dx of [-1.1, 1.1]) W.solids.push({ x0: x + dx - 0.35, z0: z + 0.4, x1: x + dx + 0.35, z1: z + 2.4, h: 0.8 });
+  }
+  for (const [cx, n] of [[-22, 9], [850, 6]]) for (let k = 0; k < n; k++) { const r = { x: cx + (br() - 0.5) * 16, z: z0 + 18 + br() * 38, r: 0.7 + br() * 1.4, a: br() * 6 }; BE.rocks.push(r); post(r.x, r.z, r.r * 0.9); }
+  for (const x of [240, 505, 690]) BE.castles.push({ x, z: B.z1 - 6 });
+}
 for (const t of W.trees) W.circles.push({ x: t.x, z: t.z, r: 0.5 });
 for (const t of W.palms) W.circles.push({ x: t.x, z: t.z, r: 0.4 });
 for (const l of W.lamps) W.circles.push({ x: l.x, z: l.z, r: 0.25 });
 
-// ---------- Palmera Bay Airport, east of the city: terminal, tower, hangar, apron with a parked C-17, runway ----------
+// ---------- Palmera Bay Airport, east of the city: terminal with jet bridges, tower, hangar, fire station, fuel farm, runway ----------
+// Only the layout and what you bump into live here; js/airport.js builds how it all looks.
 {
   const ax = SIZE + 40; // west edge of the apron
   const AP = W.airport = {
@@ -334,16 +358,60 @@ for (const l of W.lamps) W.circles.push({ x: l.x, z: l.z, r: 0.25 });
     taxi: { x0: ax + 130, z0: 380, x1: SIZE + 200, z1: 400 },
     run: { x0: SIZE + 200, z0: 30, x1: SIZE + 245, z1: 650 },
     plane: { x: ax + 78, z: 300, h: 0 },
+    // landside: a road up the west side to the drop-off curb in front of the terminal, and the car park
+    roads: [{ x0: ax - 28, z0: 128, x1: ax - 14, z1: 300 }, { x0: ax - 28, z0: 128, x1: ax + 124, z1: 146 }],
+    curb: { x0: ax + 8, z0: 146, x1: ax + 122, z1: 160 },
+    lot: { x0: ax + 6, z0: 62, x1: ax + 124, z1: 124 },
+    term: { x0: ax + 8, z0: 160, x1: ax + 122, z1: 196 },
+    gates: [{ x: ax + 32, n: 1 }, { x: ax + 96, n: 2 }],          // jet bridges; an airliner parked at each
+    tower: { x: ax - 7, z: 236 },        // between the landside road and the apron
+    hangar: { x0: ax + 18, z0: 480, x1: ax + 98, z1: 540 },
+    fire: { x0: ax + 134, z0: 412, x1: ax + 158, z1: 436 },
+    tanks: [{ x: ax - 15, z: 426 }, { x: ax - 15, z: 444 }, { x: ax - 15, z: 462 }],
+    radar: { x: SIZE + 263, z: 560 }, sock: { x: SIZE + 262, z: 330 },
+    masts: [[ax + 4, 204], [ax + 126, 204], [ax + 4, 466], [ax + 126, 466], [ax + 4, 335], [ax + 126, 335]],
   };
-  addBuilding(ax + 18, 165, ax + 118, 195, 14, 'glass', '#e8f1f4');                    // terminal
-  sign('PALMERA BAY AIRPORT', ax + 68, 11, 195.06, 40, '#1d4e89', '#ffffff', 3.2);
-  addBuilding(ax + 2, 236, ax + 12, 246, 28, 'office', '#f3eee3');                      // control tower
-  addBuilding(ax, 234, ax + 14, 248, 33, 'glass', '#cfe4ef', { y0: 28 });
-  addBuilding(ax + 18, 480, ax + 98, 540, 18, 'shed', '#dcdcdc');                       // hangar
-  sign('HANGAR 1', ax + 58, 14, 479.94, 18, '#f2c230', '#1b1b1b', 2.6, Math.PI);
-  // the plane's footprint at walking height (fuselage, belly pods, the four low engines), in its own frame: nose toward +z
+  // the terminal: glass front on the apron, the name on the city side over the drop-off
+  addBuilding(AP.term.x0, AP.term.z0, AP.term.x1, AP.term.z1, 14, 'glass', '#e8f1f4', { own: true });
+  sign('PALMERA BAY AIRPORT', (AP.term.x0 + AP.term.x1) / 2, 10.6, AP.term.z0 - 0.06, 44, '#1d4e89', '#ffffff', 3.4, Math.PI);
+  sign('PALMERA BAY', (AP.term.x0 + AP.term.x1) / 2, 11.2, AP.term.z1 + 0.06, 26, '#1d4e89', '#ffffff', 2.8);
+  for (const g of AP.gates) sign('GATE ' + g.n, g.x + 9, 9.2, AP.term.z1 + 0.07, 9, '#f2c230', '#1b1b1b', 1.7);
+  // the drop-off canopy's posts, and the posts holding up the roof's overhang over the apron
+  for (let x = AP.curb.x0 + 4; x < AP.curb.x1; x += 12) W.circles.push({ x, z: AP.curb.z0 + 1.2, r: 0.3 });
+  for (let x = AP.term.x0 + 4; x < AP.term.x1; x += 12) W.circles.push({ x, z: AP.term.z1 + 4, r: 0.35 });
+  // jet bridges stand on a rotunda post and a wheeled leg; airliners parked nose-in at each gate
+  AP.jets = [];
+  for (const g of AP.gates) {
+    const jet = { x: g.x, z: AP.term.z1 + 37, h: Math.PI }; AP.jets.push(jet);
+    W.circles.push({ x: g.x + 10, z: AP.term.z1 + 8, r: 2.2 }, { x: g.x + 5.4, z: AP.term.z1 + 18.9, r: 0.8 });
+    // fuselage, the two engines and the main gear, in the jet's frame (nose toward +z), turned to face the terminal
+    for (const [x0, z0, x1, z1] of [[-2, -19, 2, 21], [-7.2, 1, -4.8, 6], [4.8, 1, 7.2, 6]]) W.solids.push({ x0: jet.x - x1, z0: jet.z - z1, x1: jet.x - x0, z1: jet.z - z0, h: 5 });
+  }
+  const T = AP.tower; addBuilding(T.x - 6, T.z - 6, T.x + 6, T.z + 6, 6, 'office', '#e9e6df', { own: true });
+  const H = AP.hangar; addBuilding(H.x0, H.z0, H.x1, H.z1, 18, 'shed', '#c9ccd0', { own: true });
+  sign('HANGAR 1', (H.x0 + H.x1) / 2, 14.2, H.z0 - 0.06, 18, '#f2c230', '#1b1b1b', 2.6, Math.PI);
+  const F = AP.fire; addBuilding(F.x0, F.z0, F.x1, F.z1, 8, 'office', '#b23a32', { own: true });
+  sign('AIRPORT FIRE', (F.x0 + F.x1) / 2, 7.2, F.z0 - 0.06, 14, '#ffffff', '#b23a32', 1.4, Math.PI);
+  for (const t of AP.tanks) W.circles.push({ x: t.x, z: t.z, r: 6.2 });
+  W.circles.push({ x: AP.radar.x, z: AP.radar.z, r: 2.2 }, { x: AP.sock.x, z: AP.sock.z, r: 0.3 });
+  for (const [x, z] of AP.masts) W.circles.push({ x, z, r: 0.45 });
+  // the promenade palms stand back from the airport's roads
+  const onRoad = (x, z) => [AP.road, ...AP.roads].some(r => x > r.x0 - 1.5 && x < r.x1 + 1.5 && z > r.z0 - 1.5 && z < r.z1 + 1.5);
+  W.palms = W.palms.filter(t => !onRoad(t.x, t.z)); W.circles = W.circles.filter(c => !(c.r === 0.4 && onRoad(c.x, c.z)));
+  // street lamps along the landside roads and the road in from the city
+  const lamp = (x, z, r) => { W.lamps.push({ x, z, r }); W.circles.push({ x, z, r: 0.25 }); };
+  for (let z = 140; z < 292; z += 26) if (Math.abs(z - T.z) > 12) lamp(AP.roads[0].x1 + 0.8, z, -Math.PI / 2);
+  for (let x = AP.roads[1].x0 + 20; x < AP.roads[1].x1 - 4; x += 26) lamp(x, AP.roads[1].z0 - 0.8, 0);
+  // car park bays: cars park nose-in on both sides of an aisle
+  const L = AP.lot;
+  for (let x = L.x0 + 5; x < L.x1 - 4; x += 6.4) for (const [z, h] of [[L.z0 + 7, Math.PI], [L.z0 + 22, 0], [L.z0 + 40, Math.PI], [L.z0 + 55, 0]]) W.parking.push({ x, z, h, airport: true });
+  // the C-17's footprint at walking height (fuselage, belly pods, the four low engines), in its own frame: nose toward +z
   const P = AP.plane, foot = [[-3.5, -17, 3.5, 21], [-5.3, -10, 5.3, 2], [-16.3, 0, -13.4, 7.4], [13.4, 0, 16.3, 7.4], [-9.8, 5.2, -7.6, 10.1], [7.6, 5.2, 9.8, 10.1]];
   for (const [x0, z0, x1, z1] of foot) W.solids.push({ x0: P.x + x0, z0: P.z + z0, x1: P.x + x1, z1: P.z + z1, h: 6 });
+  // static ground vehicles on the apron: baggage tug and carts, a fuel truck, a stairs truck (x, z, heading, length, width)
+  AP.props = [{ k: 'tug', x: ax + 46, z: 248, h: Math.PI / 2 }, { k: 'carts', x: ax + 54, z: 248, h: Math.PI / 2 }, { k: 'fuel', x: ax + 56, z: 322, h: 0 }, { k: 'stairs', x: ax + 72, z: 318, h: Math.PI / 2 }];
+  const PROP = { tug: [3.2, 1.8], carts: [11, 1.8], fuel: [9, 2.6], stairs: [7, 2.4] };
+  for (const q of AP.props) { const [l, w] = PROP[q.k], s = Math.abs(Math.sin(q.h)) > 0.5; W.solids.push({ x0: q.x - (s ? l : w) / 2, z0: q.z - (s ? w : l) / 2, x1: q.x + (s ? l : w) / 2, z1: q.z + (s ? w : l) / 2, h: 2.5 }); }
 }
 
 // ---------- spatial grid ----------
@@ -434,9 +502,10 @@ W.build = (scene) => {
   sea.rotation.x = -Math.PI / 2; sea.position.set(SIZE / 2, W.SEA_Y, SIZE / 2); sea.receiveShadow = true; sea.renderOrder = 1; scene.add(sea); W.sea = sea;
   const bed = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshLambertMaterial({ color: 0x15414d }));
   bed.rotation.x = -Math.PI / 2; bed.position.set(SIZE / 2, W.FLOOR, SIZE / 2); scene.add(bed);
+  // wet sand slopes down under the water
   { const run = (0.13 - W.FLOOR) / 0.25, g = new THREE.BufferGeometry(), y0 = 0.13, y1 = W.FLOOR, z0 = B.z1, z1 = B.z1 + run;
     g.setAttribute('position', new THREE.Float32BufferAttribute([B.x0, y0, z0, B.x0, y1, z1, B.x1, y1, z1, B.x0, y0, z0, B.x1, y1, z1, B.x1, y0, z0], 3)); g.computeVertexNormals();
-    const slope = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xd9c48f })); slope.receiveShadow = true; scene.add(slope); }
+    const slope = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x9c8558 })); slope.receiveShadow = true; scene.add(slope); }
   // land base (asphalt) + beach
   const land = new THREE.Mesh(new THREE.PlaneGeometry(B.x1 - B.x0, B.z1 - B.z0), new THREE.MeshLambertMaterial({ map: asphalt }));
   land.rotation.x = -Math.PI / 2; land.position.set((B.x0 + B.x1) / 2, 0, (B.z0 + B.z1) / 2); land.receiveShadow = true; scene.add(land);
@@ -500,7 +569,7 @@ W.build = (scene) => {
   for (const k in facade) fac[k] = new GeoB();
   const roofC = C('#8a8f96'), tile = C('#c8664a');
   for (const b of W.buildings) {
-    if (b.kit || b.hidden) continue;
+    if (b.kit || b.hidden || b.own) continue;   // own: js/airport.js draws it
     const dims = { glass: [4, 3.8], office: [4, 3.4], house: [3.2, 3.2], shed: [5, 10], marble: [4, 5] }[b.style];
     const fo = { us: dims[0] * BAYS, vs: dims[1] * BAYS, uo: Math.floor(rnd() * BAYS) / BAYS, top: false };
     if (b.hollow) { // thin outer walls with a doorway in the middle of the front
@@ -574,6 +643,7 @@ W.build = (scene) => {
     const rim = new THREE.Mesh(rounded(l, 1.6, 9), new THREE.MeshLambertMaterial({ color: 0xd9c9a0, side: THREE.DoubleSide })); rim.position.y = 0.29; rim.receiveShadow = true; scene.add(rim);
     const wat = new THREE.Mesh(rounded(l, 0, 8), W.waterMat); wat.position.y = 0.32; wat.receiveShadow = true; scene.add(wat);
   }
+  if (W.buildBeach) W.buildBeach(scene);
   // the parked C-17 (js/plane.js): positions in cm, normals x100, uv x4096
   if (W.airport && G.planeModel) {
     const tex = new THREE.TextureLoader().load('img/plane.jpg'); tex.flipY = false; tex.anisotropy = 4;
@@ -641,6 +711,7 @@ W.build = (scene) => {
   W.lamps.forEach((l, k) => { dummy.position.set(l.x + Math.sin(l.r) * 2, 0.32, l.z + Math.cos(l.r) * 2); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); W.lampGlow.setMatrixAt(k, dummy.matrix); });
   W.lampGlow.visible = false; scene.add(W.lampGlow);
   W.lampHeads.castShadow = false;
+  if (W.buildAirport) W.buildAirport(scene);
   W.minimap();
 };
 
@@ -661,7 +732,8 @@ W.minimap = () => {
   if (AP) {
     const R = AP.run, P = AP.plane;
     g.fillStyle = '#b3b0a8'; for (const r of [AP.apron, AP.taxi]) g.fillRect(X(r.x0), Z(r.z0), (r.x1 - r.x0) * sc, (r.z1 - r.z0) * sc);
-    g.fillStyle = '#4a4e55'; for (const r of [AP.road, R]) g.fillRect(X(r.x0), Z(r.z0), (r.x1 - r.x0) * sc, (r.z1 - r.z0) * sc);
+    g.fillStyle = '#4a4e55'; for (const r of [AP.road, R, ...AP.roads, AP.lot]) g.fillRect(X(r.x0), Z(r.z0), (r.x1 - r.x0) * sc, (r.z1 - r.z0) * sc);
+    g.fillStyle = '#f4f4f4'; for (const j of AP.jets) { g.fillRect(X(j.x - 2), Z(j.z - 20), 4 * sc, 40 * sc); g.fillRect(X(j.x - 15), Z(j.z - 2), 30 * sc, 5 * sc); g.fillRect(X(j.x - 6), Z(j.z + 15), 12 * sc, 3 * sc); }
     g.fillStyle = '#ffffff'; for (let z = R.z0 + 70; z < R.z1 - 80; z += 45) g.fillRect(X((R.x0 + R.x1) / 2 - 0.8), Z(z), 1.6 * sc, 24 * sc);
     g.fillStyle = '#5b6470'; g.fillRect(X(P.x - 3.2), Z(P.z - 38), 6.4 * sc, 60 * sc); g.fillRect(X(P.x - 30), Z(P.z), 60 * sc, 6 * sc); g.fillRect(X(P.x - 9), Z(P.z - 36), 18 * sc, 4 * sc); // the plane, from above
   }
@@ -727,7 +799,7 @@ W.bigMap = () => {
   if (AP) {
     const R = AP.run, P = AP.plane;
     for (const r of [AP.apron, AP.taxi]) rect(r.x0, r.z0, r.x1, r.z1, '#b9b6ae');
-    rect(AP.road.x0, AP.road.z0, AP.road.x1, AP.road.z1, asphalt);
+    for (const r of [AP.road, ...AP.roads, AP.lot]) rect(r.x0, r.z0, r.x1, r.z1, asphalt);
     rect(R.x0 - 4, R.z0 - 4, R.x1 + 4, R.z1 + 4, '#8fae74'); rect(R.x0, R.z0, R.x1, R.z1, '#34383e');
     const rc = (R.x0 + R.x1) / 2;
     rect(R.x0 + 1, R.z0 + 1, R.x0 + 1.6, R.z1 - 1, '#f0f0ea'); rect(R.x1 - 1.6, R.z0 + 1, R.x1 - 1, R.z1 - 1, '#f0f0ea');
@@ -774,7 +846,7 @@ W.bigMap = () => {
     }
   }
   label('Sunset Beach', SIZE / 2, (bz + B.z1) / 2, 13);
-  if (AP) label('Palmera Bay Airport', (AP.apron.x0 + AP.apron.x1) / 2, AP.apron.z0 - 14, 10);
+  if (AP) label('Palmera Bay Airport', (AP.lot.x0 + AP.lot.x1) / 2, AP.lot.z0 - 10, 10);
   label('Palmera Bay', (B.x0 + B.x1) / 2, B.z0 - M / 2, 9);
   W.bigMapCanvas = cv;
 };

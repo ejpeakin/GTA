@@ -3,7 +3,7 @@
 A cartoony open-city crime game that runs in the browser, set in the sunny coastal city of
 **Palmera Bay**. Steal cars, take jobs that come in as phone texts, rob banks, dodge the
 police, shop for cars and clothes, and walk into the Pixel Palace arcade to play its cabinets and the Power Punch machine, all on a
-day and night cycle. East of the city, Palmera Bay Airport has a runway and a parked C-17 cargo plane.
+day and night cycle. East of the city, Palmera Bay Airport has a glass terminal under a wave roof with jet bridges and two Palmera Air airliners, a control tower, a hangar, a fire station, a fuel farm, a car park, a lit runway and a parked C-17 cargo plane.
 Walk off the beach or the sea wall to swim, but don't go out too far: sharks hunt in the deep water.
 Swimming, driving, arcade games and finished jobs earn XP; reach level 3 and Marisol texts you a new mission, Deep Dive.
 
@@ -50,13 +50,15 @@ Progress saves automatically in the browser.
 | --- | --- |
 | `index.html` | Page, HUD, title screen and styles |
 | `js/core.js` | Shared helpers, input, audio and radio |
-| `js/world.js` | City layout, districts, buildings, roads, palms and lamps, and the airport east of the city |
+| `js/world.js` | City layout, districts, buildings, roads, palms and lamps, and the airport's layout east of the city |
+| `js/airport.js` | How the airport looks: terminal, jet bridges, airliners, tower, hangar, fire station, fuel farm, radar, lights |
 | `js/game.js` | Main loop, player, police, jobs, phone, XP and levels, map and saving |
-| `js/vehicles.js`, `js/actors.js` | Cars and driving, traffic and police |
+| `js/vehicles.js`, `js/actors.js` | Cars and driving, traffic, pedestrians and police |
 | `js/shops.js`, `js/arcade.js`, `js/palace.js`, `js/boutique.js`, `js/showroom.js` | Shops with checkout, the arcade games, the walk-in Pixel Palace with Power Punch, the walk-in Threads clothing store, and the Sunset Motors showroom |
 | `js/crime.js`, `js/weapons.js`, `js/gps.js`, `js/time.js` | Robberies, the guns and crosshair, GPS routes, day and night |
 | `js/sea.js` | The open sea and its sharks |
-| `js/citykit.js`, `js/npcs.js`, `js/bus.js`, `js/rusty.js`, `js/policecar.js`, `js/wharf.js`, `js/bren.js`, `js/palm.js`, `js/plane.js`, `js/hero.js`, `js/heroanims.js`, `js/sharks.js` | 3D model and animation data |
+| `js/beach.js` | The beach: sand, foam, umbrellas, towels, loungers, lifeguard towers, volleyball court, boardwalks |
+| `js/citykit.js`, `js/bus.js`, `js/rusty.js`, `js/policecar.js`, `js/wharf.js`, `js/bren.js`, `js/palm.js`, `js/plane.js`, `js/hero.js`, `js/heroanims.js`, `js/sharks.js` | 3D model and animation data |
 | `img/`, `models/` | Model textures, and the gun pack loaded as it is |
 
 ## Credits
@@ -66,7 +68,6 @@ Progress saves automatically in the browser.
 - **PS1 Police Car** by zufari4 (CC BY 4.0)
 - **Old Rusty Car** by Renafox (CC BY-NC 4.0)
 - **CCity Building Set 1** by Neberkenezer (CC BY 4.0)
-- **20 NPC Characters Pack – Lowpoly** (CC BY 4.0)
 - **the wharf – Lake Sea** by adventurer (CC BY 4.0)
 - **Low-Poly Bren Gun** by TastyTony (CC BY 4.0)
 - **Guns Low poly** by Satendra Saraswat (CC BY 4.0), the guns at Bay Arms (`models/guns_low_poly.glb`)
