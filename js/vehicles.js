@@ -114,6 +114,22 @@ const roadMat = (hex, base) => {
   return m;
 };
 const POLICE_ROOF = 1.47;
+// the roof lightbar: a black bar with a red and a blue lens, each with a glow that flares when it flashes
+// (seen from far off, and washing the road red and blue at night)
+const flareTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv); })();
+const washGeo = new THREE.PlaneGeometry(9, 9); washGeo.rotateX(-Math.PI / 2);
+const lightbar = (body, root, y, extra) => {
+  box(1.3, 0.1, 0.34, dark, 0, y - 0.02, -0.2, body);
+  for (const [k, x, col, hex] of [['red', -0.34, '#ff2a2a', 0xff2a2a], ['blue', 0.34, '#2a6bff', 0x2a6bff]]) {
+    const lens = box(0.56, 0.17, 0.3, new THREE.MeshLambertMaterial({ color: col, emissive: hex, emissiveIntensity: 0.05 }), x, y + 0.1, -0.2, body);
+    const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: flareTex, color: hex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    fl.scale.set(2.6, 2.6, 1); fl.position.set(x, y + 0.15, -0.2); body.add(fl);
+    const wash = new THREE.Mesh(washGeo, new THREE.MeshBasicMaterial({ map: flareTex, color: hex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    wash.position.set(x * 6, 0.32, -0.2); root.add(wash);
+    extra[k] = lens; extra[k + 'Flare'] = fl; extra[k + 'Wash'] = wash;
+  }
+};
 // 'Old Rusty Car' by Renafox (CC BY-NC 4.0): textured body + glass, shared by every rust bucket
 let rustyKit = null;
 const rustyModel = () => {
@@ -194,9 +210,7 @@ V.model = (type, color) => {
     }
     const m = new THREE.Mesh(policeKit.body, policeKit.mat); m.castShadow = true; m.receiveShadow = true; body.add(m);
     const extra = {}, top = POLICE_ROOF;
-    extra.red = box(0.42, 0.12, 0.22, V.mat('#ff2a2a', { emissive: 0xff0000, emissiveIntensity: 0 }), -0.24, top, -0.2, body);
-    extra.blue = box(0.42, 0.12, 0.22, V.mat('#2a6bff', { emissive: 0x0044ff, emissiveIntensity: 0 }), 0.24, top, -0.2, body);
-    extra.red.material = extra.red.material.clone(); extra.blue.material = extra.blue.material.clone();
+    lightbar(body, root, top, extra);
     const wheels = policeKit.wheels.map(k => {
       const piv = new THREE.Group(); piv.position.set(...k.c); const w = new THREE.Mesh(k.g, policeKit.mat); w.castShadow = true; piv.add(w); root.add(piv);
       return { piv, w, front: k.c[2] > 0 };
@@ -280,9 +294,7 @@ V.model = (type, color) => {
   if (type === 'taxi') { box(0.7, 0.22, 0.35, V.mat('#ffffff', { emissive: 0xffe9a8, emissiveIntensity: 0.4 }), 0, cabTop + 0.1, -0.3, body); box(Wd + 0.02, 0.12, L * 0.6, V.mat('#222222'), 0, low + bh * 0.55, 0, body); }
   if (type === 'police') {
     box(Wd + 0.01, bh * 0.5, L * 0.42, V.mat('#1b2a4a'), 0, low + bh * 0.42, 0.1, body);
-    extra.red = box(0.5, 0.16, 0.28, V.mat('#ff2a2a', { emissive: 0xff0000, emissiveIntensity: 0 }), -0.3, cabTop + 0.08, -0.25, body);
-    extra.blue = box(0.5, 0.16, 0.28, V.mat('#2a6bff', { emissive: 0x0044ff, emissiveIntensity: 0 }), 0.3, cabTop + 0.08, -0.25, body);
-    extra.red.material = extra.red.material.clone(); extra.blue.material = extra.blue.material.clone();
+    lightbar(body, root, cabTop + 0.06, extra);
   }
   // wheels
   const wheels = [], wx = Wd / 2 - 0.12, wz = L / 2 - 0.85;
@@ -393,9 +405,14 @@ V.sync = (c, dt) => {
   c.m.body.rotation.z = c.tilt; c.m.body.rotation.x = c.pitch;
   for (const w of c.m.wheels) { w.w.rotation.x = c.spin; if (w.front) w.piv.rotation.y = c.steer * 0.45; }
   if (c.m.extra.red) {
-    const on = c.siren, t = G.time * 8;
-    c.m.extra.red.material.emissiveIntensity = on && Math.sin(t) > 0 ? 1.6 : 0.05;
-    c.m.extra.blue.material.emissiveIntensity = on && Math.sin(t) <= 0 ? 1.6 : 0.05;
+    // red and blue take turns, each with a quick double flash; brighter flares and a wash on the road at night
+    const on = c.siren && !c.dead, ph = (G.time * 2.2 + (c.lightPh = c.lightPh || Math.random())) % 1, night = G.tod && G.tod.isNight && G.tod.isNight();
+    const flash = (a) => on && ph >= a && ph < a + 0.5 && ((ph - a) % 0.25) < 0.16;
+    for (const [k, a] of [['red', 0], ['blue', 0.5]]) {
+      const lit = flash(a), e = c.m.extra;
+      e[k].material.emissiveIntensity = lit ? 2.2 : on ? 0.35 : 0.05;
+      if (e[k + 'Flare']) { e[k + 'Flare'].material.opacity = lit ? (night ? 1 : 0.85) : 0; e[k + 'Wash'].material.opacity = lit && night ? 0.55 : 0; }
+    }
   }
   // smoke / fire
   if (!c.dead && c.health < 40 && Math.random() < dt * (c.health < 15 ? 30 : 10)) V.fx.puff(c.x + Math.sin(c.h) * c.d.len * 0.4, 1.2, c.z + Math.cos(c.h) * c.d.len * 0.4, c.health < 15 ? 0x333333 : 0x999999, c.burn ? 1 : 0);

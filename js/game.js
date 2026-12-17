@@ -566,7 +566,7 @@ const setHeat = h => {
 game.crime = (kind) => {
   if (kind === 'ped') { game.crimePts = (game.crimePts || 0) + 1; if ((game.heat < 1 && game.crimePts >= 2) || (game.heat >= 1 && game.crimePts % 4 === 0)) setHeat(game.heat + 1); }
   else if (kind === 'cop') setHeat(Math.max(game.heat + 1, 2));
-  else if (kind === 'steal') { const p = G.player, wit = V.list.some(c => c.ai && c.ai.cop && G.d2(c.x, c.z, p.x, p.z) < 3600); if (wit || Math.random() < 0.35) setHeat(Math.max(game.heat, 1)); }
+  else if (kind === 'steal') { const p = G.player, wit = V.list.some(c => isPolice(c) && G.d2(c.x, c.z, p.x, p.z) < 3600); if (wit || Math.random() < 0.35) setHeat(Math.max(game.heat, 1)); }
   else if (kind === 'copcar') setHeat(Math.max(game.heat, 3));
   else if (kind === 'boom') setHeat(game.heat + 1);
 };
@@ -643,9 +643,22 @@ const manageCars = () => {
     const c = V.spawn(G.pick(V.trafficMix), x, z, Math.atan2(dir[0], dir[1]), { npc: true });
     c.ai = A.newTrafficAI(i, j, dir); c.ai.cruise = 10 + Math.random() * 4; c.vx = dir[0] * 8; c.vz = dir[1] * 8; traffic++;
   }
+  // two police cruisers always on patrol in traffic, lights off, until you give them a reason
+  if (!game.heat && V.list.filter(isPolice).length < 2 && Math.random() < 0.4) {
+    const i = 1 + Math.floor(Math.random() * (W.N - 2)), j = 1 + Math.floor(Math.random() * (W.N - 2)), dir = G.pick([[1, 0], [0, 1], [-1, 0], [0, -1]]);
+    const x = i * W.CELL + dir[0] * 20 - dir[1] * 1.9, z = j * W.CELL + dir[1] * 20 + dir[0] * 1.9, d = Math.hypot(x - px, z - pz);
+    if (d > 70 && d < 170 && !V.list.some(c => G.d2(c.x, c.z, x, z) < 100)) {
+      const c = V.spawn('police', x, z, Math.atan2(dir[0], dir[1]), { npc: true });
+      c.ai = A.newTrafficAI(i, j, dir); c.ai.cruise = 11; c.vx = dir[0] * 8; c.vz = dir[1] * 8;
+    }
+  }
 };
+// a police car the AI drives, on patrol in traffic or in a chase
+const isPolice = c => c.type === 'police' && !!c.ai && c.driver !== 'player';
 const managePolice = (dt) => {
   const p = G.player, px = p.car ? p.car.x : p.x, pz = p.car ? p.car.z : p.z;
+  // while you're wanted, every police car nearby switches its lights on and joins the chase
+  if (game.heat) for (const c of V.list) if (isPolice(c) && !c.ai.cop && !c.dead && G.d2(c.x, c.z, px, pz) < 250 * 250) { c.ai = { cop: true }; c.siren = true; }
   const cops = V.list.filter(c => c.ai && c.ai.cop);
   const want = [0, 2, 3, 4, 6, 8][game.heat] || 0;
   if (game.dispatchT > 0) game.dispatchT -= dt;
@@ -962,7 +975,7 @@ const step = (dt) => {
     if (nx != null) { V.crumple(a, nx, nz, imp); V.crumple(b, -nx, -nz, imp); if (imp > 6) crashFx(hx, hz, a.driver === 'player' ? b : a, imp); }
     const mine = a.driver === 'player' ? b : b.driver === 'player' ? a : null;
     if (mine && imp > 24) G.body.hurt(0, 'crash', { imp });   // a big smash can leave you concussed
-    if (mine) { G.audio.sfx('crash', imp / 4); G.shake = Math.min(1, imp / 25); if (mine.type === 'armored') G.crime.hitTruck(mine); if (mine.ai && mine.ai.cop) game.crime('cop'); else if (mine.ai) mine.ai.panic = 2; }
+    if (mine) { G.audio.sfx('crash', imp / 4); G.shake = Math.min(1, imp / 25); if (mine.type === 'armored') G.crime.hitTruck(mine); if (isPolice(mine)) { if (!(mine.hitT > G.time)) game.crime('cop'); mine.hitT = G.time + 2; } else if (mine.ai) mine.ai.panic = 2; }
   };
   for (let i = 0; i < V.list.length; i++) for (let j = i + 1; j < V.list.length; j++) V.collidePair(V.list[i], V.list[j], pairHit);
   // wrecked-out cars: the driver gives up and runs for it
