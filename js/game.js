@@ -166,7 +166,7 @@ const JOBS = [
   { title: 'Getaway Driver', give: 'Pick up the crew, then lose the cops.', kind: 'getaway', pay: 700 },
   { title: 'Fast Fare', give: 'A passenger is late for a flight. Step on it!', kind: 'deliver', pay: 400, time: 0.85 },
   { title: 'Car Collector', give: 'Bring any Viento GT sports car to Dex\'s Garage.', kind: 'collect', pay: 900, want: 'sports' },
-  { title: 'Hot Laps', give: 'Hit every checkpoint before the clock runs out.', kind: 'race', pay: 550 },
+  { title: 'Street Race', give: 'Beat Rosa\'s crew through every checkpoint to the finish.', kind: 'race', pay: 550 },
 ];
 const TEXTS = [
   { from: "Luigi's Pizza", c: '#e63946', msg: "Big order and my driver quit. Get this pie across town before it's cold?" },
@@ -174,7 +174,7 @@ const TEXTS = [
   { from: 'Vinnie', c: '#6d597a', msg: "Crew needs a wheelman. Pick 'em up, shake the cops, drop 'em at Dex's. Easy money." },
   { from: 'Sunny Cab Dispatch', c: '#f4a261', msg: "Passenger's about to miss a flight. Can you step on it?" },
   { from: 'Dex', c: '#1d7a6b', msg: 'Got a buyer for a Viento GT. Find one and bring it to the garage, I pay top dollar.' },
-  { from: 'Rosa', c: '#ff5d8f', msg: 'Street race tonight. Hit every checkpoint before the clock runs out. You in?' },
+  { from: 'Rosa', c: '#ff5d8f', msg: 'Street race in an hour, winner takes the pot. Meet my crew at the start line. You in?' },
 ];
 game.done = {};
 const showJobs = () => { if (JOBS.every((j, k) => game.done[k])) { game.done = {}; game.replay = true; } };
@@ -195,7 +195,7 @@ const showPhone = (k) => {
   if (G.audio.on) { G.audio.tone(1318, 0.09, 'sine', 0.12); G.audio.tone(1760, 0.14, 'sine', 0.1, 0, 0.11); }
 };
 const hidePhone = (wait) => { phone.offer = null; phone.wait = wait; $('phone').classList.remove('on'); };
-const acceptOffer = () => { const o = phone.offer; if (!o || game.job) return; hidePhone(20); startJob(o.k); };
+const acceptOffer = () => { const o = phone.offer; if (!o || game.job) return; hidePhone(20); if (JOBS[o.k].kind === 'race') bookRace(o.k); else startJob(o.k); };
 const declineOffer = () => { const o = phone.offer; if (!o) return; phone.skip = o.k; hidePhone(30); toast('Declined'); };
 const updatePhone = (dt) => {
   if (phone.offer) {
@@ -204,7 +204,7 @@ const updatePhone = (dt) => {
     else if (phone.offer.t <= 0 || game.job || game.over > 0) { phone.skip = phone.offer.k; hidePhone(25); }
     return;
   }
-  if (!phoneOn() || game.job || game.heat > 0 || game.over > 0 || G.crime.job || G.shops.open || G.arcade.open || G.palace.busy) return;
+  if (!phoneOn() || game.job || game.race || game.heat > 0 || game.over > 0 || G.crime.job || G.shops.open || G.arcade.open || G.palace.busy) return;
   phone.wait -= dt;
   if (phone.wait <= 0) showPhone(nextOffer());
 };
@@ -223,12 +223,12 @@ const startJob = (k, def = JOBS[k]) => {
   if (def.kind === 'deliver') { const p = roadPoint(250, 520, px, pz); job.dest = mkMarker(p.x, p.z, 0x3ccf6e, 3); job.t = Math.round(Math.hypot(p.x - px, p.z - pz) / 9 * def.time + 12); }
   if (def.kind === 'getaway') { const p = roadPoint(120, 260, px, pz); job.dest = mkMarker(p.x, p.z, 0x5ab0ff, 3); }
   if (def.kind === 'collect') { job.dest = mkMarker(W.specials.garage.x, W.specials.garage.z, 0x3ccf6e, 4); if (def.want) { const s = roadPoint(60, 140, px, pz); const c = V.spawn(def.want, s.x, s.z, Math.random() * 6); c.parked = true; } }
-  if (def.kind === 'race') { job.cps = []; let fx = px, fz = pz; for (let n = 0; n < 6; n++) { const p = roadPoint(110, 190, fx, fz); job.cps.push(p); fx = p.x; fz = p.z; } job.dest = mkMarker(job.cps[0].x, job.cps[0].z, 0xff5d4a, 4); job.t = 75; }
   big(def.title, def.give); G.audio.sfx('job');
 };
-const endJob = (ok, msg) => {
+const endJob = (ok, msg, title) => {
   const j = game.job; if (!j) return;
   rmMarker(j.dest); game.job = null;
+  if (j.race) endRace();
   const st = j.def.starter;
   if (ok && !st) game.done[j.k] = true;
   const left = JOBS.filter((x, k) => !game.done[k]).length;
@@ -237,7 +237,7 @@ const endJob = (ok, msg) => {
   if (!st) phone.skip = j.k;
   phone.wait = ok ? 15 : 25;
   if (ok) { addMoney(j.def.pay); game.jobsDone++; big('Job done!', `${msg || j.def.title} · +${G.fmt(j.def.pay)}`); G.audio.sfx('job'); }
-  else { big('Job failed', msg); G.audio.sfx('fail'); }
+  else { big(title || 'Job failed', msg); G.audio.sfx('fail'); }
   if (ok && st && phoneOn()) { phone.wait = 8; toast('Word is out. Your phone will buzz when there\'s work'); }
   save();
 };
@@ -283,13 +283,180 @@ const updateJob = (dt) => {
     objective(why || `Bring ${d.want ? 'a <b>Viento GT</b>' : 'any <b>car</b> (not your own)'} to Dex's Garage${fits ? ` · condition ${Math.round(car.health)}%` : ''}`);
     if (there && fits) { endJob(true, 'Nice wheels'); car.driver = null; G.player.car = null; exitCar(car, true); V.remove(car); }
   } else if (d.kind === 'race') {
-    objective(`Checkpoint <b>${j.stage + 1} / ${j.cps.length}</b>`);
-    if (at(j.dest)) {
-      j.stage++; rmMarker(j.dest); G.audio.sfx('cash');
-      if (j.stage >= j.cps.length) { j.dest = null; return endJob(true, `Finished with ${Math.ceil(j.t)}s to spare`); }
-      j.dest = mkMarker(j.cps[j.stage].x, j.cps[j.stage].z, 0xff5d4a, 4); j.t += 6;
-    }
+    updateRaceJob(j, car, at, dt);
   }
+};
+
+// ---------- street race: Rosa books it for an hour after her text, then her crew races you for real ----------
+const RIVALS = [
+  { name: 'Rosa', type: 'roadster', color: '#ff5d8f', cap: 33 },
+  { name: 'Kai', type: 'sports', color: '#00c2a8', cap: 31.5 },
+  { name: 'Tito', type: 'muscle', color: '#1d1d1f', cap: 30 },
+];
+const RACE_PAY = [550, 200, 100, 0];
+const ORD = ['1st', '2nd', '3rd', '4th'];
+const gameHour = () => G.tod.day * 24 + G.tod.hour;
+const fmtHour = t => { const h = Math.floor(t) % 24, m = Math.floor((t - Math.floor(t)) * 60 / 5) * 5; return `${(h % 12) || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+const pathLen = (pts, from = 0) => { let s = 0; for (let k = from + 1; k < pts.length; k++) s += Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z); return s; };
+const bookRace = (k) => {
+  const pl = G.player, px = pl.car ? pl.car.x : pl.x, pz = pl.car ? pl.car.z : pl.z, C = W.CELL;
+  // an east-west street, a block or two from where you are, with a full block ahead of the grid
+  let best = null;
+  for (let t = 0; t < 120; t++) {
+    const i = Math.floor(Math.random() * (W.N - 2)), j = 1 + Math.floor(Math.random() * (W.N - 2));
+    const x = i * C + 24, z = j * C, d = Math.hypot(x - px, z - pz);
+    if (d > 120 && d < 320) { best = { x, z, i, j }; break; }
+    if (!best || Math.abs(d - 200) < Math.abs(Math.hypot(best.x - px, best.z - pz) - 200)) best = { x, z, i, j };
+  }
+  const s = best, at = gameHour() + 1;
+  // grid: you up front on the left, the crew beside and behind you, all facing east
+  const slots = [[0, -3.3], [0, 3.3], [-10, -3.3], [-10, 3.3]].map(([dx, dz]) => ({ x: s.x + dx, z: s.z + dz }));
+  // course: straight down this street first, then checkpoints chained around town
+  const cps = [{ x: (s.i + 1) * C + 42, z: s.z }];
+  for (let n = 0; n < 5; n++) { const q = cps[cps.length - 1], p = roadPoint(140, 230, q.x, q.z); cps.push(p); }
+  const legs = [0]; for (let n = 1; n < cps.length; n++) legs.push(pathLen(G.gps.plan(cps[n - 1].x, cps[n - 1].z, cps[n].x, cps[n].z)));
+  const rest = cps.map((_, n) => legs.slice(n + 1).reduce((a, b) => a + b, 0)); // course length left after checkpoint n
+  const name = W.zoneName(s.x, s.z + 12) || 'town';
+  game.race = { k, at, s, slots, cps, rest, name, rivals: [], phase: 'wait', m: mkMarker(s.x, s.z, 0xff5d8f, 6), out: 0, doneT: 0 };
+  big('Race booked', `Rosa: Start line in ${name}, ${fmtHour(at)}. Don't be late.`); G.audio.sfx('job');
+};
+const spawnRivals = (r) => {
+  const C = r.cps;
+  RIVALS.forEach((d, n) => {
+    const sl = r.slots[n + 1], c = V.spawn(d.type, sl.x, sl.z, Math.PI / 2, { npc: true, color: d.color });
+    c.keep = true; c.racer = d.name;
+    // each driver follows the streets checkpoint to checkpoint, the same way the GPS would
+    let path = [{ x: c.x, z: c.z }, { x: sl.x + 8, z: sl.z }], cpAt = [];
+    for (let k = 0; k < C.length; k++) {
+      const a = path[path.length - 1], seg = G.gps.plan(a.x, a.z, C[k].x, C[k].z);
+      path = path.concat(seg.slice(1)); cpAt.push(path.length - 1);
+    }
+    // corner speeds: how hard each bend is
+    const cv = path.map((p, k) => {
+      if (k === 0 || k === path.length - 1) return 99;
+      const a = Math.atan2(p.x - path[k - 1].x, p.z - path[k - 1].z), b = Math.atan2(path[k + 1].x - p.x, path[k + 1].z - p.z);
+      const ang = Math.abs(G.angDiff(a, b));
+      return ang < 0.25 ? 99 : Math.max(7, 31 - ang * 13);
+    });
+    const suf = path.map((_, k) => pathLen(path, k));
+    c.ai = { racer: true, hold: true, path, cv, suf, cpAt, pi: 1, cap: d.cap, stuck: 0, rev: 0, lost: 0, fin: 0 };
+    r.rivals.push(c);
+  });
+};
+const rivalIn = c => V.list.includes(c) && !c.dead && c.ai && c.ai.racer && G.player.car !== c;
+// distance still to go, along the course
+const rivalLeft = c => { const ai = c.ai; if (ai.fin) return -1e6 + ai.fin; const p = ai.path[ai.pi]; return Math.hypot(p.x - c.x, p.z - c.z) + ai.suf[ai.pi]; };
+const playerLeft = (j, px, pz) => { const r = game.race, cp = r.cps[j.stage]; return pathLen(G.gps.plan(px, pz, cp.x, cp.z)) + r.rest[j.stage]; };
+const driveRacer = (c, dt) => {
+  const ai = c.ai, r = game.race;
+  if (ai.hold || !r || ai.fin) { V.drive(c, { f: 0, s: 0, hb: true }, dt); return; }
+  const P = ai.path;
+  // move along the line: close to the next point, or already past it
+  while (ai.pi < P.length) {
+    const p = P[ai.pi], d = Math.hypot(p.x - c.x, p.z - c.z), q = P[ai.pi + 1];
+    const past = q && d < 22 && ((c.x - p.x) * (q.x - p.x) + (c.z - p.z) * (q.z - p.z)) > 0;
+    if (d < 7 || past) ai.pi++; else break;
+  }
+  if (ai.pi >= P.length) { ai.fin = G.time; ai.place = ++r.finished; c.ai.hold = true; return; }
+  let tx = P[ai.pi].x, tz = P[ai.pi].z;
+  const fx = Math.sin(c.h), fz = Math.cos(c.h), vf = c.vx * fx + c.vz * fz;
+  // brake for the bends coming up
+  let dist = Math.hypot(tx - c.x, tz - c.z), target = ai.cap * ai.band;
+  for (let k = ai.pi; k < Math.min(P.length, ai.pi + 4); k++) {
+    if (k > ai.pi) dist += Math.hypot(P[k].x - P[k - 1].x, P[k].z - P[k - 1].z);
+    target = Math.min(target, Math.sqrt(ai.cv[k] ** 2 + 2 * 13 * Math.max(0, dist - 6)));
+  }
+  // go around slow cars instead of through them
+  let bl = null, bd = 24;
+  for (const o of V.list) {
+    if (o === c) continue;
+    const rx = o.x - c.x, rz = o.z - c.z, al = rx * fx + rz * fz; if (al <= 0 || al > bd) continue;
+    const la = rx * fz - rz * fx; if (Math.abs(la) < 2.6) { bd = al; bl = { la, o }; }
+  }
+  if (bl) {
+    const side = bl.la > 0 ? -1 : 1; // the right-hand vector here is (fz, -fx)
+    tx = bl.o.x + fz * side * 4.5 + fx * 4; tz = bl.o.z - fx * side * 4.5 + fz * 4;
+    const ov = bl.o.vx * fx + bl.o.vz * fz;
+    if (bd < 14) target = Math.min(target, Math.max(ov + 3, 10));
+  }
+  const want = Math.atan2(tx - c.x, tz - c.z), diff = G.angDiff(c.h, want);
+  // stuck on a wall or a car: back out, and after a while just pop back on the course out of sight
+  ai.stuck = (Math.abs(vf) < 1.5 && target > 5) ? ai.stuck + dt : 0;
+  ai.lost = ai.stuck > 0 || Math.hypot(P[ai.pi].x - c.x, P[ai.pi].z - c.z) > 140 ? ai.lost + dt : 0;
+  const pl = G.player, far = G.d2(c.x, c.z, pl.car ? pl.car.x : pl.x, pl.car ? pl.car.z : pl.z) > 55 * 55;
+  if (ai.lost > 6 && far) {
+    const a = P[ai.pi - 1], b = P[ai.pi];
+    c.x = a.x; c.z = a.z; c.h = Math.atan2(b.x - a.x, b.z - a.z); c.vx = c.vz = 0; c.av = 0; ai.lost = 0; ai.stuck = 0;
+    return;
+  }
+  if (ai.stuck > 1.1) ai.rev = 1;
+  if (ai.rev > 0) { ai.rev -= dt; V.drive(c, { f: -1, s: -Math.sign(diff), hb: false }, dt); return; }
+  if (Math.abs(diff) > 1.3 && vf > 9) target = Math.min(target, 9);
+  const f = G.clamp((target - vf) * 0.6, -1, 1);
+  V.drive(c, { f, s: G.clamp(diff * 2.6, -1, 1), hb: Math.abs(diff) > 1.1 && vf > 14 }, dt);
+};
+const endRace = () => {
+  const r = game.race; if (!r) return;
+  rmMarker(r.m);
+  for (const c of r.rivals) if (V.list.includes(c)) { c.keep = false; c.racer = null; if (c.ai && c.ai.racer) c.ai = A.trafficFromCar(c); }
+  game.race = null; phone.skip = r.k;
+};
+// before the start: get there, wait for the clock, then the countdown
+const updateRace = (dt) => {
+  const r = game.race; if (!r || r.phase !== 'wait') return;
+  const pl = G.player, car = pl.car, px = car ? car.x : pl.x, pz = car ? car.z : pl.z, now = gameHour();
+  const near = G.d2(px, pz, r.s.x, r.s.z) < 16 * 16, mins = Math.ceil((r.at - now) * 60);
+  if (!r.rivals.length && G.d2(px, pz, r.s.x, r.s.z) < 170 * 170) spawnRivals(r);
+  if (now >= r.at + 0.75) {
+    endRace(); phone.wait = 30;
+    big('No show', 'Rosa: We waited and you never came. Maybe next time.'); G.audio.sfx('fail'); return;
+  }
+  if (now < r.at) objective(near && car ? `Race starts at <b>${fmtHour(r.at)}</b> · hold on the line, ${mins} min to go` : `Rosa's street race at <b>${fmtHour(r.at)}</b> · get to the <b>pink start line</b> in ${r.name}${car ? '' : ' with a car'}`);
+  else objective(near ? (car ? '' : 'You need a <b>car</b> to race') : `The race is starting! Get to the <b>pink start line</b> in ${r.name}`);
+  if (now >= r.at && near && car && !car.dead) {
+    if (!r.rivals.length) spawnRivals(r);
+    // line up: snap the player's car into pole position
+    const sl = r.slots[0]; car.x = sl.x; car.z = sl.z; car.h = Math.PI / 2; car.vx = car.vz = 0; car.av = 0;
+    rmMarker(r.m); r.m = null; r.phase = 'count'; r.count = 5.5; r.finished = 0;
+    for (const c of r.rivals) if (rivalIn(c)) { c.ai.hold = true; c.ai.band = 1; }
+    const def = Object.assign({}, JOBS[r.k]);
+    game.job = { def, k: r.k, stage: 0, t: 0, cps: r.cps, race: true, dest: mkMarker(r.cps[0].x, r.cps[0].z, 0xff5d4a, 4), name: 'Checkpoint' };
+    big('Street Race', `${RIVALS.length + 1} cars · ${r.cps.length} checkpoints · first to the finish takes the pot`); G.audio.sfx('job');
+  }
+};
+const updateRaceJob = (j, car, at, dt) => {
+  const r = game.race; if (!r) return endJob(false, 'The race was called off.');
+  const pl = G.player, px = car ? car.x : pl.x, pz = car ? car.z : pl.z;
+  const live = r.rivals.filter(rivalIn);
+  if (r.phase === 'count') {
+    const n0 = Math.ceil(r.count); r.count -= dt; const n1 = Math.ceil(r.count);
+    if (car) { car.vx = car.vz = 0; car.av = 0; }
+    if (n1 !== n0 && n1 >= 1 && n1 <= 3) { big(String(n1)); if (G.audio.on) G.audio.tone(660, 0.18, 'square', 0.12); }
+    objective('Get ready…'); $('timer').textContent = '';
+    if (r.count <= 0) { r.phase = 'go'; big('GO!'); if (G.audio.on) G.audio.tone(1320, 0.35, 'square', 0.14); for (const c of live) c.ai.hold = false; }
+    return;
+  }
+  // rubber band, gently: drivers well ahead ease off a bit, ones far behind push harder
+  const me = playerLeft(j, px, pz);
+  for (const c of live) if (!c.ai.fin) c.ai.band = G.clamp(1 + (rivalLeft(c) - me) / 700, 0.88, 1.16);
+  const ahead = r.rivals.filter(c => c.ai && c.ai.racer && (c.ai.fin || (rivalIn(c) && rivalLeft(c) < me))).length;
+  const last = j.stage === j.cps.length - 1;
+  objective(`Position <b>${ahead + 1} / ${live.length + 1}</b> · ${last ? '<b>Finish line</b>' : `Checkpoint <b>${j.stage + 1} / ${j.cps.length}</b>`}`);
+  $('timer').textContent = '';
+  if (at(j.dest)) {
+    j.stage++; rmMarker(j.dest); j.dest = null; G.audio.sfx('cash');
+    if (j.stage >= j.cps.length) {
+      const place = r.finished + 1, pay = RACE_PAY[Math.min(place, 4) - 1];
+      if (place === 1) { j.def.pay = pay; return endJob(true, 'You won the street race'); }
+      if (pay) addMoney(pay);
+      return endJob(false, `${pay ? `+${G.fmt(pay)} · ` : ''}Rosa: Not bad. Rematch soon.`, `Finished ${ORD[Math.min(place, 4) - 1]}`);
+    }
+    j.dest = mkMarker(j.cps[j.stage].x, j.cps[j.stage].z, j.stage === j.cps.length - 1 ? 0xffffff : 0xff5d4a, 4);
+  }
+  // out of your car too long, or everyone else went home
+  r.out = car && !car.dead ? 0 : r.out + dt;
+  if (r.out > 8) return endJob(false, car ? 'Your car is wrecked.' : 'You left the race.', 'Race lost');
+  if (r.finished >= RIVALS.length) { r.doneT += dt; if (r.doneT > 45) return endJob(false, 'The crew got bored and went home.', 'Race lost'); }
 };
 
 // ---------- HUD helpers ----------
@@ -556,6 +723,7 @@ const drawMap = (g, S, scale, rotate) => {
   if (G.crime.truck) { const c = G.crime.truck; dot(c.x, c.z, '#ffd23f', 6); }
   if (G.shops.mine && V.list.includes(G.shops.mine)) dot(G.shops.mine.x, G.shops.mine.z, '#7fd1ff', 4.5);
   for (const c of V.list) if (c.ai && c.ai.cop) dot(c.x, c.z, Math.sin(G.time * 10) > 0 ? '#ff2a2a' : '#2a6bff', 4.5);
+  for (const c of V.list) if (c.ai && c.ai.racer) dot(c.x, c.z, '#ff5d8f', 4.5);
   // player arrow
   g.translate((px - T.ox) * T.sc, (pz - T.oz) * T.sc); g.rotate(-(p.car ? p.car.h : p.h));
   g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2 / scale;
@@ -692,20 +860,21 @@ const step = (dt) => {
   for (const c of V.list) {
     if (c === p.car) continue;
     if (c.dead || !c.ai) { V.drive(c, { f: 0, s: 0, hb: true }, dt); continue; }
-    if (c.ai.cop) A.drivePolice(c, dt); else A.driveTraffic(c, dt);
+    if (c.ai.cop) A.drivePolice(c, dt); else if (c.ai.racer) driveRacer(c, dt); else A.driveTraffic(c, dt);
   }
   // collisions
   const onWall = (c, imp, hit) => {
-    V.damage(c, (imp - 3) * (c.driver === 'player' ? 1.5 : 2));
+    V.damage(c, (imp - 3) * (c.driver === 'player' ? 1.5 : c.racer ? 0.6 : 2)); // street racers know how to take a hit
     if (hit) { V.crumple(c, -hit.nx, -hit.nz, imp); if (imp > 7) crashFx(c.x - hit.nx * c.d.wid * 0.5, c.z - hit.nz * c.d.wid * 0.5, c, imp); }
     if (c.driver === 'player') { G.audio.sfx('crash', imp / 4); G.shake = Math.min(1, imp / 25); }
   };
   for (const c of V.list) V.collideStatic(c, onWall);
   const pairHit = (a, b, imp, nx, nz, hx, hz) => {
     // the player's car is tougher than the cars it hits; a big enough hit sets a car on fire
+    const mine0 = a.driver === 'player' || b.driver === 'player';
     for (const c of [a, b]) {
-      V.damage(c, (imp - 2.5) * (c.driver === 'player' ? 1.25 : 3.2));
-      if (c.driver !== 'player' && imp > 26 && c.type !== 'armored' && !c.dead) { c.health = 0; if (!c.burn) c.burn = 0.001; }
+      V.damage(c, (imp - 2.5) * (c.driver === 'player' ? 1.25 : c.racer ? 1 : 3.2));
+      if (c.driver !== 'player' && imp > 26 && !(c.racer && !mine0) && c.type !== 'armored' && !c.dead) { c.health = 0; if (!c.burn) c.burn = 0.001; }
     }
     if (nx != null) { V.crumple(a, nx, nz, imp); V.crumple(b, -nx, -nz, imp); if (imp > 6) crashFx(hx, hz, a.driver === 'player' ? b : a, imp); }
     const mine = a.driver === 'player' ? b : b.driver === 'player' ? a : null;
@@ -750,7 +919,7 @@ const step = (dt) => {
     gpsT = 0.3;
     const px = p.car ? p.car.x : p.x, pz = p.car ? p.car.z : p.z, way = G.gps.way;
     if (way && G.d2(px, pz, way.x, way.z) < 144) { clearWay(); toast('You have arrived'); G.audio.sfx('cash'); }
-    const tg = G.gps.pick(game.job || (starter.m && { dest: starter.m, name: STARTERS[starter.i].title }), G.crime.loot, G.crime.stashes(), px, pz);
+    const tg = G.gps.pick(game.job || (game.race && game.race.m && { dest: game.race.m, name: 'Street race start' }) || (starter.m && { dest: starter.m, name: STARTERS[starter.i].title }), G.crime.loot, G.crime.stashes(), px, pz);
     G.gps.route = tg ? G.gps.plan(px, pz, tg.x, tg.z) : null;
     const el = $('gps');
     if (tg) { el.style.display = 'flex'; el.innerHTML = ''; const b = document.createElement('b'), s = document.createElement('span'); b.textContent = 'GPS'; b.style.width = 'auto'; b.style.padding = '0 6px'; b.style.borderRadius = '999px'; s.textContent = tg.name; el.append(b, G.gps.fmt(G.gps.length(G.gps.route)) + ' · ', s); }
@@ -775,8 +944,9 @@ const step = (dt) => {
   if (hint !== $('hint').innerHTML) $('hint').innerHTML = hint;
   $('hint').style.display = hint ? 'block' : 'none';
   $('hint').style.setProperty('--p', Math.min(1, holdT / HOLD).toFixed(3));
+  updateRace(dt);
   updateJob(dt);
-  if (!game.job) $('obj').style.display = 'none';
+  if (!game.job && !game.race) $('obj').style.display = 'none';
   managePolice(dt);
   if ((fpsN & 15) === 0) manageCars();
   updateCamera(dt);
