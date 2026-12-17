@@ -133,6 +133,7 @@ addEventListener('resize', resize); resize();
 W.build(scene);
 G.palace.build(scene, hemi);
 G.boutique.build(scene, hemi);
+G.showroom.build(scene, hemi);
 V.fx.init();
 G.tod.init(scene, hemi, sun);
 
@@ -509,7 +510,7 @@ const updateCamera = (dt) => {
   const yaw = cam.yaw + cam.drag, dx = -Math.sin(yaw), dz = -Math.cos(yaw);
   G.mouseLook = !car && cam.free; G.camYaw = yaw;
   // the camera always stays on the player's side of any wall: pull in at once when blocked, ease back out when clear
-  const want = car ? 9.5 + sp * 0.12 : 6.5, inRoom = car ? null : G.palace.inside(tx, tz) ? G.palace : G.boutique.inside(tx, tz) ? G.boutique : null, free = inRoom ? Math.min(camRay(tx, tz, dx, dz, want), inRoom.camLimit(tx, tz, dx, dz)) : camRay(tx, tz, dx, dz, want);
+  const want = car ? 9.5 + sp * 0.12 : 6.5, inRoom = car ? null : [G.palace, G.boutique, G.showroom].find(r => r.inside(tx, tz)) || null, free = inRoom ? Math.min(camRay(tx, tz, dx, dz, want), inRoom.camLimit(tx, tz, dx, dz)) : camRay(tx, tz, dx, dz, want);
   cam.dist = cam.snap || free < cam.dist ? free : G.lerp(cam.dist, free, Math.min(1, dt * 3));
   const close = G.clamp(1 - cam.dist / want, 0, 1), hy = Math.max(0.8, (car ? 4.2 + sp * 0.03 : 3.4) + (cam.pitch - 0.3) * want * 0.9) + close * 4;
   cam.y = cam.snap ? hy : G.lerp(cam.y, hy, k);
@@ -548,7 +549,7 @@ const drawMap = (g, S, scale, rotate) => {
   for (const k of ['police', 'hospital', 'paint', 'garage']) { const s = W.specials[k]; dot(s.x, s.z, { police: '#2a6bff', hospital: '#ff4d6d', paint: '#ffcf6e', garage: '#9fd4c6' }[k], 5); }
   const ICON = { bank: ['#e9c46a', 'B'], store: ['#e63946', 'S'], clothes: ['#ff5d8f', 'C'], cars: ['#ff7a00', 'V'], mods: ['#1d7a6b', 'D'], food: ['#2a9d8f', 'T'], home: ['#118ab2', 'H'], biz: ['#4cc9f0', 'W'], guns: ['#55606b', 'G'], arcade: ['#7b2ff7', 'A'] };
   g.font = `bold ${10 / scale}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  for (const pl of W.places) { const [c, l] = ICON[pl.type], x = (pl.x - T.ox) * T.sc, y = (pl.z - T.oz) * T.sc; dot(pl.x, pl.z, c, 7);
+  for (const pl of W.places) { if (pl.noMap) continue; const [c, l] = ICON[pl.type], x = (pl.x - T.ox) * T.sc, y = (pl.z - T.oz) * T.sc; dot(pl.x, pl.z, c, 7);
     g.save(); g.translate(x, y); if (rotate) g.rotate(-((p.car ? p.car.h : p.h) - Math.PI)); g.fillStyle = '#fff'; g.fillText(l, 0, 0.5 / scale);
     if (!rotate) { g.font = `bold ${13 / scale}px sans-serif`; g.textAlign = 'left'; g.lineWidth = 3 / scale; g.strokeStyle = '#000c'; g.strokeText(pl.name, 10 / scale, 0); g.fillText(pl.name, 10 / scale, 0); g.font = `bold ${10 / scale}px sans-serif`; g.textAlign = 'center'; }
     g.restore(); }
@@ -572,9 +573,9 @@ bigc.canvas.addEventListener('click', e => {
   let x = mx / T.sc + T.ox, z = my / T.sc + T.oz, name = 'Waypoint';
   const near = (ax, az) => Math.hypot(ax - x, az - z) * T.sc * 0.88 < 22; // within ~22 map pixels
   if (G.gps.way && near(G.gps.way.x, G.gps.way.z)) { clearWay(); toast('Waypoint cleared'); return; }
-  for (const pl of W.places) if (near(pl.x, pl.z)) { x = pl.x; z = pl.z; name = pl.name; break; }
+  for (const pl of W.places) if (!pl.noMap && near(pl.x, pl.z)) { x = pl.x; z = pl.z; name = pl.name; break; }
   for (const k of ['garage', 'hospital', 'police', 'paint']) { const s = W.specials[k]; if (s && near(s.x, s.z)) { x = s.x; z = s.z; name = { garage: "Dex's Garage", hospital: 'Hospital', police: 'Police station', paint: 'Quick Coat Paint' }[k]; } }
-  x = G.clamp(x, -10, W.SIZE + 10); z = G.clamp(z, -10, W.SIZE + 10);
+  x = G.clamp(x, W.bounds.x0 + 10, W.bounds.x1 - 10); z = G.clamp(z, W.bounds.z0 + 10, W.bounds.z1 - 10); // anywhere on the island, the airport too
   clearWay(); G.gps.way = { x, z, name }; wayMarker = mkMarker(x, z, 0xb46bff, 3);
   toast('GPS set: ' + name); G.audio.sfx('door');
 });
@@ -626,7 +627,7 @@ const step = (dt) => {
     game.stamina = G.clamp(game.stamina + (running ? -22 : 15) * dt, 0, 100);
     if (game.stamina <= 0) game.tired = true; if (game.tired && game.stamina > 35) game.tired = false;
   }
-  G.palace.update(dt); G.boutique.update(dt);
+  G.palace.update(dt); G.boutique.update(dt); G.showroom.update(dt);
   G.radio.volume(p.car && !G.radio.stations[G.radio.idx].off ? 0.5 : 0);
   // AI
   for (const c of V.list) {
@@ -710,7 +711,7 @@ const step = (dt) => {
   }
   const ch = G.crime.update(dt); if (ch) hint = ch;
   const mc = G.palace.near(); if (!hint && mc && game.over <= 0) hint = `${HOLDK} Hold to play ${mc.name} · $5${game.arcade && game.arcade[mc.k] ? ' · Best ' + game.arcade[mc.k].toLocaleString() : ''}`;
-  const np = mc ? null : G.shops.near(); if (!hint && np && game.over <= 0 && !G.crime.job) hint = `${HOLDK} Hold to ${G.shops.label(np)}: ${np.name}`;
+  const np = mc ? null : G.shops.near(); if (!hint && np && game.over <= 0 && !G.crime.job) hint = np.only ? `${np.name} · top speed ${Math.round(V.TYPES[np.only].top * 2.237)} mph · ${HOLDK} Hold to buy` : `${HOLDK} Hold to ${G.shops.label(np)}: ${np.name}`;
   if (!hint && !p.car && !game.job) { let near = false; for (const c of V.list) if (!c.dead && G.d2(c.x, c.z, p.x, p.z) < 30) near = true; if (near) hint = '<kbd>E</kbd> get in'; }
   if (hint !== $('hint').innerHTML) $('hint').innerHTML = hint;
   $('hint').style.display = hint ? 'block' : 'none';

@@ -114,18 +114,19 @@ function buildPlace(pl, blk, L, cx) {
     W.porticos.push({ x0: cx - w * 0.42, x1: cx + w * 0.42, z0: fz, z1: fz + 3.6, y: h * 0.62 });
     mz = fz + 4.8;
   }
-  if (t === 'arcade' || t === 'clothes') { // Pixel Palace and Threads are hollow: a room behind an open front door
-    const half = t === 'arcade' ? 10 : 11;
+  if (t === 'arcade' || t === 'clothes' || t === 'cars') { // Pixel Palace, Threads and Sunset Motors are hollow: a room behind an open front door
+    const half = { arcade: 10, clothes: 11, cars: 15 }[t], deep = t === 'cars' ? 15 : 12;
     b.hollow = true; b.door = 1.6;
-    const R = { x0: cx - half, x1: cx + half, z0: fz - 12, z1: fz, cx, door: 1.6, wall: 0.3 };
-    if (t === 'arcade') W.palace = { b, R }; else W.boutique = { b, R };
+    const R = { x0: cx - half, x1: cx + half, z0: fz - deep, z1: fz, cx, door: 1.6, wall: 0.3 };
+    if (t === 'arcade') W.palace = { b, R }; else if (t === 'clothes') W.boutique = { b, R }; else W.showroom = { b, R };
     for (const [x0, z0, x1, z1] of [[b.x0, b.z0, R.x0 + 0.3, b.z1], [R.x1 - 0.3, b.z0, b.x1, b.z1], [R.x0, b.z0, R.x1, R.z0 + 0.3], [R.x0, fz - 0.3, cx - 1.6, fz], [cx + 1.6, fz - 0.3, R.x1, fz]]) W.solids.push({ x0, z0, x1, z1, h });
     if (t === 'clothes') mz = R.z0 + 3.2; // pay at the counter inside
+    if (t === 'cars') mz = R.z0 + 7.5;    // the sales desk inside, on the left wall
   }
   if (t === 'store' || t === 'clothes' || t === 'biz' || t === 'arcade') W.awnings.push({ x0: cx - w / 2 + 1, x1: cx + w / 2 - 1, z: fz, c: pl.bg });
   if (t === 'home' && pl.price > 20000) { addBuilding(cx - 9, fz - d + 2, cx + 9, fz - 3, 8.8, 'glass', '#ffffff', { y0: 4.6 }); blk.pools = [{ x: cx + 18, z: fz + 5 }]; W.palms.push({ x: cx - 18, z: fz + 6 }, { x: cx + 24, z: fz - 4 }); }
   sign(pl.sign, cx, Math.min(h - 1.4, t === 'bank' ? h * 0.62 + 2 : 4.6), (t === 'bank' ? fz + 3.65 : fz) + 0.06, Math.min(w * 0.8, pl.sign.length * 1.25 + 2), pl.bg, pl.fg);
-  const place = addPlace(pl, cx, mz, { b });
+  const place = addPlace(pl, t === 'cars' ? cx - 15 + 2.9 : cx, mz, { b });
   if (t === 'cars') place.spawn = { x: cx, z: blk.z1 + 1.6, h: Math.PI / 2 };
   // fill the back of the block with ordinary buildings
   const back2 = { x0: L.x0, z0: L.z0, x1: L.x1, z1: fz - d - 5 };
