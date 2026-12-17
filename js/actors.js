@@ -257,12 +257,8 @@ A.scare = (x, z, rad) => { for (const p of A.peds) if (!p.cop && G.d2(p.x, p.z, 
 A.updatePeds = (dt) => {
   const pl = G.player, cx = pl.car ? pl.car.x : pl.x, cz = pl.car ? pl.car.z : pl.z;
   // spawn / despawn
+  // no one walks the streets: the only people on foot are cops and drivers who bail out of their cars
   for (const p of A.peds.slice()) if (G.d2(p.x, p.z, cx, cz) > 110 * 110) A.removePed(p);
-  let tries = 6;
-  while (A.peds.filter(p => !p.cop).length < 34 && tries-- > 0) {
-    const s = W().sidewalkPoint(); const dd = G.d2(s.x, s.z, cx, cz);
-    if (dd > 25 * 25 && dd < 100 * 100) A.spawnPed(s.x, s.z);
-  }
   for (const p of A.peds) {
     let speed = 0;
     if (p.down > 0) {

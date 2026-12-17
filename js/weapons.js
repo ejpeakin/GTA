@@ -103,7 +103,8 @@ const fire = () => {
   }
   // gunfire scares everyone close by, and anyone who sees it calls it in
   A.scare(p.x, p.z, 30);
-  if (g.heat < 1 && A.peds.some(q => !q.cop && q.down <= 0 && G.d2(q.x, q.z, p.x, p.z) < 900)) g.setHeat(1);
+  const near = (x, z) => G.d2(x, z, p.x, p.z) < 900;
+  if (g.heat < 1 && (A.peds.some(q => !q.cop && q.down <= 0 && near(q.x, q.z)) || V.list.some(c => c.ai && !c.ai.cop && !c.dead && near(c.x, c.z)))) g.setHeat(1);
 };
 
 Wp.has = () => !!G.game.bren;
