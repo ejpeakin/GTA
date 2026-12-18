@@ -237,7 +237,7 @@ const startJob = (k, def = JOBS[k]) => {
     // meet at the beach straight south of wherever you are, then swim far enough out that the sharks come
     const bx = G.clamp(px, 30, 820);
     job.dest = mkMarker(bx, W.bounds.z1 - 6, 0x3ccf6e, 3);
-    job.crateAt = { x: G.clamp(bx + (Math.random() - 0.5) * 60, 20, 830), z: W.bounds.z1 + 105 + Math.random() * 20 };
+    job.crateAt = { x: G.clamp(bx + (Math.random() - 0.5) * 60, 20, 830), z: W.bounds.z1 + 60 + Math.random() * 12 };
   }
   big(def.title, def.give); G.audio.sfx('job');
 };
@@ -1111,7 +1111,7 @@ const step = (dt) => {
     if (G.palace.busy) { if (p.m.anim) A.heroAnim(p, 0, dt); /* at the punch machine: Power Punch moves the player */ }
     else { if (game.over <= 0) A.updatePlayerFoot(p, dt); G.weapon.update(dt); }
     const ctl = G.ctrl(), running = ctl.sprint && (ctl.f || ctl.s) && !game.tired;
-    game.stamina = G.clamp(game.stamina + (running ? -22 : 15 * G.body.staminaMul()) * dt, 0, 100);
+    game.stamina = G.clamp(game.stamina + (running ? (p.swim ? -10 : -22) : 15 * G.body.staminaMul()) * dt, 0, 100);   // a fast crawl lasts longer than a sprint
     if (game.stamina <= 0) game.tired = true; if (game.tired && game.stamina > 35) game.tired = false;
   }
   G.palace.update(dt); G.boutique.update(dt); G.showroom.update(dt); G.bank.update(dt);
