@@ -97,7 +97,7 @@ const build = () => {
   for (const k in meshes) holder.add(meshes[k]);
   flash = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), new THREE.MeshBasicMaterial({ color: 0xffd35a, transparent: true, opacity: 0.95, depthWrite: false }));
   flash.scale.set(1, 1, 2.2); flash.visible = false; holder.add(flash);
-  light = new THREE.PointLight(0xffb347, 0, 9); holder.add(light);
+  light = { intensity: 0, position: new THREE.Vector3() };   // no real light: a point light costs every pixel in the city, shooting or not
   return holder;
 };
 const showGun = () => {

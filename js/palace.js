@@ -57,7 +57,7 @@ PL.build = (sc, hemiLight) => {
   const P = G.world.palace; if (!P) return;
   const R = P.R, t = R.wall, cx = R.cx, H = 5.2, x0 = R.x0 + t, x1 = R.x1 - t, z0 = R.z0 + t, z1 = R.z1 - t, W = x1 - x0, D = z1 - z0;
   PL.R = { x0, x1, z0, z1, H, cx, door: R.door, front: R.z1 };
-  room = new THREE.Group(); scene.add(room);
+  room = PL.group = new THREE.Group(); scene.add(room);
   // floor, ceiling, walls (all facing into the room)
   const cp = carpet(); cp.wrapS = cp.wrapT = THREE.RepeatWrapping; cp.repeat.set(W / 4, D / 4);
   plane(W, D, mat('#ffffff', 0.7, cp), cx, 0.28, (z0 + z1) / 2, 0, -Math.PI / 2);

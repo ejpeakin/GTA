@@ -84,7 +84,6 @@ const buildRoom = ({ b, R: R0, pl }) => {
     for (let k = 0; k < 4; k++) box(xa + 0.1 + (k % 2) * 0.45, sy + 0.3, vz + 0.4 + Math.floor(k / 2) * 0.9, xa + 0.5 + (k % 2) * 0.45, sy + 0.5, vz + 0.75 + Math.floor(k / 2) * 0.9, gold);
   }
   for (let k = 0; k < 6; k++) { const gx = cx - 1 + (k % 3) * 0.7, gz = vz + 0.6 + Math.floor(k / 3) * 0.9; box(gx - 0.28, 0.27, gz - 0.16, gx + 0.28, 0.45, gz + 0.16, gold); }
-  const vl = new THREE.PointLight(0xffe2a0, 0.7, 7); vl.position.set(cx, vh - 0.6, vz + 1.6); room.add(vl);
   // the frame and the great round door, hinged on the left
   const ring = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.22, 10, 40), steel); ring.position.set(cx, vy + 2.4, z0 + 0.05); room.add(ring);
   box(cx - vw - 0.35, 0.2, z0, cx - vw, vh + 0.3, z0 + 0.25, steel); box(cx + vw, 0.2, z0, cx + vw + 0.35, vh + 0.3, z0 + 0.25, steel); box(cx - vw - 0.35, vh, z0, cx + vw + 0.35, vh + 0.3, z0 + 0.25, steel);
@@ -173,16 +172,14 @@ const buildRoom = ({ b, R: R0, pl }) => {
   plane(Math.min(W - 10, 16), 0.9, new THREE.MeshBasicMaterial({ map: label(pl.name.toUpperCase(), 1024, 58, '#1d1d22', '#f2c230') }), cx, H - 0.75, z0 + 0.02);
   const ck = clockTex();
   for (const [x, ry] of [[x0 + 0.03, Math.PI / 2], [x1 - 0.03, -Math.PI / 2]]) plane(1.2, 1.2, new THREE.MeshBasicMaterial({ map: ck, transparent: true }), x, H - 2, (cz + z1) / 2, ry);
-  // chandeliers: brass rings of warm bulbs, and real light under them
+  // chandeliers: brass rings of warm bulbs (no real lights: the hall glows, and point lights slow the whole city)
   const bulb = new THREE.MeshBasicMaterial({ color: '#fff3c4' });
   for (const x of big ? [cx - 8, cx, cx + 8] : [cx - 5, cx + 5]) {
     const z = (cz + z1) / 2, rr = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.05, 6, 24), brass); rr.rotation.x = Math.PI / 2; rr.position.set(x, H - 1.4, z); room.add(rr);
     box(x - 0.03, H - 1.4, z - 0.03, x + 0.03, H, z + 0.03, brass);
     for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, s = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), bulb); s.position.set(x + Math.cos(a) * 0.9, H - 1.3, z + Math.sin(a) * 0.9); room.add(s); }
-    const l = new THREE.PointLight(0xfff0d0, 0.45, 16); l.position.set(x, H - 1.8, z); room.add(l);
   }
-  const bl = new THREE.PointLight(0xfff0d0, 0.4, 14); bl.position.set(cx, H - 1, z0 + 3); room.add(bl);
-  BK.rooms.push({ R, hinge, wheel, lamp, tellers, open: 0 });
+  BK.rooms.push({ R, g: room, hinge, wheel, lamp, tellers, open: 0 });
 };
 
 BK.build = (scene, hemiLight) => {
@@ -211,7 +208,7 @@ BK.update = (dt) => {
     rm.open = G.clamp(rm.open + (robbed ? dt * 0.5 : -dt * 0.5), 0, 1);
     rm.hinge.rotation.y = -1.75 * (1 - Math.pow(1 - rm.open, 3));   // eases to a stop as it swings into the hall
     rm.lamp.material.color.set(robbed || (cracking && Math.sin(G.time * 12) > 0) ? '#3ccf6e' : '#ff3b30');
-    for (const m of rm.tellers) if (G.act) G.act.animate(m, 0, dt);
+    if (rm.g.visible) for (const m of rm.tellers) if (G.act) G.act.animate(m, 0, dt);
   }
   const p = G.player;
   if (hemi && !p.car && at(p.x, p.z)) hemi.intensity = Math.max(hemi.intensity, 0.85);

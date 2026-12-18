@@ -473,7 +473,8 @@ V.fx = {
   },
   boom(x, z) {
     for (let i = 0; i < 26; i++) this.puff(x + (Math.random() - 0.5) * 3, 1 + Math.random() * 2, z + (Math.random() - 0.5) * 3, i % 2 ? 0xffa030 : 0x333333, i % 2, 3 + Math.random() * 3, 3 + Math.random() * 5);
-    const l = new THREE.PointLight(0xffaa44, 6, 40); l.position.set(x, 4, z); G.scene.add(l); this.booms.push({ l, t: 0.6 });
+    // a big bright fireball instead of a light (adding a light makes every shader recompile: a stutter on each blast)
+    for (let i = 0; i < 4; i++) this.puff(x + (Math.random() - 0.5) * 2, 1.5 + i * 0.8, z + (Math.random() - 0.5) * 2, 0xffc060, true, 7 + Math.random() * 3, 1.5);
     G.audio.sfx('boom'); G.shake = 1.2;
   },
   update(dt) {
