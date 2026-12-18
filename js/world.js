@@ -424,8 +424,8 @@ for (const l of W.lamps) W.circles.push({ x: l.x, z: l.z, r: 0.25 });
   const P = AP.plane, foot = [[-3.5, -17, 3.5, 21], [-5.3, -10, 5.3, 2], [-16.3, 0, -13.4, 7.4], [13.4, 0, 16.3, 7.4], [-9.8, 5.2, -7.6, 10.1], [7.6, 5.2, 9.8, 10.1]];
   AP.planeSolids = [];   // js/flight.js switches these off while the plane is away from its spot
   for (const [x0, z0, x1, z1] of foot) { const o = { x0: P.x + x0, z0: P.z + z0, x1: P.x + x1, z1: P.z + z1, h: 6 }; o.home = [o.x0, o.z0, o.x1, o.z1]; W.solids.push(o); AP.planeSolids.push(o); }
-  // static ground vehicles on the apron: baggage tug and carts, a fuel truck, a stairs truck (x, z, heading, length, width)
-  AP.props = [{ k: 'tug', x: ax + 46, z: 248, h: Math.PI / 2 }, { k: 'carts', x: ax + 54, z: 248, h: Math.PI / 2 }, { k: 'fuel', x: ax + 56, z: 322, h: 0 }, { k: 'stairs', x: ax + 72, z: 318, h: Math.PI / 2 }];
+  // static ground vehicles on the apron: baggage tug and carts, a fuel truck, a stairs truck with its platform at the C-17's door (x, z, heading, length, width)
+  AP.props = [{ k: 'tug', x: ax + 46, z: 248, h: Math.PI / 2 }, { k: 'carts', x: ax + 54, z: 248, h: Math.PI / 2 }, { k: 'fuel', x: ax + 56, z: 322, h: 0 }, { k: 'stairs', x: ax + 70, z: 318, h: -Math.PI / 2 }];
   const PROP = { tug: [3.2, 1.8], carts: [11, 1.8], fuel: [9, 2.6], stairs: [7, 2.4] };
   for (const q of AP.props) { const [l, w] = PROP[q.k], s = Math.abs(Math.sin(q.h)) > 0.5; W.solids.push({ x0: q.x - (s ? l : w) / 2, z0: q.z - (s ? w : l) / 2, x1: q.x + (s ? l : w) / 2, z1: q.z + (s ? w : l) / 2, h: 2.5 }); }
 }
