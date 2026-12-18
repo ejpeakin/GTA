@@ -77,6 +77,14 @@ A.hero = (o) => {
   const crown = new THREE.Mesh(new THREE.SphereGeometry(hr * 0.86, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: o.cap || '#ffffff' })), brim = new THREE.Mesh(new THREE.BoxGeometry(hr * 1.2, 0.02, hr * 0.8), crown.material);
   crown.material.skinning = false; brim.position.set(0, 0, hr * 0.95); cap.add(crown, brim); cap.position.set(H.headC[0], H.headTop - hr * 0.62, H.headC[1]); body.add(cap);
   cap.visible = !!o.cap; crown.castShadow = true;
+  if (o.hat === 'fedora') {   // a fedora instead: a pinched crown with a band, and a wide brim all round
+    crown.visible = brim.visible = false;
+    const fm = crown.material, band = new THREE.MeshLambertMaterial({ color: '#2a2a2a' });
+    const fc = new THREE.Mesh(new THREE.CylinderGeometry(hr * 0.6, hr * 0.74, hr * 0.72, 16), fm); fc.position.y = hr * 0.42;
+    const fb = new THREE.Mesh(new THREE.CylinderGeometry(hr * 1.4, hr * 1.4, hr * 0.05, 24), fm); fb.position.y = hr * 0.06; fb.scale.z = 1.12;
+    const fr = new THREE.Mesh(new THREE.CylinderGeometry(hr * 0.75, hr * 0.76, hr * 0.16, 16), band); fr.position.y = hr * 0.15;
+    cap.add(fc, fb, fr); fc.castShadow = fb.castShadow = true;
+  }
   // ride on the head bone (keeping its place in the bind pose), so the cap moves with the head when walking and running
   const headBone = bones.find(b => b.name === 'head');
   if (headBone) { root.updateMatrixWorld(true); headBone.attach(cap); }
@@ -153,18 +161,55 @@ A.heroAnim = (p, speed, dt) => {
 // ---------- on a motorcycle: sat on the seat, leaning with the bike, knees bent, hands on the bars ----------
 const RIDE = [['thigh_l', 'x', -1.3], ['thigh_r', 'x', -1.3], ['calf_l', 'x', 1.2], ['calf_r', 'x', 1.2], ['upperarm_l', 'x', 0.75], ['upperarm_r', 'x', 0.75], ['upperarm_l', 'z', 0.6], ['upperarm_r', 'z', -0.6], ['spine_02', 'x', 0.15]];
 const AX = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+// where the hands go: the handlebar grips on each bike, in the bike's own space (from the models)
+const GRIPS = { scrambler: [0.36, 1.13, 0.28], chopper: [0.22, 1.08, 0.125] };
+const ARMS = [['upperarm_l', 'lowerarm_l', 'hand_l'], ['upperarm_r', 'lowerarm_r', 'hand_r']];
+const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _v5 = new THREE.Vector3(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
+// turn a bone by a rotation given in world space
+const turnWorld = (bone, q) => { bone.parent.getWorldQuaternion(_q2); _q3.copy(_q2).invert().multiply(q).multiply(_q2); bone.quaternion.premultiply(_q3); bone.updateMatrixWorld(true); };
+// two-bone IK: bend the elbow so the arm spans the distance, point the shoulder at the target, then swing the elbow toward the pole
+const reach = (U, L, H, T, pole) => {
+  const S = U.getWorldPosition(_v1), E = L.getWorldPosition(_v2), P = H.getWorldPosition(_v3);
+  const a = S.distanceTo(E), b = E.distanceTo(P), d = G.clamp(S.distanceTo(T), Math.abs(a - b) + 1e-3, a + b - 1e-3);
+  const u = _v4.copy(S).sub(E), w = _v5.copy(P).sub(E), cur = u.angleTo(w), want = Math.acos(G.clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1));
+  const n = u.clone().cross(w); if (n.lengthSq() < 1e-8) n.copy(pole).sub(E).cross(u);
+  turnWorld(L, _q1.setFromAxisAngle(n.normalize(), want - cur));
+  // shoulder: hand onto the target
+  U.getWorldPosition(_v1); H.getWorldPosition(_v3);
+  turnWorld(U, _q1.setFromUnitVectors(_v3.sub(_v1).normalize(), _v4.copy(T).sub(_v1).normalize()));
+  // elbow toward the pole: a twist about the shoulder-to-hand line
+  U.getWorldPosition(_v1); L.getWorldPosition(_v2);
+  const ax = _v4.copy(T).sub(_v1).normalize(), e = _v2.sub(_v1), pl = pole.clone().sub(_v1);
+  e.sub(ax.clone().multiplyScalar(e.dot(ax))); pl.sub(ax.clone().multiplyScalar(pl.dot(ax)));
+  if (e.lengthSq() > 1e-8 && pl.lengthSq() > 1e-8) { let ang = e.angleTo(pl); if (e.clone().cross(pl).dot(ax) < 0) ang = -ang; turnWorld(U, _q1.setFromAxisAngle(ax, ang)); }
+};
 A.ride = (p, c, dt) => {
   const m = p.m, an = m.anim; if (!an) return;
   an.play('idle', 1, 0.15); an.mixer.update(dt);
   const bones = m.rideBones || (m.rideBones = Object.fromEntries(m.torso.skeleton.bones.map(b => [b.name, b]))), base = m.rideBase || (m.rideBase = {}), out = m.rideOut || (m.rideOut = {});
+  const posed = m.ridePosed || (m.ridePosed = [...new Set([...RIDE.map(r => r[0]), ...ARMS.flat()])].filter(n => bones[n]));
   // bones the clip doesn't move would keep turning every frame: put those back where they were before the bend
-  for (const n in out) { const bn = bones[n]; if (bn.quaternion.equals(out[n])) bn.quaternion.copy(base[n]); base[n] = bn.quaternion.clone(); }
-  for (const [n, ax, a] of RIDE) { const bn = bones[n]; if (!bn) continue; if (!base[n]) base[n] = bn.quaternion.clone(); bn.rotateOnAxis(AX[ax], a); }
-  for (const [n] of RIDE) if (bones[n]) out[n] = bones[n].quaternion.clone();
+  for (const n of posed) { const bn = bones[n]; if (out[n] && bn.quaternion.equals(out[n])) bn.quaternion.copy(base[n]); base[n] = bn.quaternion.clone(); }
+  for (const [n, ax, a] of RIDE) { const bn = bones[n]; if (bn) bn.rotateOnAxis(AX[ax], a); }
   // the seat, carried round with the bike's heading and lean (the bike leans about its own ground line)
   const [sy, sz] = c.d.seat, h = c.h, ln = c.mesh.rotation.z, y = sy - 0.78;
   m.root.position.set(c.x + Math.sin(h) * sz + Math.cos(h) * Math.sin(ln) * -y, Math.cos(ln) * y, c.z + Math.cos(h) * sz - Math.sin(h) * Math.sin(ln) * -y);
   m.root.rotation.set(0, h, ln);
+  // hands on the grips: bend each arm (elbow, then shoulder) until the hand reaches its grip
+  const gp = GRIPS[c.type];
+  if (gp) {
+    c.mesh.position.set(c.x, c.y, c.z); c.mesh.rotation.y = c.h;   // the bike where it is this frame (it's drawn there a moment later)
+    m.root.updateMatrixWorld(true); c.mesh.updateMatrixWorld(true);
+    const gl = c.mesh.localToWorld(new THREE.Vector3(gp[0], gp[1], gp[2])), gr = c.mesh.localToWorld(new THREE.Vector3(-gp[0], gp[1], gp[2]));
+    for (const [u, l, hd] of ARMS) {
+      const U = bones[u], L = bones[l], H = bones[hd]; if (!U || !L || !H) continue;
+      H.getWorldPosition(_v1); const near = _v1.distanceToSquared(gl) < _v1.distanceToSquared(gr), tg = near ? gl : gr;
+      // elbows out to the side and down, behind the grips
+      const pole = c.mesh.localToWorld(new THREE.Vector3((near ? 1 : -1) * gp[0] * 2.2, gp[1] - 0.45, gp[2] - 0.35));
+      reach(U, L, H, tg, pole);
+    }
+  }
+  for (const n of posed) out[n] = bones[n].quaternion.clone();
 };
 
 // ---------- player on foot ----------
@@ -270,13 +315,15 @@ const ringT = (R, x, z) => {
 };
 // people on foot are the player's own figure, each in one colour of their own; cops in navy with a cap
 const NPC_COLS = ['#ff6b5b', '#ffd166', '#06d6a0', '#118ab2', '#f78fb3', '#8338ec', '#fb8500', '#3a86ff', '#ef476f', '#7fb069', '#e9c46a', '#a26769', '#c77dff', '#4ecdc4'];
+// Victor Crane: a black suit and a black fedora
+A.CRANE = { npc: true, shirt: '#151515', pants: '#101010', body: '#1d1d1d', cap: '#0b0b0b', hat: 'fedora' };
 A.npcLook = cop => {
   if (cop) return { npc: true, shirt: '#1f3b73', pants: '#1a2238', body: '#1f3b73', cap: '#1a2238' };
   const c = G.pick(NPC_COLS); return { npc: true, shirt: c, pants: c, body: c };
 };
 A.spawnPed = (x, z, o = {}) => {
   const b = W().blockAt(x, z) || W().blocks[0], R = ring(b);
-  const m = G.heroModel ? A.hero(A.npcLook(o.cop)) : A.person(o.cop ? { shirt: '#1f3b73', pants: '#1a2238', cap: '#1a2238' } : {});
+  const m = G.heroModel ? A.hero(o.look || A.npcLook(o.cop)) : A.person(o.cop ? { shirt: '#1f3b73', pants: '#1a2238', cap: '#1a2238' } : {});
   G.scene.add(m.root);
   const ped = { x, z, h: 0, vx: 0, vz: 0, m, b, R, t: ringT(R, x, z), dir: Math.random() < 0.5 ? 1 : -1, speed: 1.2 + Math.random() * 0.5, flee: 0, down: 0, cop: !!o.cop, fx: 0, fz: 0, hp: 2 };
   A.peds.push(ped); return ped;
@@ -297,7 +344,8 @@ A.updatePeds = (dt) => {
   for (const p of A.peds) {
     let speed = 0;
     if (p.cop && p.down > 0) p.out = true;   // a cop who goes down stays down
-    if (p.out) { p.down = 1; p.x += p.vx * dt; p.z += p.vz * dt; p.vx *= 0.92; p.vz *= 0.92; }
+    if (p.held) speed = p.walk || 0;   // a cutscene is moving this one
+    else if (p.out) { p.down = 1; p.x += p.vx * dt; p.z += p.vz * dt; p.vx *= 0.92; p.vz *= 0.92; }
     else if (p.down > 0) {
       p.down -= dt; p.x += p.vx * dt; p.z += p.vz * dt; p.vx *= 0.92; p.vz *= 0.92; W().collide(p, 0.35);
       if (p.down <= 0) { p.flee = 5; p.fx = cx; p.fz = cz; }
@@ -323,7 +371,7 @@ A.updatePeds = (dt) => {
         p.flee = 2 + Math.random() * 2; p.fx = c.x; p.fz = c.z;
       }
     }
-    if (p.down <= 0) {
+    if (p.down <= 0 && !p.held) {
       const hit = carPush(p, 0.35);
       if (hit && !p.cop) {
         p.down = 3.5; p.vx = hit.nx * hit.rel * 0.9; p.vz = hit.nz * hit.rel * 0.9; G.audio.sfx('thud');

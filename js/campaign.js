@@ -5,7 +5,7 @@
 (() => {
 const W = G.world, V = G.veh, A = G.act, game = G.game, $ = id => document.getElementById(id);
 const ST = G.story = { talking: false };
-const COL = { Dex: '#3fbfa8', Rosa: '#ff5d8f', Vinnie: '#b48ed0', Marisol: '#3ab7e8', Crane: '#e0b43a', Hollis: '#6f9cff', You: '#f2efe9' };
+const COL = { Officer: '#8fb4ff', Dex: '#3fbfa8', Rosa: '#ff5d8f', Vinnie: '#b48ed0', Marisol: '#3ab7e8', Crane: '#e0b43a', Hollis: '#6f9cff', You: '#f2efe9' };
 
 // ---------- places ----------
 const place = (type, name) => W.places.find(p => p.type === type && (!name || p.name === name));
@@ -111,11 +111,7 @@ const CH = [
     { t: 'car' },
     { t: 'chase', type: 'super', color: '#f2f2f2', near: [80, 150], cruise: 26, bail: 55, time: 130, runner: true, name: "Crane's <b>Ghost RS</b>", text: "Stop <b>Crane</b> before he reaches his jet. Ram the Ghost RS" },
     { t: 'catch', time: 60, text: 'Crane is running. <b>Catch him</b>' },
-    { t: 'talk', lines: [
-      ['Crane', 'Wait, wait! I can pay you. Name a number!'],
-      ['You', "Tell it to Sergeant Hollis. You two can share a cell."],
-      ['Dex', "(phone) Cops are on their way to pick him up. Palmera Bay is ours again."],
-      ['Rosa', "(phone) Drinks at the Pixel Palace. You're buying. Kidding. Crane is."] ] } ] },
+    { t: 'cine' } ] },
 ];
 ST.chapters = CH;
 
@@ -206,7 +202,7 @@ const STEPS = {
       // he bails out and runs for it
       const at = gone ? xz(S.target) : xz(c);
       if (!gone) { c.ai = null; c.npc = false; c.parked = true; c.vx *= 0.3; c.vz *= 0.3; }
-      const ped = A.spawnPed(at.x + Math.cos(c.h) * 2.2, at.z - Math.sin(c.h) * 2.2); ped.keep = true; ped.flee = 8; ped.fx = p.x; ped.fz = p.z; S.objs.push(ped);
+      const ped = A.spawnPed(at.x + Math.cos(c.h) * 2.2, at.z - Math.sin(c.h) * 2.2, s.runner ? { look: A.CRANE } : {}); ped.keep = true; ped.flee = 8; ped.fx = p.x; ped.fz = p.z; S.objs.push(ped);
       if (s.runner) S.runner = ped;
       j.t = 0; G.audio.sfx('crash', 1); game.toast(s.runner ? 'Crane bailed out!' : 'The thug bailed out!');
       return true;
@@ -293,6 +289,105 @@ const STEPS = {
   },
 };
 
+// ---------- the finale: a movie cut. Letterbox, camera shots, subtitles, then THE END ----------
+const ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+const CUT = 29.5;   // seconds, start to fade-out
+const LINES = [
+  [0.5, 'Crane', 'Wait, wait! I can pay you. Name a number!'],
+  [3.3, 'You', 'Tell it to Sergeant Hollis. You two can share a cell.'],
+  [6.6, 'Dex', '(phone) Squad car\'s pulling up now. Don\'t let him run.'],
+  [11.4, 'Officer', 'Victor Crane, you\'re under arrest. Watch your head.'],
+  [16.6, 'Dex', '(phone) Crane\'s in cuffs. Palmera Bay is ours again.'],
+  [20.4, 'Rosa', '(phone) Drinks at the Pixel Palace. You\'re buying. Kidding. Crane is.'],
+];
+const cineOff = () => {
+  ST.cine = false; ST.cineCam = null; ST.cineAt = null; document.body.classList.remove('cine');
+  const el = $('cine'); if (el) { el.className = ''; el.querySelector('.fade').style.opacity = 0; }
+};
+ST.skip = () => { if (S && S.s && S.s.t === 'cine') S.s.time = CUT; };
+STEPS.cine = {
+  start: (s) => {
+    unmark();
+    const p = G.player, r = S.runner;
+    if (p.car) game.exitCar(p.car, true);
+    game.setHeat(0);
+    // stage it: Crane caught, facing you two metres away
+    r.held = true; r.walk = 0; r.flee = 0; r.down = 0; r.vx = r.vz = 0;
+    let ax = p.x - r.x, az = p.z - r.z; const d = Math.hypot(ax, az) || 1; ax /= d; az /= d;
+    p.x = r.x + ax * 2.2; p.z = r.z + az * 2.2; p.vx = p.vz = 0; p.h = Math.atan2(-ax, -az); r.h = Math.atan2(ax, az);
+    s.ax = ax; s.az = az;
+    // the squad car comes in from the side, down the clearest straight line it can find
+    let ux = az, uz = -ax, far = 40;
+    for (let k = 0; k < 16; k++) {
+      const a = k / 16 * Math.PI * 2, vx = Math.sin(a), vz = Math.cos(a);
+      if (Math.abs(vx * ax + vz * az) > 0.6) continue;
+      if (W.clearLine(r.x + vx * 40, r.z + vz * 40, r.x + vx * 6, r.z + vz * 6)) { ux = vx; uz = vz; break; }
+      if (k === 15) far = 9;
+    }
+    s.u = [ux, uz]; s.from = { x: r.x + ux * far, z: r.z + uz * far }; s.to = { x: r.x + ux * 6.5, z: r.z + uz * 6.5 };
+    const c = V.spawn('police', s.from.x, s.from.z, Math.atan2(-ux, -uz), {}); c.story = true; c.keep = true; c.siren = true; S.objs.push(c); s.car = c;
+    // traffic near the scene clears out, and anything still coming stops short (see the AI loop in game.js)
+    ST.cineAt = { x: r.x, z: r.z };
+    for (const q of V.list.slice()) if (q.ai && !q.ai.cop && !q.story && q.driver !== 'player' && !q.mine && G.d2(q.x, q.z, r.x, r.z) < 45 * 45) V.remove(q);
+    s.time = 0; s.li = -1; s.cop = null; s.gone = false; s.sunset = false;
+    ST.cine = true; document.body.classList.add('cine'); $('cine').className = 'on';
+    $('cine').querySelector('.sub').innerHTML = '';
+    ST.cineCam = (cam) => shot(s, cam);
+  },
+  update: (s, p, j, dt) => {
+    const r = S.runner, c = s.car, t = (s.time += dt), [ux, uz] = s.u;
+    // subtitles
+    let li = -1; for (let k = 0; k < LINES.length; k++) if (t >= LINES[k][0]) li = k;
+    if (t > 24) li = -1;
+    if (li !== s.li) { s.li = li; const sub = $('cine').querySelector('.sub');
+      if (li < 0) sub.innerHTML = ''; else { const [, who, say] = LINES[li]; sub.innerHTML = `<b style="color:${COL[who] || '#fff'}">${who}</b> ${say}`; if (G.audio.on) G.audio.tone(880, 0.04, 'sine', 0.05); } }
+    // the squad car pulls up and stops
+    const k = ease((t - 6) / 3.5); c.x = G.lerp(s.from.x, s.to.x, k); c.z = G.lerp(s.from.z, s.to.z, k); c.vx = c.vz = 0; c.h = Math.atan2(-ux, -uz);
+    // the officer gets out, walks over, and takes Crane to the car
+    const door = { x: c.x + uz * 1.6, z: c.z - ux * 1.6 };
+    if (t > 10.6 && !s.cop) { G.audio.sfx('door'); s.cop = A.spawnPed(door.x, door.z, { cop: true }); s.cop.cop = false; s.cop.held = true; S.objs.push(s.cop); }
+    const walk = (q, a, b, t0, t1) => { const e = ease((t - t0) / (t1 - t0)); q.x = G.lerp(a.x, b.x, e); q.z = G.lerp(a.z, b.z, e); q.walk = e > 0 && e < 1 ? 1.4 : 0; if (q.walk) q.h = Math.atan2(b.x - a.x, b.z - a.z); };
+    if (s.cop && !s.gone) {
+      const by = { x: r.x + ux * 1.1, z: r.z + uz * 1.1 };
+      if (t < 13) { walk(s.cop, door, by, 10.8, 12.6); if (!s.cop.walk) s.cop.h = Math.atan2(r.x - s.cop.x, r.z - s.cop.z); s.crane0 = { x: r.x, z: r.z }; }
+      else if (t < 15.2) { walk(r, s.crane0, door, 13, 15); walk(s.cop, by, { x: door.x + ux * 1.2, z: door.z + uz * 1.2 }, 13, 15); }
+      else { s.gone = true; G.audio.sfx('door'); setTimeout(() => G.audio.sfx('door'), 350); A.removePed(r); A.removePed(s.cop); }
+    }
+    // the cut to the wide shot happens at golden hour: the last sunset
+    if (t > 16 && !s.sunset) { s.sunset = true; if (G.tod.hour > 6 && G.tod.hour < 18.3) { G.tod.hour = 18.45; G.tod.apply(true); } }
+    p.h = s.gone ? p.h : Math.atan2(r.x - p.x, r.z - p.z);
+    // THE END, then fade to black and hand the game back
+    $('cine').classList.toggle('end', t > 24.3);
+    $('cine').querySelector('.fade').style.opacity = G.clamp((t - 28) / 1.2, 0, 1);
+    if (t < CUT + 0.4) return false;
+    if (!s.gone) { A.removePed(r); if (s.cop) A.removePed(s.cop); }
+    cineOff(); game.snapCam(); return true;
+  },
+};
+// the camera, shot by shot
+const shot = (s, cam) => {
+  const t = s.time, p = G.player, r = S.runner, [ux, uz] = s.u, ax = s.ax, az = s.az, look = new THREE.Vector3();
+  cam.fov = 48; cam.updateProjectionMatrix();
+  if (t < 6) {           // 1: low close-up on Crane, pushing in
+    const k = ease(t / 6), side = 0.55, dist = G.lerp(3.2, 2.3, k);
+    cam.position.set(r.x + (ax * Math.cos(side) - az * Math.sin(side)) * dist, 1.05, r.z + (az * Math.cos(side) + ax * Math.sin(side)) * dist);
+    look.set(r.x, 1.45, r.z);
+  } else if (t < 10.8) { // 2: over your shoulder, the squad car arriving behind Crane
+    cam.position.set(p.x + ax * 2.6 - az * 0.9, 2.1, p.z + az * 2.6 + ax * 0.9);
+    look.set(G.lerp(r.x, s.car.x, 0.35), 1.1, G.lerp(r.z, s.car.z, 0.35));
+  } else if (t < 16) {   // 3: wide side angle on the arrest
+    const mx = (r.x + s.car.x) / 2, mz = (r.z + s.car.z) / 2, k = ease((t - 10.8) / 5.2);
+    cam.position.set(mx - uz * G.lerp(11, 9, k) + ux * 2, G.lerp(2.2, 3, k), mz + ux * G.lerp(11, 9, k) + uz * 2);
+    look.set(mx, 1.1, mz);
+  } else {               // 4: crane up over the city at sunset
+    // back up the open street the squad car came down, rising above the rooftops, with a slow turn
+    const k = ease((t - 16) / 13), a = Math.atan2(ux, uz) + 0.35 * Math.sin(k * 2), dist = G.lerp(5, 38, k);
+    cam.position.set(p.x + Math.sin(a) * dist, 2.4 + 105 * Math.pow(k, 1.4), p.z + Math.cos(a) * dist);
+    look.set(p.x - Math.sin(a) * 20 * k, G.lerp(1.2, 0, k), p.z - Math.cos(a) * 20 * k);
+  }
+  cam.lookAt(look);
+};
+
 // ---------- starting, running and ending a chapter ----------
 const begin = (k) => {
   const ch = CH[k];
@@ -325,11 +420,11 @@ ST.end = (ok, msg, title) => {
     else if (V.list.includes(o)) { if (o === pc) { o.story = false; o.keep = false; } else V.remove(o); }
   }
   if (S.m) game.rmMarker(S.m);
-  ST.talking = false; $('talk').classList.remove('on');
+  ST.talking = false; $('talk').classList.remove('on'); cineOff();
   const k = S.k, ch = S.ch; S = null; armed = false;
   if (ok) {
     game.story = k + 1; game.addMoney(ch.pay); game.addXp(ch.xp, 'story');
-    if (k === CH.length - 1) { game.big('The End', `Palmera Bay is free · +${G.fmt(ch.pay)}`); setTimeout(() => game.toast('Thanks for playing! The city is yours.'), 3200); }
+    if (k === CH.length - 1) { game.big('Palmera Bay is free', `Story complete · +${G.fmt(ch.pay)}`); setTimeout(() => game.toast('Thanks for playing! The city is yours.'), 3200); }
     else { const nx = CH[k + 1]; game.big('Chapter complete', `${ch.title} · +${G.fmt(ch.pay)}${nx.lvl && game.level() < nx.lvl ? ` · next chapter at level ${nx.lvl}` : ''}`); }
     G.audio.sfx('job');
   } else { game.big('Mission failed', `${msg && msg !== 'The job fell through.' ? msg + ' ' : ''}Go back to the gold marker to try again.`); G.audio.sfx('fail'); }
