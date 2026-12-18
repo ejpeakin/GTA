@@ -7,7 +7,7 @@ day and night cycle. East of the city, Palmera Bay Airport has a glass terminal 
 Walk off the beach or the sea wall to swim, but don't go out too far: sharks hunt in the deep water.
 Keep yourself fed, watered and rested: empty hunger, thirst or energy bars eat away your health. Get run over, blown up or bitten and you may break a leg, bleed or be concussed until a doctor at Mercy General treats you, and hospital bills are steep.
 Swimming, driving, arcade games and finished jobs earn XP; reach level 3 and Marisol texts you a new mission, Deep Dive.
-Play the story too: seven chapters about Victor Crane, the crooked businessman buying up Palmera Bay, and Sergeant Hollis, the cop on his payroll. Each chapter starts at a gold marker, and later ones unlock as you level up.
+Play the story too: seven chapters about Victor Crane, the crooked businessman buying up Palmera Bay, and Sergeant Hollis, the cop on his payroll. Each chapter starts at a gold marker, and later ones unlock as you level up. Reach 15,000 XP and something blows up far out at sea: a secret mission.
 
 Plain JavaScript and [three.js](https://threejs.org) (r128, loaded from cdnjs). There is no
 build step.
@@ -63,6 +63,7 @@ Progress saves automatically in the browser.
 | `js/crime.js`, `js/weapons.js`, `js/gps.js`, `js/time.js` | Robberies, the guns and crosshair, GPS routes, day and night |
 | `js/sea.js` | The open sea and its sharks |
 | `js/beach.js` | The beach: sand, foam, umbrellas, towels, loungers, lifeguard towers, volleyball court, boardwalks |
+| `js/isle.js`, `js/island.js`, `js/boats.js` | The secret mission's island far out at sea, Dex's boat and the boat leaving the island (the models load once the mission unlocks) |
 | `js/citykit.js`, `js/bus.js`, `js/rusty.js`, `js/policecar.js`, `js/wharf.js`, `js/bren.js`, `js/palm.js`, `js/plane.js`, `js/hero.js`, `js/heroanims.js`, `js/sharks.js` | 3D model and animation data |
 | `img/`, `models/` | Model textures, and the gun pack loaded as it is |
 
@@ -84,5 +85,8 @@ Progress saves automatically in the browser.
 - **Low Poly Motorcycle 001** by tedpermana (CC BY 4.0), the Night Rider at Sunset Motors
 - **Race Car Low Poly** by Francisco (sketchfab.com/Noc, CC BY 4.0), the Apex GP race car at Sunset Motors
 - **Bar** by Vladyslav Holhanov (sketchfab.com/vladicom08, CC BY 4.0), the back bar, counter and stools in the Velvet Lounge
+- **Low Poly Island** by EdwinRC (sketchfab.com/Edwin3D, CC BY 4.0), the island in the secret mission
+- **Ship Low-poly** by GerberArt (sketchfab.com/GerberArt, CC BY 4.0), Dex's fishing boat
+- **Fast Assault Boat (Low Poly)** by michael-dg (sketchfab.com/michael-dg, CC BY 4.0), the dark boat leaving the island
 
 The bus and palm tree models were supplied for the project.

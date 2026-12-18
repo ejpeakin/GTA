@@ -65,7 +65,7 @@ const viewCheck = () => {
       if (hit && (r.style.display === 'none' || r.style.visibility === 'hidden' || r.style.opacity === '0')) src.push('rule "' + r.cssText.slice(0, 90) + '" from ' + where);
     }
   }
-  const addedScripts = [...document.querySelectorAll('script, style, link[rel=stylesheet]')].filter(el => !startEls.has(el) && !(el.tagName === 'STYLE' && el.textContent.startsWith('#punchUI')));
+  const addedScripts = [...document.querySelectorAll('script, style, link[rel=stylesheet]')].filter(el => !startEls.has(el) && !(el.tagName === 'STYLE' && el.textContent.startsWith('#punchUI')) && !(el.dataset && el.dataset.game));   // data-game: our own lazy-loaded models
   if (addedScripts.length) src.push('added to the page after it loaded: ' + addedScripts.slice(0, 4).map(el => el.tagName.toLowerCase() + (el.src || el.href ? ' ' + (el.src || el.href).slice(0, 70) : '')).join(', '));
   if (src.length) why.push('SOURCE: ' + src.join(' | '));
   if (why.length) {
@@ -611,7 +611,7 @@ G.player = A.makePlayer(spawnAt.x, spawnAt.z + 8); G.player.h = 0;
 const carAlarm = (c) => { let n = 0; const t = setInterval(() => { if (++n > 6 || c.dead) return clearInterval(t); if (!game.paused) G.audio.sfx('horn'); }, 380); };
 const enterCar = () => {
   const p = G.player; let best = null, bd = 30;
-  for (const c of V.list) { const d = G.d2(c.x, c.z, p.x, p.z); if (d < bd && !c.dead) { bd = d; best = c; } }
+  for (const c of V.list) { const d = G.d2(c.x, c.z, p.x, p.z) - (c.d.boat ? 14 : 0); if (d < bd && !c.dead) { bd = d; best = c; } }   // a boat is long: climb in anywhere along it
   if (!best) return;
   const c = best;
   if (c.npc) { // pull the driver out
@@ -632,7 +632,7 @@ const enterCar = () => {
 const exitCar = (c, silent) => {
   const p = G.player;
   p.x = c.x + Math.cos(c.h) * 2.2; p.z = c.z - Math.sin(c.h) * 2.2; p.h = c.h; p.vx = p.vz = 0;
-  W.collide(p, 0.4);
+  W.collide(p, 0.4, !!c.d.boat);   // off a boat you step into the water
   p.car = null; c.driver = null; c.parked = true; p.m.root.visible = true; p.m.root.rotation.set(0, p.h, 0);
   if (!silent) G.audio.sfx('door');
 };
@@ -891,7 +891,7 @@ const respawn = () => {
 };
 
 // ---------- save ----------
-const saveData = () => ({ ...G.body.save(), priors: game.priors || 0, story: game.story || 0, money: game.money, jobsDone: game.jobsDone, xp: game.xp, up: game.up, owned: game.owned, outfits: game.outfits, outfit: game.outfit, personal: game.personal, done: game.done, arcade: game.arcade, ...G.weapon.save(), hour: G.tod.hour, day: G.tod.day });
+const saveData = () => ({ ...G.body.save(), priors: game.priors || 0, story: game.story || 0, secret: game.secret || 0, money: game.money, jobsDone: game.jobsDone, xp: game.xp, up: game.up, owned: game.owned, outfits: game.outfits, outfit: game.outfit, personal: game.personal, done: game.done, arcade: game.arcade, ...G.weapon.save(), hour: G.tod.hour, day: G.tod.day });
 const save = () => { try { localStorage.setItem('sunset-hustle', JSON.stringify(saveData())); } catch (e) {} };
 const load = (data) => {
   let d = data && data.money != null ? data : null;
@@ -900,7 +900,7 @@ const load = (data) => {
     game.money = d.money || 0; game.jobsDone = d.jobsDone || 0; game.xp = d.xp || 0;
     for (const k of ['up', 'owned', 'outfits', 'personal', 'done', 'arcade']) if (d[k]) game[k] = d[k];
     G.weapon.load(d); G.body.load(d);
-    game.outfit = d.outfit || 0; game.story = d.story || 0; game.priors = d.priors || 0; if (d.hour != null) { G.tod.hour = d.hour; G.tod.day = d.day || 1; G.tod.apply(true); }
+    game.outfit = d.outfit || 0; game.story = d.story || 0; game.secret = d.secret || 0; game.priors = d.priors || 0; if (d.hour != null) { G.tod.hour = d.hour; G.tod.day = d.day || 1; G.tod.apply(true); }
   }
   A.dress(G.player.m, G.shops.OUTFITS[game.outfit] || G.shops.OUTFITS[0]);
   showJobs();
@@ -1134,7 +1134,7 @@ const step = (dt) => {
       const pc = V.list.find(q => isPolice(q) && !q.ai.cop && !q.dead && G.d2(q.x, q.z, c.x, c.z) < 45 * 45 && W.clearLine(q.x, q.z, c.x, c.z));
       if (pc) { game.speedT = G.time + 25; game.crime('speed'); }
     }
-    if (c.slip > 5 && V.speed(c) > 8 && Math.random() < dt * 8) { G.audio.sfx('skid', Math.min(1, c.slip / 10)); V.fx.puff(c.x, 0.3, c.z, 0xdddddd, 0, 1, 0.6); }
+    if (c.slip > 5 && V.speed(c) > 8 && !c.d.boat && Math.random() < dt * 8) { G.audio.sfx('skid', Math.min(1, c.slip / 10)); V.fx.puff(c.x, 0.3, c.z, 0xdddddd, 0, 1, 0.6); }
     G.audio.engine(G.clamp(Math.abs(c.vf) / c.d.top, 0, 1) * 1.1 + (inp.f ? 0.1 : 0), Math.abs(inp.f), true);
     G.weapon.update(dt);
   } else {
@@ -1204,6 +1204,7 @@ const step = (dt) => {
   if (W.beachTick) W.beachTick(dt);
   A.updatePeds(dt);
   G.sea.update(dt);
+  G.isle.tick(dt);
   if (W.airportTick) W.airportTick(dt);
   V.fx.update(dt);
   // pickups
