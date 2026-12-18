@@ -255,6 +255,7 @@ for (let bj = 0; bj < N - 1; bj++) for (let bi = 0; bi < N - 1; bi++) {
     W.porticos.push({ x0: cx - w * 0.45, x1: cx + w * 0.45, z0: fz, z1: fz + 3.8, y: 10 });
     sign('PALMERA COUNTY COURTHOUSE', cx, 12.7, fz + 3.86, 30, '#efe9dc', '#3b3226', 2.2);
     W.specials.court = { x: cx, z: fz + 5, name: 'Courthouse', b };   // you walk out onto the steps
+    W.places.push({ type: 'court', name: 'Courthouse cashier', noMap: true, x: cx, z: fz + 4.5, r: 3 });   // pay off a court fine here (only shows while you owe one)
     for (let r = 3; r < 4; r++) for (let k = 0; k < 9; k++) W.parking.push({ x: L.x0 + 5 + k * 6.4, z: L.z0 + 7 + r * 15, h: r % 2 ? Math.PI : 0 });
     continue;
   }

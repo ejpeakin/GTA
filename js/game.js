@@ -763,21 +763,23 @@ const fmtStay = h => h >= 48 ? Math.round(h / 24) + ' days' : h >= 24 ? '1 day' 
 const courtroom = (v) => {
   if (!v) return;
   game.paused = true; game.modal = true; try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
-  const paid = Math.min(game.money, v.fine);
+  // short of cash? You pay what you have and owe the court the rest plus 50%, due the end of the day after you're released
+  const paid = Math.min(Math.max(0, game.money), v.fine), owe = Math.round((v.fine - paid) * G.body.RATE);
+  const out = G.tod.day + Math.floor(v.hours / 24) + (G.tod.hour + v.hours % 24 >= 24 ? 1 : 0);
   $('courtCharges').innerHTML = ''; for (const l of v.lines) { const li = document.createElement('li'); li.textContent = l; $('courtCharges').appendChild(li); }
   $('courtSay').textContent = '“' + v.say + (v.priors ? ` And this is not your first time before me: ${v.priors} prior conviction${v.priors > 1 ? 's' : ''}.` : '') + '”';
-  $('courtFine').textContent = G.fmt(v.fine) + (paid < v.fine ? ` (you had ${G.fmt(paid)}: the rest is written off)` : '');
+  $('courtFine').textContent = G.fmt(v.fine) + (owe ? ` · you had ${G.fmt(paid)}: owe ${G.fmt(owe)} (the rest plus 50%) by the end of Day ${out + 1}` : '');
   $('courtTime').textContent = fmtStay(v.hours) + ' in Palmera County Jail';
   $('court').classList.add('on'); G.audio.sfx('thud'); setTimeout(() => G.audio.sfx('thud'), 260);
   const done = () => {
     if (!$('court').classList.contains('on')) return;
     $('court').classList.remove('on'); removeEventListener('keydown', key);
-    addMoney(-paid); game.priors = (game.priors || 0) + 1;
+    game.priors = (game.priors || 0) + 1; G.body.fine(v.fine, out + 1);   // pay what you have; the rest plus 50% is due the day after you walk out
     // time served: the days go by (and with them, your businesses pay out); the jail feeds you
     let h = v.hours; while (h >= 24) { G.tod.day++; game.newDay(); h -= 24; } if (G.tod.hour + h >= 24) { G.tod.day++; game.newDay(); } G.tod.hour = (G.tod.hour + h) % 24; G.tod.apply(true);
     if (G.body.feed) G.body.feed({ hunger: 70, thirst: 70 });
     game.paused = false; game.modal = false; game.resume && game.resume(); cam.snap = true;
-    big('Released', 'Time served: ' + fmtStay(v.hours)); save();
+    big('Released', 'Time served: ' + fmtStay(v.hours) + (owe ? ` · owe the court ${G.fmt(G.body.court.debt)}, pay at the Courthouse` : '')); save();
   };
   const key = e => { if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); done(); } };
   addEventListener('keydown', key); $('courtGo').onclick = done;
@@ -790,7 +792,15 @@ const pullOver = () => {
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
   if (car) { car.vx = car.vz = 0; car.vf = 0; }
   const el = $('stop'), who = 'Officer ' + G.pick(OFFICERS), priors = Math.min(game.priors || 0, 5);
-  const ask = {
+  // some officers are just plain furious (more of them if you've got a record, or you just rammed their car):
+  // they shout, they're harder to talk round, and they're less likely to take a bribe
+  const mad = Math.random() < 0.3 + priors * 0.06 + (why === 'bump' ? 0.25 : 0);
+  const ask = mad ? {
+    speed: G.pick(['WHY THE HELL WERE YOU GOING THAT FAST?! You almost took out a whole crosswalk!', 'Are you out of your mind?! I clocked you at double the limit! License. NOW.', 'You think this is a racetrack?! Hands on the wheel where I can see them!']),
+    ped: G.pick(['You think you can just shove people around in MY city?! Hands where I can see them!', 'I just watched you knock somebody flat! What the hell is wrong with you?!']),
+    steal: G.pick(['Don\'t even THINK about lying to me. This car is stolen and we both know it!', 'Stolen plates?! In broad daylight?! You\'ve got some nerve!']),
+    bump: G.pick(['You SMASHED my cruiser! Do you have any idea what you just did?!', 'Are you BLIND?! You just rammed a police car! Hands on the wheel, now!']),
+  }[why] : {
     speed: G.pick(['License and registration. Know how fast you were going back there?', 'You were flying through my street. Where\'s the fire?']),
     ped: car ? 'Somebody matching your description got rough with a pedestrian a few blocks back. That you?' : G.pick(['Hold it. Got a call about someone shoving people around. You fit the description.', 'Hands where I can see them. Witnesses say you started a fight back there.']),
     steal: 'Plates on this car came back flagged. Want to tell me how you came by it?',
@@ -798,16 +808,23 @@ const pullOver = () => {
   }[why];
   const excuse = { speed: G.pick(['My wife\'s having a baby!', 'I\'m late for my shift at the hospital.']), ped: 'He swung first, I swear.', steal: 'It\'s my cousin\'s. He lent it to me.', bump: 'The brakes gave out, I swear!' }[why];
   const fine = { speed: 150, ped: 300, steal: 400, bump: 250 }[why], bribe = 250;
-  const letP = { speed: 0.5, ped: 0.4, steal: 0.25, bump: 0.35 }[why] - priors * 0.05;   // a record makes them less forgiving
+  const letP = { speed: 0.5, ped: 0.4, steal: 0.25, bump: 0.35 }[why] - priors * 0.05 - (mad ? 0.2 : 0);   // a record (or a temper) makes them less forgiving
   // outcomes: 'go' let off with a warning, 'ticket' a fine, 'tow' car impounded plus a fine, 'cuff' arrested (BUSTED)
   const ticket = why === 'steal' ? 'tow' : 'ticket';
   const choose = (k) => {
     const x = Math.random(); let out, line;
     if (k === 'sorry') { out = x < letP + 0.1 ? 'go' : ticket; }
     else if (k === 'excuse') { out = x < letP + 0.15 ? 'go' : x < 0.8 ? ticket : why === 'steal' ? 'cuff' : 'ticket2'; }
-    else if (k === 'bribe') { out = x < 0.55 ? 'paid' : 'cuff'; if (out === 'cuff') game.charge('bribe'); }
+    else if (k === 'bribe') { out = x < (mad ? 0.3 : 0.55) ? 'paid' : 'cuff'; if (out === 'cuff') game.charge('bribe'); }
     else { close(); game.charge('evade'); setHeat(2); big('Failure to stop', car ? 'Floor it!' : 'Run!'); return; }
-    line = {
+    line = mad ? {
+      go: G.pick(['...Fine. Get out of my sight before I change my mind.', 'Ugh. GO. And if I see you again today, you\'re done.']),
+      ticket: why === 'speed' ? 'You\'re getting a ticket, and you\'re LUCKY that\'s all you\'re getting! Slow. Down.' : why === 'bump' ? 'You\'re paying for that dent, pal! Here\'s your ticket. Now get that piece of junk off my road!' : 'Here\'s your fine. Now get out of here before I find a reason to haul you in!',
+      ticket2: 'Do I LOOK stupid to you?! Maximum fine. Keep talking and I\'ll double it again!',
+      tow: 'Stolen car, stolen time! This thing\'s getting towed and YOU\'RE walking. Out!',
+      paid: '...Hmph. I didn\'t see anything. Now get lost before I change my mind.',
+      cuff: k === 'bribe' ? 'You\'re trying to BRIBE me?! That\'s it, hands behind your back! You\'re under arrest!' : 'That\'s IT! Out of the vehicle, NOW! You\'re under arrest!',
+    }[out] : {
       go: G.pick(car ? ['Alright. I\'ll let you off with a warning this time. Drive safe.', 'Today\'s your lucky day. Go on, get out of here.'] : ['Fine. Keep your hands to yourself and we won\'t have a problem.', 'Go on. I don\'t want to see you again today.']),
       ticket: why === 'speed' ? 'Uh-huh. I\'m writing you a ticket. Slow it down.' : why === 'bump' ? 'You\'re getting a ticket for careless driving. And watch where you\'re going.' : 'I\'m writing you up for disorderly conduct. Pay the fine and stay out of trouble.',
       ticket2: 'You think I was born yesterday? That\'s the maximum fine.',
@@ -843,7 +860,7 @@ const pullOver = () => {
     else if (bind.length === 1 && (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE')) { e.preventDefault(); bind[0](); }
   };
   const close = () => { el.classList.remove('on'); removeEventListener('keydown', key); game.paused = false; game.modal = false; game.resume(); cam.snap = true; };
-  el.querySelector('.who span').textContent = who;
+  el.querySelector('.who span').textContent = who + (mad ? ' · furious' : ''); el.classList.toggle('mad', mad);
   el.querySelector('.say').textContent = '“' + ask + '”';
   el.querySelector('.res').style.display = 'none';
   opts([
@@ -855,6 +872,7 @@ const pullOver = () => {
   el.classList.add('on'); addEventListener('keydown', key);
   G.audio.sfx('door'); if (G.audio.on) G.audio.tone(520, 0.12, 'square', 0.05);
 };
+game.pullOver = pullOver;
 const respawn = () => {
   cam.snap = true; game.slow = 1; game.over = 0; $('wasted').className = ''; $('big').classList.remove('busted');
   const p = G.player, s = W.specials[game.overWhere];

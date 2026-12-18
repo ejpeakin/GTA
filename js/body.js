@@ -40,17 +40,34 @@ B.charge = (cost) => {
   G2.big('On credit', `You owe Mercy General ${G.fmt(B.debt)} · pay by the end of Day ${B.debtDue}`); G.audio.sfx('cash');
   hudDebt(); G2.save(); return true;
 };
-B.payBack = () => {
-  const G2 = g(), n = Math.min(B.debt, Math.max(0, G2.money));
+// a court fine works the same way: what you can't pay is owed back plus 50% by the end of the day after you're released,
+// then a 25% late fee and the collectors. Pay it off on the courthouse steps.
+B.hosp = B; B.hosp.who = 'Mercy General'; B.hosp.what = 'hospital bill';
+B.court = { debt: 0, debtDue: 0, late: false, who: 'the court', what: 'court fine' };
+B.fine = (cost, dueDay) => {
+  const G2 = g(), C = B.court, paid = Math.min(Math.max(0, G2.money), cost), owe = Math.round((cost - paid) * B.RATE);
+  if (paid) G2.addMoney(-paid);
+  if (!owe) return 0;
+  if (!C.debt || !C.late) C.debtDue = Math.max(C.debt ? C.debtDue : 0, dueDay);
+  C.debt += owe; hudDebt(); G2.save(); return owe;
+};
+B.payBack = (a = B) => {
+  const G2 = g(), n = Math.min(a.debt, Math.max(0, G2.money));
   if (n <= 0) { G2.toast('No cash to pay with'); G.audio.sfx('fail'); return; }
-  G2.addMoney(-n); B.debt -= n; G.audio.sfx('cash');
-  if (B.debt <= 0) { B.debt = 0; B.late = false; G2.big('Bill paid off', 'Mercy General thanks you'); } else G2.toast(`Paid ${G.fmt(n)} · ${G.fmt(B.debt)} still owed`);
+  G2.addMoney(-n); a.debt -= n; G.audio.sfx('cash');
+  if (a.debt <= 0) { a.debt = 0; a.late = false; G2.big(a === B ? 'Bill paid off' : 'Fine paid off', a === B ? 'Mercy General thanks you' : 'Your slate with the court is clean'); } else G2.toast(`Paid ${G.fmt(n)} · ${G.fmt(a.debt)} still owed`);
   hudDebt(); G2.save();
 };
 const hudDebt = () => {
   const e = $('debt'); if (!e) return;
-  e.style.display = B.debt > 0 ? '' : 'none'; e.classList.toggle('late', B.late);
-  e.textContent = B.late ? `Overdue: ${G.fmt(B.debt)} to Mercy General · collectors take half your income` : `Owe Mercy General ${G.fmt(B.debt)} · due end of Day ${B.debtDue}`;
+  const on = [B, B.court].filter(a => a.debt > 0);
+  e.style.display = on.length ? '' : 'none'; e.textContent = '';
+  for (const a of on) {
+    const d = document.createElement('div'); d.className = a.late ? 'late' : '';
+    d.textContent = a.late ? `Overdue: ${G.fmt(a.debt)} to ${a === B ? 'Mercy General' : 'the court'} · collectors take half your income`
+      : a === B ? `Owe Mercy General ${G.fmt(a.debt)} · due end of Day ${a.debtDue}` : `Court fine ${G.fmt(a.debt)} · pay at the Courthouse by end of Day ${a.debtDue}`;
+    e.appendChild(d);
+  }
 };
 B.hudDebt = hudDebt;
 
@@ -129,17 +146,23 @@ B.update = (dt) => {
   for (const k in B.inj) drain += INJ_DRAIN[k] || 0;
   if (B.inj.bleed && Math.random() < dt * 2.5) G.veh.fx.puff(p.x, p.car ? 0.4 : 0.25, p.z, 0x9e0f22, 0, 0.35, 0.3);
   const cap = B.maxHealth(); if (p.health > cap) p.health = cap;
-  // the hospital bill: overdue after the day it was due; then collectors take half of your income (never your last $200)
-  if (B.debt > 0) {
-    if (!B.late && G.tod.day > B.debtDue) { B.late = true; B.seen = null; B.debt = Math.round(B.debt * 1.25); G2.big('Hospital bill overdue', `+25% late fee · collectors will take half of your income until ${G.fmt(B.debt)} is paid`); G.audio.sfx('fail'); hudDebt(); G2.save(); }
-    // collectors take half of whatever money comes in, but always leave you $200 for food and water
-    if (B.late) {
-      const m = G2.money, prev = B.seen == null ? KEEP : B.seen === -1 ? m : B.seen;   // the day it goes overdue: half of what you hold above $200; after a load: just new income
-      const n = Math.min(B.debt, Math.floor(Math.max(0, m - prev) / 2), Math.max(0, m - KEEP));
-      if (n > 0) { G2.addMoney(-n); B.debt -= n; if (B.debt <= 0) { B.debt = 0; B.late = false; G2.toast('Collectors: your hospital debt is paid off'); } else G2.toast(`Collectors took half: ${G.fmt(n)} · ${G.fmt(B.debt)} still owed`); hudDebt(); G2.save(); }
-      B.seen = G2.money;
-    } else B.seen = null;
+  // the hospital bill and court fines: overdue after the day they were due; then collectors take half of your income (never your last $200)
+  for (const a of [B, B.court]) if (a.debt > 0 && !a.late && G.tod.day > a.debtDue) {
+    if (!B.seen || B.seen === -1) B.seen = null;
+    a.late = true; a.debt = Math.round(a.debt * 1.25); G2.big(a === B ? 'Hospital bill overdue' : 'Court fine overdue', `+25% late fee · collectors will take half of your income until ${G.fmt(a.debt)} is paid`); G.audio.sfx('fail'); hudDebt(); G2.save();
   }
+  // collectors take half of whatever money comes in (one half for both debts, the hospital first), but always leave you $200 for food and water
+  const late = [B, B.court].filter(a => a.late && a.debt > 0);
+  if (late.length) {
+    const m = G2.money, prev = B.seen == null ? KEEP : B.seen === -1 ? m : B.seen;   // the day it goes overdue: half of what you hold above $200; after a load: just new income
+    const owed = late.reduce((t, a) => t + a.debt, 0), n = Math.min(owed, Math.floor(Math.max(0, m - prev) / 2), Math.max(0, m - KEEP));
+    if (n > 0) {
+      G2.addMoney(-n); let left = n;
+      for (const a of late) { const k = Math.min(a.debt, left); a.debt -= k; left -= k; if (a.debt <= 0) { a.debt = 0; a.late = false; } }
+      G2.toast(owed - n <= 0 ? 'Collectors: your debts are paid off' : `Collectors took half: ${G.fmt(n)} · ${G.fmt(owed - n)} still owed`); hudDebt(); G2.save();
+    }
+    B.seen = G2.money;
+  } else B.seen = null;
   if (drain) G2.hurt(drain * dt, 'body');
   // a concussion blurs and sways the view now and then
   const view = $('view');
@@ -163,12 +186,13 @@ const hudInj = () => {
 };
 
 // ---------- save ----------
-B.save = () => ({ needs: { h: Math.round(B.hunger), t: Math.round(B.thirst), s: Math.round(B.sleep) }, inj: Object.keys(B.inj), debt: { amt: B.debt, due: B.debtDue, late: B.late } });
+B.save = () => ({ needs: { h: Math.round(B.hunger), t: Math.round(B.thirst), s: Math.round(B.sleep) }, inj: Object.keys(B.inj), debt: { amt: B.debt, due: B.debtDue, late: B.late }, fine: { amt: B.court.debt, due: B.court.debtDue, late: B.court.late } });
 B.load = (d) => {
   const n = d && d.needs; B.hunger = n ? n.h : 100; B.thirst = n ? n.t : 100; B.sleep = n ? n.s : 100;
   B.inj = {}; for (const k of (d && d.inj) || []) if (B.INJURIES[k]) B.inj[k] = 1;
   for (const k in warned) warned[k] = false;
   const db = d && d.debt; B.debt = db ? db.amt || 0 : 0; B.debtDue = db ? db.due || 0 : 0; B.late = !!(db && db.late); B.seen = -1;
+  const fn = d && d.fine, C = B.court; C.debt = fn ? fn.amt || 0 : 0; C.debtDue = fn ? fn.due || 0 : 0; C.late = !!(fn && fn.late);
   hudInj(); hud(); hudDebt();
 };
 })();

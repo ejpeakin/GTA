@@ -96,6 +96,11 @@ const items = (pl) => {
     if (!G2.owned[pl.name]) out.push({ name: `Buy ${pl.name}`, desc: 'Safehouse: stash loot here, sleep to skip time and heal, your own car parks out front', price: pl.price, act: () => { if (pay(pl.price)) { G2.owned[pl.name] = true; g().big('Home sweet home', pl.name + ' is yours'); } } });
     else [['Sleep until morning', 7], ['Sleep until evening', 19], ['Sleep until midnight', 0]].forEach(([n, h]) => out.push({ name: n, desc: 'Full health, heat cleared', price: 'Sleep', act: () => { if (g().heat) { g().toast('Lose the cops first'); return; } const hrs = (h - G.tod.hour + 24) % 24 || 24; G.tod.set(h); heal(100); G.body.slept(hrs); S.close(); g().big('Rise and shine', G.tod.clock()); } }));
   }
+  if (pl.type === 'court') {   // the cashier on the courthouse steps: pay off a fine you couldn't cover
+    const C = G.body.court;
+    if (C.debt > 0) out.push({ name: C.late ? 'Pay your overdue fine' : 'Pay your court fine', desc: C.late ? 'Collectors take half of your income until it is paid' : `Due by the end of Day ${C.debtDue}`, price: 'Pay ' + G.fmt(Math.min(C.debt, Math.max(0, g().money))) + ' of ' + G.fmt(C.debt), act: () => G.body.payBack(C) });
+    else out.push({ name: 'Nothing owed', desc: 'Your slate with the court is clean', price: '', off: true, act: () => {} });
+  }
   if (pl.type === 'hospital') {
     // Mercy General: treatment isn't cheap
     const Bd = G.body, ks = Object.keys(Bd.inj);
@@ -199,12 +204,13 @@ S.near = () => {
     const r = pl.type === 'mods' ? 6 : pl.r + 1;
     if (G.d2(px, pz, pl.x, pl.z) > r * r) continue;
     if (p.car && pl.type !== 'mods' && pl.type !== 'biz') continue;
+    if (pl.type === 'court' && !G.body.court.debt) continue;
     if (pl.type === 'mods' && (!p.car || (G.game.job && G.game.job.def.kind === 'collect'))) continue; // tuning needs a car; and a car for a Dex job is a delivery
     return pl;
   }
   return null;
 };
-S.label = (pl) => pl.only ? 'buy' : ({ bank: 'rob the bank', store: 'shop or rob', clothes: 'buy clothes', cars: 'buy a car', mods: 'upgrade your ride', food: 'grab food', hospital: 'see a doctor', home: G.game.owned[pl.name] ? 'sleep' : 'view the property', biz: 'view the business', guns: 'buy a gun', arcade: 'play games' }[pl.type]);
+S.label = (pl) => pl.only ? 'buy' : ({ bank: 'rob the bank', store: 'shop or rob', clothes: 'buy clothes', cars: 'buy a car', mods: 'upgrade your ride', food: 'grab food', hospital: 'see a doctor', court: 'pay your court fine', home: G.game.owned[pl.name] ? 'sleep' : 'view the property', biz: 'view the business', guns: 'buy a gun', arcade: 'play games' }[pl.type]);
 S.spawnPersonal = () => {
   const pc = g().personal; if (!pc || (S.mine && V.list.includes(S.mine))) return;
   const home = W.places.find(p => p.type === 'home' && g().owned[p.name]) || W.specials.garage;
