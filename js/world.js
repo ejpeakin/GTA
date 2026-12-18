@@ -88,7 +88,7 @@ W.nightMats = []; W.signs = []; W.places = [];
 // ---------- layout ----------
 W.solids = []; W.blocks = []; W.columns = []; W.porticos = []; W.awnings = []; W.buildings = []; W.circles = []; W.trees = []; W.palms = []; W.lamps = []; W.parking = []; W.specials = {}; W.rustySpots = []; W.lakes = []; W.wharves = [];
 const PLACES = {
-  '4,3': { type: 'bank', name: 'Palmera National Bank', sign: 'BANK', bg: '#e9c46a', fg: '#3a2a00', col: '#f3eee3', vault: [3000, 5000] },
+  '4,3': { type: 'bank', name: 'Palmera National Bank', sign: 'BANK', bg: '#e9c46a', fg: '#3a2a00', col: '#f3eee3', vault: [9000, 15000] },
   '1,6': { type: 'bank', name: 'Coastline Savings', sign: 'COASTLINE SAVINGS', bg: '#2f6f8f', fg: '#ffffff', col: '#ece6da', vault: [1500, 3000] },
   '5,6': { type: 'store', name: 'Quick Stop', sign: 'QUICK STOP', bg: '#e63946', fg: '#ffffff', col: '#fff1d6' },
   '6,2': { type: 'store', name: 'Quick Stop', sign: 'QUICK STOP', bg: '#e63946', fg: '#ffffff', col: '#f2e2b1' },
