@@ -150,6 +150,23 @@ A.heroAnim = (p, speed, dt) => {
   an.mixer.update(dt);
 };
 
+// ---------- on a motorcycle: sat on the seat, leaning with the bike, knees bent, hands on the bars ----------
+const RIDE = [['thigh_l', 'x', -1.3], ['thigh_r', 'x', -1.3], ['calf_l', 'x', 1.2], ['calf_r', 'x', 1.2], ['upperarm_l', 'x', 0.75], ['upperarm_r', 'x', 0.75], ['upperarm_l', 'z', 0.6], ['upperarm_r', 'z', -0.6], ['spine_02', 'x', 0.15]];
+const AX = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+A.ride = (p, c, dt) => {
+  const m = p.m, an = m.anim; if (!an) return;
+  an.play('idle', 1, 0.15); an.mixer.update(dt);
+  const bones = m.rideBones || (m.rideBones = Object.fromEntries(m.torso.skeleton.bones.map(b => [b.name, b]))), base = m.rideBase || (m.rideBase = {}), out = m.rideOut || (m.rideOut = {});
+  // bones the clip doesn't move would keep turning every frame: put those back where they were before the bend
+  for (const n in out) { const bn = bones[n]; if (bn.quaternion.equals(out[n])) bn.quaternion.copy(base[n]); base[n] = bn.quaternion.clone(); }
+  for (const [n, ax, a] of RIDE) { const bn = bones[n]; if (!bn) continue; if (!base[n]) base[n] = bn.quaternion.clone(); bn.rotateOnAxis(AX[ax], a); }
+  for (const [n] of RIDE) if (bones[n]) out[n] = bones[n].quaternion.clone();
+  // the seat, carried round with the bike's heading and lean (the bike leans about its own ground line)
+  const [sy, sz] = c.d.seat, h = c.h, ln = c.mesh.rotation.z, y = sy - 0.78;
+  m.root.position.set(c.x + Math.sin(h) * sz + Math.cos(h) * Math.sin(ln) * -y, Math.cos(ln) * y, c.z + Math.cos(h) * sz - Math.sin(h) * Math.sin(ln) * -y);
+  m.root.rotation.set(0, h, ln);
+};
+
 // ---------- player on foot ----------
 A.makePlayer = (x, z) => {
   const m = A.hero({});

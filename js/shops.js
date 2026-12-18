@@ -11,7 +11,7 @@ S.OUTFITS = [
   { name: 'Business', price: 400, shirt: '#f8f9fa', pants: '#2b2d42', cap: null },
   { name: 'Gold Rush', price: 900, shirt: '#ffd166', pants: '#3d405b', cap: '#ffd166' },
 ];
-const CARS = [['compact', 900], ['sedan', 1600], ['taxi', 1800], ['van', 2400], ['bus', 3500], ['pickup', 4200], ['muscle', 5000], ['sports', 10000], ['roadster', 16000], ['super', 28000]];
+const CARS = [['compact', 900], ['scrambler', 2800], ['sedan', 1600], ['chopper', 6500], ['taxi', 1800], ['van', 2400], ['bus', 3500], ['pickup', 4200], ['muscle', 5000], ['sports', 10000], ['roadster', 16000], ['super', 28000]];
 S.CAR_PRICES = Object.fromEntries(CARS);
 const MODS = [
   { id: 'engine', name: 'Engine tune', cost: [1000, 2500, 5000], desc: 'More top speed and acceleration' },

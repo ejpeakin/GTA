@@ -15,6 +15,9 @@ V.TYPES = {
   roadster: { name: 'Sol Roadster', len: 4.4, wid: 2.25, hgt: 1.26, top: 62, acc: 19, grip: 9.5, turn: 2.6, mass: 1100, colors: ['#ffd23f', '#e63946', '#2a6fdb', '#1d1d22', '#f1f1ee', '#2bb673', '#ff8c1a', '#7b4bd6'] },
   rusty: { name: 'Old Rust Bucket', len: 5.2, wid: 1.87, hgt: 1.32, top: 31, acc: 6.5, grip: 6, turn: 2.05, mass: 1700, colors: ['#ffffff'] },
   pickup: { name: 'Dune Hauler', len: 5.3, wid: 2.05, hgt: 1.9, top: 43, acc: 11.5, grip: 7.5, turn: 2.15, mass: 2100, colors: ['#c62d2d', '#2f3a40', '#f4f1ea', '#3c6e91', '#6b7f3a', '#d98e2b', '#8a8f94'] },
+  // motorcycles (js/motorbikes.js): quick and light, lean into corners; a hard knock throws you off
+  scrambler: { name: 'Dust Devil 250', len: 2.1, wid: 0.8, hgt: 1.16, top: 50, acc: 16, grip: 8.5, turn: 3.0, mass: 190, bike: true, seat: [0.80, -0.22], colors: ['#ffffff'] },
+  chopper: { name: 'Night Rider', len: 2.15, wid: 0.8, hgt: 1.2, top: 56, acc: 15, grip: 8, turn: 2.6, mass: 280, bike: true, seat: [0.66, -0.3], colors: ['#ffffff'] },
   police: { name: 'Patrol Interceptor', len: 4.7, wid: 1.95, hgt: 1.45, top: 46, acc: 11, grip: 8.5, turn: 2.45, mass: 1500, colors: ['#f5f7fa'] },
 };
 V.trafficMix = ['bus', 'roadster', 'compact', 'compact', 'sedan', 'sedan', 'sedan', 'taxi', 'van', 'pickup', 'pickup', 'muscle', 'sports'];
@@ -65,6 +68,7 @@ const kitGeo = (o, uv) => {
   g.setIndex(o.i); return g;
 };
 let policeKit = null, roadKit = null;
+const bikeKits = {};
 // wheels baked into a model: cut their triangles out into their own pieces, centred on the hub, so they can spin and steer
 // src {p,n,uv?} flat arrays; tris: triangle numbers (into src.i, or vertex triples when src.i is absent); squashZ rounds out oval wheels
 const cutWheel = (src, tris, squashZ = 1) => {
@@ -266,6 +270,25 @@ V.model = (type, color) => {
     const beam = new THREE.Mesh(V.beamGeo, V.beamMat); beam.position.set(0, 0.06, d.len / 2 + 5.2); root.add(beam);
     return { root, body, wheels, extra: {}, bodyM: m.material };
   }
+  if (d.bike && G.motoModels && G.motoModels[type]) {
+    // the motorcycles: textured body, two wheels that spin (the front one steers)
+    if (!bikeKits[type]) {
+      const M = G.motoModels[type], tex = new THREE.TextureLoader().load(`img/moto_${type}.jpg`); tex.flipY = false; tex.anisotropy = 4;
+      const mats = { tex: new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }), grey: new THREE.MeshLambertMaterial({ color: 0x7a7d80, side: THREE.DoubleSide }) };
+      const geo = q => kitGeo({ p: q.p.map(v => v / 1000), n: q.n.map(v => v / 100), uv: q.u.map(v => v / 4096), i: q.i }, true);
+      const matOf = q => type === 'scrambler' && q.mat === 1 ? mats.grey : mats.tex;
+      bikeKits[type] = { body: M.body.map(q => ({ g: geo(q), m: matOf(q) })), wheels: M.wheels.map(w => ({ c: w.c, parts: w.parts.map(q => ({ g: geo(q), m: matOf(q) })) })) };
+    }
+    const K = bikeKits[type];
+    for (const q of K.body) { const m = new THREE.Mesh(q.g, q.m); m.castShadow = true; body.add(m); }
+    const wheels = K.wheels.map(k => {
+      const piv = new THREE.Group(); piv.position.set(...k.c); const w = new THREE.Group(); piv.add(w); root.add(piv);
+      for (const q of k.parts) { const m = new THREE.Mesh(q.g, q.m); m.castShadow = true; w.add(m); }
+      return { piv, w, front: k.c[2] > 0 };
+    });
+    const beam = new THREE.Mesh(V.beamGeo, V.beamMat); beam.position.set(0, 0.06, d.len / 2 + 5.2); beam.scale.x = 0.6; root.add(beam);
+    return { root, body, wheels, extra: {}, bodyM: new THREE.MeshLambertMaterial() };
+  }
   if (type === 'pickup') return pickupModel(root, body, d, color);
   const L = d.len, Wd = d.wid, bodyM = V.mat(color);
   const sporty = type === 'sports' || type === 'super', boxy = type === 'van' || type === 'armored';
@@ -403,6 +426,11 @@ V.damage = (c, amt) => {
 V.sync = (c, dt) => {
   c.mesh.position.set(c.x, c.y, c.z); c.mesh.rotation.y = c.h;
   c.m.body.rotation.z = c.tilt; c.m.body.rotation.x = c.pitch;
+  // a motorcycle leans into its turns (the whole bike, wheels too); parked, it rests on its side stand
+  if (c.d.bike) {
+    const sp = V.speed(c), want = c.driver ? -c.steer * G.clamp(sp / 10, 0, 1) * 0.5 : c.dead ? 1.35 : 0.13;
+    c.lean = G.lerp(c.lean || 0, want, Math.min(1, dt * (c.driver ? 5 : 3))); c.mesh.rotation.z = c.lean; c.m.body.rotation.z = 0;
+  }
   for (const w of c.m.wheels) { w.w.rotation.x = c.spin; if (w.front) w.piv.rotation.y = c.steer * 0.45; }
   if (c.m.extra.red) {
     // red and blue take turns, each with a quick double flash; brighter flares and a wash on the road at night

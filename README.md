@@ -80,5 +80,7 @@ Progress saves automatically in the browser.
 - **Blue stick-figure like humanoid** by zerckmod (CC BY 4.0), the player, rigged for the game
 - **Great White Shark** by LostBoyz2078 (CC BY-NC 4.0)
 - **PS1/Low Poly Great White Shark** by Jellypack (CC BY-NC 4.0)
+- **Motorcycle low poly** by Thehakan (CC BY 4.0), the Dust Devil 250 at Sunset Motors
+- **Low Poly Motorcycle 001** by tedpermana (CC BY 4.0), the Night Rider at Sunset Motors
 
 The bus and palm tree models were supplied for the project.
