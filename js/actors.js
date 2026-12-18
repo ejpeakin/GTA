@@ -77,6 +77,9 @@ A.hero = (o) => {
   const crown = new THREE.Mesh(new THREE.SphereGeometry(hr * 0.86, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: o.cap || '#ffffff' })), brim = new THREE.Mesh(new THREE.BoxGeometry(hr * 1.2, 0.02, hr * 0.8), crown.material);
   crown.material.skinning = false; brim.position.set(0, 0, hr * 0.95); cap.add(crown, brim); cap.position.set(H.headC[0], H.headTop - hr * 0.62, H.headC[1]); body.add(cap);
   cap.visible = !!o.cap; crown.castShadow = true;
+  // ride on the head bone (keeping its place in the bind pose), so the cap moves with the head when walking and running
+  const headBone = bones.find(b => b.name === 'head');
+  if (headBone) { root.updateMatrixWorld(true); headBone.attach(cap); }
   const m = { root, body, legL, legR, armL, armR, torso: mesh, head: mesh, cap, phase: 0, hero: o.npc ? null : { mats, crown, base: WHITE } };
   if (G.heroAnims) {
     m.anim = heroMixer(mesh);
