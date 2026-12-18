@@ -40,9 +40,9 @@ const card = (d, price) => tex(256, 160, (g, w, h) => {
 
 // the cars on show: type, x offset from the middle, and where along the room (b = from the back wall, f = from the front)
 const SHOW = [
-  ['compact', -10, 'b', 2.9], ['sedan', 0, 'b', 2.9], ['muscle', 10, 'b', 2.9],   // back row
+  ['compact', -10, 'b', 2.9], ['super', 0, 'b', 2.9], ['muscle', 10, 'b', 2.9],   // back row (the Cruiser LX is sold at the desk)
   ['sports', -9.5, 'f', 3.3], ['roadster', 9.5, 'f', 3.3],                          // front corners
-  ['super', 0, 'f', 5.8],                                                          // the star, set back from the door: a 3 m walkway inside the entrance
+  ['formula', 0, 'f', 5.8],                                                        // the star, the Apex GP race car, set back from the door: a 3 m walkway inside the entrance
   ['scrambler', -5, 'b', 2.9, 1.5], ['chopper', 5, 'b', 2.9, 1.5],                  // the motorcycles on small platforms between the back-row cars
 ];
 
@@ -84,7 +84,7 @@ SR.build = (scene, hemiLight) => {
     m.root.traverse(o => { if (o.isMesh) o.castShadow = false; });
     spin.rotation.y = ox * 0.3 + dist;
     if (d.bike) m.root.rotation.z = 0.13;   // on its side stand
-    SR.tables.push({ spin, speed: type === 'super' ? 0.35 : 0.2 });
+    SR.tables.push({ spin, speed: type === 'formula' ? 0.35 : 0.2 });
     // price card on a post, on the side of the platform facing the door
     const cz = z + r + 0.5, cxp = x + (d.bike ? 0 : ox < 0 ? 1.5 : ox > 0 ? -1.5 : 2.2);
     box(cxp - 0.03, 0.28, cz - 0.03, cxp + 0.03, 1.1, cz + 0.03, mat('#9aa0a6', 0.2));

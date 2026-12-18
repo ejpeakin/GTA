@@ -82,5 +82,6 @@ Progress saves automatically in the browser.
 - **PS1/Low Poly Great White Shark** by Jellypack (CC BY-NC 4.0)
 - **Motorcycle low poly** by Thehakan (CC BY 4.0), the Dust Devil 250 at Sunset Motors
 - **Low Poly Motorcycle 001** by tedpermana (CC BY 4.0), the Night Rider at Sunset Motors
+- **Race Car Low Poly** by Francisco (sketchfab.com/Noc, CC BY 4.0), the Apex GP race car at Sunset Motors
 
 The bus and palm tree models were supplied for the project.
