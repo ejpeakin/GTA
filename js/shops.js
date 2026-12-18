@@ -56,7 +56,7 @@ const items = (pl) => {
     for (const gun of Wp.GUNS) {
       const has = Wp.has(gun.id);
       out.push({ name: gun.name, desc: has ? `Yours · ${Wp.rounds(gun.id)} rounds` : `${gun.desc} · comes with ${gun.box[0]} rounds`, price: has ? 'Owned' : gun.price, off: has,
-        act: () => { if (has || !pay(gun.price)) return; Wp.give(gun.id); S.close(); g().big(gun.name, 'Q to draw it · 1-9 or X to switch guns · hold the mouse button or Space to fire'); } });
+        act: () => { if (has || !pay(gun.price)) return; Wp.give(gun.id); S.close(); g().big(gun.name, 'Q to draw it · 1-9 or X to switch guns · click the game, then hold the mouse button to fire'); } });
     }
     for (const gun of Wp.owned()) out.push({ name: `${gun.name} ammo`, desc: `${gun.box[0]} rounds · you have ${Wp.rounds(gun.id)}`, price: gun.box[1], act: () => { if (pay(gun.box[1])) Wp.addAmmo(gun.id, gun.box[0]); } });
     out.push(KIT());

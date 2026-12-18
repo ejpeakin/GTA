@@ -202,9 +202,9 @@ A.updatePlayerFoot = (p, dt) => {
     const spd = c.f > 0 ? (c.sprint && !G.game.tired && G.body.canSprint() ? run : walk) * c.f : c.f * (p.swim ? 1.2 : 2.4);
     tx = Math.sin(p.h) * spd; tz = Math.cos(p.h) * spd;
   }
-  // jump: Space on foot (with a gun out Space fires instead); costs a little stamina, keeps your run going
+  // jump: Space on foot, gun out or not (fire with the mouse); costs a little stamina, keeps your run going
   const air = p.jy > 0 || p.jv > 0;
-  if (G.hit('Space') && !air && !p.swim && !(G.weapon && G.weapon.out) && G.game.stamina > 6) {
+  if (G.hit('Space') && !air && !p.swim && G.game.stamina > 6) {
     p.jv = 7.2; p.jy = 0.001; G.game.stamina -= 6; G.audio.tone && G.audio.on && G.audio.tone(320, 0.08, 'triangle', 0.05);
   }
   if (air) {
