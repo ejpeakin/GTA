@@ -18,6 +18,8 @@ V.TYPES = {
   // motorcycles (js/motorbikes.js): quick and light, lean into corners; a hard knock throws you off
   scrambler: { name: 'Dust Devil 250', len: 2.1, wid: 0.8, hgt: 1.16, top: 50, acc: 16, grip: 8.5, turn: 3.0, mass: 190, bike: true, seat: [0.80, -0.22], colors: ['#ffffff'] },
   chopper: { name: 'Night Rider', len: 2.15, wid: 0.8, hgt: 1.2, top: 56, acc: 15, grip: 8, turn: 2.6, mass: 280, bike: true, seat: [0.66, -0.3], colors: ['#ffffff'] },
+  // the race car (js/racecar.js): the fastest thing on four wheels, and the priciest
+  formula: { name: 'Apex GP', len: 4.6, wid: 2.03, hgt: 1.41, top: 78, acc: 25, grip: 11.5, turn: 2.85, mass: 850, colors: ['#c1121f', '#2b2b2b', '#f2f2f2', '#1f6feb', '#ffb703'] },
   police: { name: 'Patrol Interceptor', len: 4.7, wid: 1.95, hgt: 1.45, top: 46, acc: 11, grip: 8.5, turn: 2.45, mass: 1500, colors: ['#f5f7fa'] },
 };
 V.trafficMix = ['bus', 'roadster', 'compact', 'compact', 'sedan', 'sedan', 'sedan', 'taxi', 'van', 'pickup', 'pickup', 'muscle', 'sports'];
@@ -69,6 +71,7 @@ const kitGeo = (o, uv) => {
 };
 let policeKit = null, roadKit = null;
 const bikeKits = {};
+let raceKit = null;
 // wheels baked into a model: cut their triangles out into their own pieces, centred on the hub, so they can spin and steer
 // src {p,n,uv?} flat arrays; tris: triangle numbers (into src.i, or vertex triples when src.i is absent); squashZ rounds out oval wheels
 const cutWheel = (src, tris, squashZ = 1) => {
@@ -288,6 +291,24 @@ V.model = (type, color) => {
     });
     const beam = new THREE.Mesh(V.beamGeo, V.beamMat); beam.position.set(0, 0.06, d.len / 2 + 5.2); beam.scale.x = 0.6; root.add(beam);
     return { root, body, wheels, extra: {}, bodyM: new THREE.MeshLambertMaterial() };
+  }
+  if (type === 'formula' && G.raceModel) {
+    // 'Race Car Low Poly' by Francisco (CC BY 4.0): flat-coloured parts, the main bodywork takes the car's paint
+    if (!raceKit) {
+      const geo = q => kitGeo({ p: q.p.map(v => v / 1000), n: q.n.map(v => v / 100), i: q.i }, false);
+      raceKit = { body: G.raceModel.body.map(q => ({ g: geo(q), mat: q.mat })), wheels: G.raceModel.wheels.map(w => ({ c: w.c, parts: w.parts.map(q => ({ g: geo(q), mat: q.mat })) })),
+        m: { 0: new THREE.MeshPhongMaterial({ color: 0xa8acb0, shininess: 70, specular: 0x666666 }), 1: new THREE.MeshLambertMaterial({ color: 0x141414 }), 2: new THREE.MeshPhongMaterial({ color: 0x0c0c0c, shininess: 40, specular: 0x333333 }),
+          3: new THREE.MeshBasicMaterial({ color: 0xff2a1a }), 5: new THREE.MeshBasicMaterial({ color: 0xfff6dc }) } };
+    }
+    const paint = new THREE.MeshPhongMaterial({ color, shininess: 90, specular: 0x777777, side: THREE.DoubleSide });
+    for (const q of raceKit.body) { const m = new THREE.Mesh(q.g, q.mat === 4 ? paint : raceKit.m[q.mat]); m.castShadow = true; body.add(m); }
+    const wheels = raceKit.wheels.map(k => {
+      const piv = new THREE.Group(); piv.position.set(...k.c); const w = new THREE.Group(); piv.add(w); root.add(piv);
+      for (const q of k.parts) { const m = new THREE.Mesh(q.g, raceKit.m[q.mat]); m.castShadow = true; w.add(m); }
+      return { piv, w, front: k.c[2] > 0 };
+    });
+    const beam = new THREE.Mesh(V.beamGeo, V.beamMat); beam.position.set(0, 0.06, d.len / 2 + 5.2); root.add(beam);
+    return { root, body, wheels, extra: {}, bodyM: paint };
   }
   if (type === 'pickup') return pickupModel(root, body, d, color);
   const L = d.len, Wd = d.wid, bodyM = V.mat(color);
