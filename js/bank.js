@@ -102,33 +102,41 @@ const buildRoom = ({ b, R: R0, pl }) => {
   plane(4.6, 0.6, new THREE.MeshBasicMaterial({ map: label('VAULT', 256, 34, '#1d1d22', '#f2c230') }), cx, vh + 0.6, z0 + 0.02);
   solid(cx - vw - 0.4, z0, cx + vw + 0.4, z0 + 0.8, 4);   // the door (open or shut) stays out of reach
 
-  // ---------- the teller counter across the hall, with a gate at the right-hand end ----------
-  const cz = z0 + 6.2, gate = 2.4, cxe = x1 - gate;
+  // ---------- the teller counter across the hall, split by a walk-through gate in the middle, straight in line with the door and the vault ----------
+  const cz = z0 + 6.2, gate = 1.7;
   const wood = M('#6a4528', 0.22), top = shiny('#ece4d2', 0.3);
-  box(x0, 0.27, cz - 0.45, cxe, 1.15, cz + 0.45, wood);
-  box(x0, 1.15, cz - 0.55, cxe, 1.22, cz + 0.55, top);
-  box(x0, 0.27, cz + 0.42, cxe, 0.4, cz + 0.48, brass); box(x0, 0.98, cz + 0.42, cxe, 1.04, cz + 0.48, brass);   // kick plate and rail
-  for (let x = x0 + 1.5; x < cxe - 0.5; x += 3) box(x - 0.6, 0.5, cz + 0.45, x + 0.6, 0.9, cz + 0.47, M('#5a3a20', 0.2));   // panels
   const glass = new THREE.MeshPhongMaterial({ color: '#bfe3ef', transparent: true, opacity: 0.25, shininess: 100, specular: 0xffffff, depthWrite: false });
-  box(x0, 1.22, cz - 0.03, cxe, 2.55, cz + 0.03, glass);
-  box(x0, 2.55, cz - 0.08, cxe, 2.7, cz + 0.08, brass);
-  const windows = Math.max(3, Math.floor((cxe - x0 - 2) / 4));
-  for (let k = 0; k <= windows; k++) { const x = x0 + 1 + k * ((cxe - x0 - 2) / windows); box(x - 0.05, 1.22, cz - 0.06, x + 0.05, 2.55, cz + 0.06, brass); }
-  solid(x0, cz - 0.55, cxe, cz + 0.55, 2.6);
-  // the little swing gate, and a lamp and a sign at each window
-  box(cxe, 0.27, cz - 0.05, cxe + 0.12, 1.15, cz + 0.05, brass);
   const tellers = [];
-  for (let k = 0; k < windows; k++) {
-    const x = x0 + 1 + (k + 0.5) * ((cxe - x0 - 2) / windows);
-    plane(1.3, 0.32, new THREE.MeshBasicMaterial({ map: label(`TELLER ${k + 1}`, 192, 46, '#1d1d22', '#f2c230', '700 26px Barlow, sans-serif') }), x, 2.9, cz + 0.1);
-    box(x - 0.4, 1.22, cz + 0.12, x + 0.4, 1.26, cz + 0.5, M('#1d4d36', 0.25));   // the blotter
-    box(x + 0.5, 1.22, cz - 0.4, x + 0.55, 1.6, cz - 0.35, brass);
-    const sh = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.18, 12, 1, true), M('#1d7a4b', 0.35)); sh.position.set(x + 0.52, 1.62, cz - 0.37); room.add(sh);
-    // a teller on every other window
-    if (k % 2 === 0 && G.act && G.act.hero) {
-      const m = G.act.hero(G.act.npcLook(false)); m.root.position.set(x, 0.27, cz - 1.0); m.root.rotation.y = 0; room.add(m.root);
-      m.root.traverse(o => { if (o.isMesh) o.castShadow = false; }); tellers.push(m);
+  let tk = 0;
+  for (const [a, e] of [[x0, cx - gate], [cx + gate, x1]]) {
+    box(a, 0.27, cz - 0.45, e, 1.15, cz + 0.45, wood);
+    box(a, 1.15, cz - 0.55, e, 1.22, cz + 0.55, top);
+    box(a, 0.27, cz + 0.42, e, 0.4, cz + 0.48, brass); box(a, 0.98, cz + 0.42, e, 1.04, cz + 0.48, brass);   // kick plate and rail
+    for (let x = a + 1.5; x < e - 0.5; x += 3) box(x - 0.6, 0.5, cz + 0.45, x + 0.6, 0.9, cz + 0.47, M('#5a3a20', 0.2));   // panels
+    box(a, 1.22, cz - 0.03, e, 2.55, cz + 0.03, glass);
+    box(a, 2.55, cz - 0.08, e, 2.7, cz + 0.08, brass);
+    const windows = Math.max(2, Math.floor((e - a - 1) / 4));
+    for (let k = 0; k <= windows; k++) { const x = a + 0.5 + k * ((e - a - 1) / windows); box(x - 0.05, 1.22, cz - 0.06, x + 0.05, 2.55, cz + 0.06, brass); }
+    solid(a, cz - 0.55, e, cz + 0.55, 2.6);
+    // a lamp and a sign at each window
+    for (let k = 0; k < windows; k++, tk++) {
+      const x = a + 0.5 + (k + 0.5) * ((e - a - 1) / windows);
+      plane(1.3, 0.32, new THREE.MeshBasicMaterial({ map: label(`TELLER ${tk + 1}`, 192, 46, '#1d1d22', '#f2c230', '700 26px Barlow, sans-serif') }), x, 2.9, cz + 0.1);
+      box(x - 0.4, 1.22, cz + 0.12, x + 0.4, 1.26, cz + 0.5, M('#1d4d36', 0.25));   // the blotter
+      box(x + 0.5, 1.22, cz - 0.4, x + 0.55, 1.6, cz - 0.35, brass);
+      const sh = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.18, 12, 1, true), M('#1d7a4b', 0.35)); sh.position.set(x + 0.52, 1.62, cz - 0.37); room.add(sh);
+      // a teller on every other window
+      if (tk % 2 === 0 && G.act && G.act.hero) {
+        const m = G.act.hero(G.act.npcLook(false)); m.root.position.set(x, 0.27, cz - 1.0); m.root.rotation.y = 0; room.add(m.root);
+        m.root.traverse(o => { if (o.isMesh) o.castShadow = false; }); tellers.push(m);
+      }
     }
+  }
+  // the gate: brass posts either side and a little swing gate standing open
+  for (const sgn of [-1, 1]) {
+    box(cx + sgn * gate - 0.08, 0.27, cz - 0.08, cx + sgn * gate + 0.08, 1.4, cz + 0.08, brass);
+    const sw = new THREE.Group(); sw.position.set(cx + sgn * gate, 0, cz - 0.1); sw.rotation.y = -sgn * 1.4; room.add(sw);
+    box(-sgn * 0.75 - 0.6, 0.5, -0.03, -sgn * 0.75 + 0.6, 1.0, 0.03, wood, sw);
   }
 
   // ---------- the hall: pillars, a queue rope, benches, plants, a guard desk and clocks ----------
@@ -139,12 +147,12 @@ const buildRoom = ({ b, R: R0, pl }) => {
     box(x - 0.8, 0.27, z - 0.8, x + 0.8, 0.6, z + 0.8, pillar); box(x - 0.8, H - 0.5, z - 0.8, x + 0.8, H, z + 0.8, pillar);
     solid(x - 0.8, z - 0.8, x + 0.8, z + 0.8, H);
   }
-  // queue: brass posts and red ropes leading to the counter
+  // queue: brass posts and red ropes lining the lane up to the gate
   const rope = M('#a4161a', 0.3);
-  const qx0 = cx - 3.5, qx1 = cx + 3.5, qz0 = cz + 1.6, qz1 = cz + 4.2;
+  const qz0 = cz + 1.2, qz1 = cz + 4.4;
   const post = (x, z) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.95, 8), brass); p.position.set(x, 0.75, z); room.add(p); const bse = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 12), brass); bse.position.set(x, 0.3, z); room.add(bse); };
   const rp = (xa, za, xb, zb) => { const l = Math.hypot(xb - xa, zb - za), r = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, l, 6), rope); r.position.set((xa + xb) / 2, 1.1, (za + zb) / 2); r.rotation.set(Math.PI / 2, Math.atan2(xb - xa, zb - za), 0, 'YXZ'); room.add(r); };
-  for (const z of [qz0, qz1]) { for (let x = qx0; x <= qx1 + 0.01; x += 1.75) post(x, z); rp(qx0, z, qx1, z); }
+  for (const x of [cx - gate - 0.4, cx + gate + 0.4]) { for (let z = qz0; z <= qz1 + 0.01; z += 1.6) post(x, z); rp(x, qz0, x, qz1); }
   // benches along the side walls
   for (const sx of [x0 + 0.6, x1 - 0.6]) for (const z of [cz + 4.5, z1 - 3.5]) {
     box(sx - 0.35, 0.27, z - 1.4, sx + 0.35, 0.72, z + 1.4, wood); box(sx - 0.38, 0.72, z - 1.45, sx + 0.38, 0.8, z + 1.45, M('#8c2f39', 0.25));
