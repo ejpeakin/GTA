@@ -229,7 +229,7 @@ const STEPS = {
   },
   fetch: {
     start: (s) => {
-      const b = beach(); s.at = { x: G.clamp(b.x + (Math.random() - 0.5) * 80, 20, 830), z: W.bounds.z1 + 100 + Math.random() * 20 };
+      const b = beach(); s.at = { x: G.clamp(b.x + (Math.random() - 0.5) * 80, 20, 830), z: W.bounds.z1 + 60 + Math.random() * 12 };   // just past where the sharks start
       const m = mark(s.at.x, s.at.z, 0xffcc00, 3); m.g.position.y = W.SEA_Y;
       s.mesh = game.crateMesh(); s.mesh.position.set(s.at.x, W.SEA_Y, s.at.z); G.scene.add(s.mesh); S.objs.push(s.mesh);
     },

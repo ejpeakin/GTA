@@ -34,7 +34,7 @@ const spawn = (x, z) => {
   const k = G.gfx.safe || Math.random() < 0.35 ? 'low' : 'great', len = k === 'great' ? 4.4 + Math.random() * 0.8 : 3.4 + Math.random() * 0.5;
   const mesh = new THREE.Mesh(geo(k), mat(k)); mesh.scale.setScalar(len); mesh.castShadow = false;
   const p = G.player, h = Math.atan2(p.x - x, p.z - z) + (Math.random() - 0.5) * 1.5;
-  const s = { mesh, k, len, x, z, h, v: 5, y: 0, roll: 0, state: 'circle', t: 4 + Math.random() * 4, a: Math.atan2(x - p.x, z - p.z), r: 20 + Math.random() * 6, dir: Math.random() < 0.5 ? 1 : -1, cool: 0 };
+  const s = { mesh, k, len, x, z, h, v: 5, y: 0, roll: 0, state: 'circle', t: 6 + Math.random() * 4, a: Math.atan2(x - p.x, z - p.z), r: 20 + Math.random() * 6, dir: Math.random() < 0.5 ? 1 : -1, cool: 0 };
   // the dorsal fin breaks the surface while it cruises
   s.cruiseY = W.SEA_Y + 0.28 - 0.19 * len; s.y = s.cruiseY - 1.5;
   G.scene.add(mesh); S.sharks.push(s);
@@ -51,7 +51,7 @@ const bite = (s, p) => {
   p.vx += dx / d * 5; p.vz += dz / d * 5;
   for (let n = 0; n < 6; n++) V.fx.puff(p.x + (Math.random() - 0.5) * 1.5, W.SEA_Y + 0.15, p.z + (Math.random() - 0.5) * 1.5, n % 2 ? 0x9e0f22 : 0xd11a33, 0, 1.6 + Math.random(), 0.8);
   G.audio.sfx('crash', 1.2); G.shake = 0.8;
-  g.hurt(26 + Math.random() * 8, 'bite');
+  g.hurt(16 + Math.random() * 6, 'bite');
   if (p.health > 0) g.toast('Shark bite! Get to shallow water');
 };
 
@@ -61,6 +61,7 @@ S.update = (dt) => {
   S.deepT = deep ? S.deepT + dt : 0;
   if (deep && !S.warned) { S.warned = true; g.toast('Deep water. Sharks hunt out here'); }
   if (!inSea || out < DEEP * 0.5) S.warned = false;
+  if (!deep) S.spawnT = Math.max(S.spawnT, 5);   // the first fin shows up a few seconds after you reach deep water
   // more sharks the further out you go
   const want = deep ? (out > 150 ? 3 : 2) : 0;
   if (S.sharks.length < want) {
@@ -73,7 +74,7 @@ S.update = (dt) => {
       S.spawnT = 5 + Math.random() * 5;
       if (!S.seen) { S.seen = true; g.toast('A fin in the water…'); }
     }
-  } else if (!deep) S.spawnT = Math.min(S.spawnT, 3);
+  }
 
   for (const s of S.sharks.slice()) {
     const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz);
@@ -89,11 +90,11 @@ S.update = (dt) => {
       if (s.t <= 0 && s.cool <= 0) { s.state = 'charge'; s.t = 4.5; }
     } else if (s.state === 'charge') {
       tx = p.x + p.vx * 0.4; tz = p.z + p.vz * 0.4; v = Math.min(12, 6 + (4.5 - s.t) * 4); turn = 2.4; ty = s.cruiseY - 0.35;
-      if (d < s.len * 0.5 + 0.9 && s.cool <= 0) { bite(s, p); s.cool = 3; s.state = 'retreat'; s.t = 2.2; }
+      if (d < s.len * 0.5 + 0.9 && s.cool <= 0) { bite(s, p); s.cool = 7; s.state = 'retreat'; s.t = 3; }
       else if (s.t <= 0) { s.state = 'circle'; s.t = 3 + Math.random() * 3; s.r = 16; s.a = Math.atan2(s.x - p.x, s.z - p.z); }
     } else if (s.state === 'retreat') {
       tx = s.x - dx; tz = s.z - dz; v = 8; ty = s.cruiseY - 0.6;
-      if (s.t <= 0) { s.state = 'circle'; s.t = 4 + Math.random() * 4; s.r = 18 + Math.random() * 6; s.a = Math.atan2(s.x - p.x, s.z - p.z); s.dir = Math.random() < 0.5 ? 1 : -1; }
+      if (s.t <= 0) { s.state = 'circle'; s.t = 5 + Math.random() * 4; s.r = 18 + Math.random() * 6; s.a = Math.atan2(s.x - p.x, s.z - p.z); s.dir = Math.random() < 0.5 ? 1 : -1; }
     } else { tx = s.x - dx; tz = s.z - dz; v = 7; ty = s.cruiseY - 1.2; } // leave: away from you, sinking out of sight
     // never into the shallows: turn back out to sea instead
     const fx = s.x + Math.sin(s.h) * (s.len + 4), fz = s.z + Math.cos(s.h) * (s.len + 4);
