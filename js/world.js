@@ -446,6 +446,7 @@ W.collide = (p, r, swim) => {
     if (i < 0 || j < 0 || i >= gw || j >= gh) continue;
     for (const o of grid[j * gw + i]) {
       if (seen.has(o)) continue; seen.add(o);
+      if (p.jy && o.h != null && p.jy > o.h - 0.05) continue;   // jumping clear over something low
       let nx, nz, pen;
       if (o.circle) {
         const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), rr = r + o.r;

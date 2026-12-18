@@ -603,7 +603,7 @@ const enterCar = () => {
     A.scare(c.x, c.z, 20);
   }
   c.npc = false; c.ai = null; c.driver = 'player'; c.parked = false; c.siren = false;
-  p.car = c; p.m.root.visible = false; G.audio.sfx('door');
+  p.car = c; p.jy = 0; p.jv = 0; p.m.root.visible = false; G.audio.sfx('door');
   showRadio();
   if (game.job && game.job.def.kind === 'collect' && (game.job.def.want ? c.type === game.job.def.want : !c.mine)) toast(game.job.def.want ? 'That\'s the one. Take it to Dex\'s Garage.' : 'That\'ll do. Take it to Dex\'s Garage.');
 };
