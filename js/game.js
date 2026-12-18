@@ -923,6 +923,7 @@ addEventListener('pointermove', e => {
 cv.addEventListener('wheel', e => { e.preventDefault(); if (game.started) look(e.deltaX * 0.9, e.deltaY * 0.6); }, { passive: false });
 document.addEventListener('pointerlockchange', () => { $('lookhint').style.display = locked() || !game.started ? 'none' : ''; });
 const updateCamera = (dt) => {
+  if (G.story && G.story.cineCam) { G.story.cineCam(camera); const sd = G.tod.sunDir || [0.5, 1, 0.35], p = G.player; sun.position.set(p.x + sd[0] * 120, sd[1] * 120, p.z + sd[2] * 120); sun.target.position.set(p.x, 0, p.z); G.tod.follow(camera); return; }
   if (G.flight && G.flight.on) { G.flight.camera(camera, dt, cam); const sd = G.tod.sunDir || [0.5, 1, 0.35], p = G.player; sun.position.set(p.x + sd[0] * 120, sd[1] * 120, p.z + sd[2] * 120); sun.target.position.set(p.x, 0, p.z); G.tod.follow(camera); return; }
   const p = G.player, car = p.car;
   const tx = car ? car.x : p.x, tz = car ? car.z : p.z, sp = car ? V.speed(car) : 0;
@@ -1137,6 +1138,7 @@ const step = (dt) => {
   for (const c of V.list) {
     if (c === p.car) continue;
     if (c.dead || !c.ai) { V.drive(c, { f: 0, s: 0, hb: true }, dt); continue; }
+    const ca = G.story && G.story.cineAt; if (ca && !c.ai.cop && G.d2(c.x, c.z, ca.x, ca.z) < 55 * 55) { V.drive(c, { f: 0, s: 0, hb: true }, dt); continue; }   // traffic waits while the finale plays
     if (c.ai.cop) A.drivePolice(c, dt); else if (c.ai.racer) driveRacer(c, dt); else A.driveTraffic(c, dt);
   }
   // collisions
@@ -1277,6 +1279,7 @@ const frame = (now) => {
   let dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (G.arcade.open) G.pressed = {};
   else if (G.shops.open) { if (G.hit('Escape', 'KeyE', 'KeyP')) G.shops.back(); for (const k in G.pressed) if (G.pressed[k]) G.shops.key(k); }
+  else if (G.story && G.story.cine && !game.paused) { if (G.hit('Space', 'Enter', 'Escape')) G.story.skip(); else if (G.hit('KeyP')) togglePause(); G.keys = {}; G.pressed = {}; }
   else if (G.story && G.story.talking && !game.paused) { if (G.hit('Space', 'Enter', 'KeyE', 'KeyF')) G.story.next(); else if (G.hit('KeyP', 'Escape')) togglePause(); G.keys = {}; G.pressed = {}; }
   else if (game.modal) { G.keys = {}; }
   else if (G.hit('KeyP', 'Escape') && game.started) togglePause();
