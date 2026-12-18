@@ -138,7 +138,7 @@ BT.build = (scene, hemiLight) => {
     solid(x1 - 1.75, a - 0.05, x1, b + 0.05, 2.6);
   }
   plane(2.6, 0.45, new THREE.MeshBasicMaterial({ map: label('FITTING ROOMS', 256, 44, '#fbf1ea', '#7b2ff7', '700 30px Barlow, sans-serif') }), x1 - 0.02, 3.1, fz0 + booth + 0.05, -Math.PI / 2);
-  const mz = z1 - 3.2;
+  const mz = z1 - 3.2; BT.mirror = { x: x1 - 1.5, z: mz };
   box(x1 - 0.12, 0.35, mz - 0.75, x1, 2.6, mz + 0.75, M('#d9b98c', 0.18));
   plane(1.3, 2.05, new THREE.MeshBasicMaterial({ color: '#cfe7f2' }), x1 - 0.13, 1.47, mz, -Math.PI / 2);
   box(x1 - 0.14, 1.0, mz - 0.6, x1 - 0.13, 2.0, mz - 0.5, new THREE.MeshBasicMaterial({ color: '#ffffff' }));
@@ -173,6 +173,33 @@ BT.camLimit = (x, z, dx, dz) => {
   return Math.max(0.3, t);
 };
 BT.inside = (x, z) => { const R = BT.R; return !!R && x > R.x0 - 0.3 && x < R.x1 + 0.3 && z > R.z0 - 0.3 && z < R.front - 0.1; };
+// ---------- the fitting room ----------
+// buying clothes: you step up to the mirror and the camera turns round to face you, wearing whatever outfit
+// is picked in the list. Leave without buying and you change back into what you came in wearing.
+const fit = BT.fit = { on: false };
+BT.fitStart = () => {
+  const p = G.player; if (!BT.mirror || p.car) return;
+  Object.assign(fit, { on: true, t: 0, x: p.x, z: p.z, h: p.h, y: p.m.root.position.y });
+  p.x = BT.mirror.x; p.z = BT.mirror.z; p.h = -Math.PI / 2; p.vx = p.vz = 0;   // back to the mirror, facing into the shop
+  p.m.root.position.set(p.x, fit.y, p.z); p.m.root.rotation.set(0, p.h, 0);
+  if (G.weapon && G.weapon.hide) G.weapon.hide();
+};
+BT.fitEnd = () => {
+  if (!fit.on) return; fit.on = false;
+  const p = G.player; p.x = fit.x; p.z = fit.z; p.h = fit.h;
+  p.m.root.position.set(p.x, fit.y, p.z); p.m.root.rotation.set(0, p.h, 0);
+  if (G.game.snapCam) G.game.snapCam();
+};
+// the camera in front of you, swinging slowly from side to side so you see the outfit from a few angles
+BT.fitCam = (cam, dt) => {
+  const p = G.player; fit.t += dt;
+  const a = Math.sin(fit.t * 0.5) * 0.45, r = 3.6, fx = Math.sin(p.h), fz = Math.cos(p.h);
+  const sx = fx * Math.cos(a) - fz * Math.sin(a), sz = fz * Math.cos(a) + fx * Math.sin(a);
+  // aim a little to your right, so you stand in the right half of the screen, clear of the shop list on the left
+  cam.position.set(p.x + sx * r, 1.6, p.z + sz * r); cam.lookAt(p.x - sz * 0.95, 1.12, p.z + sx * 0.95);
+  if (Math.abs(cam.fov - 50) > 0.1) { cam.fov = 50; cam.updateProjectionMatrix(); }
+  const an = p.m.anim; if (an) { an.lock = 0; an.play('idle'); an.mixer.update(dt); }
+};
 BT.update = () => {
   const p = G.player;
   if (hemi && !p.car && BT.inside(p.x, p.z)) hemi.intensity = Math.max(hemi.intensity, 0.85);

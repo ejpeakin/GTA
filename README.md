@@ -59,7 +59,7 @@ Progress saves automatically in the browser.
 | `js/bank.js` | Inside the banks: the marble hall, teller counter and the vault door |
 | `js/game.js` | Main loop, player, police, jobs, phone, XP and levels, map and saving |
 | `js/vehicles.js`, `js/actors.js` | Cars and driving, traffic, pedestrians and police |
-| `js/shops.js`, `js/arcade.js`, `js/palace.js`, `js/boutique.js`, `js/showroom.js` | Shops with checkout, the arcade games, the walk-in Pixel Palace with Power Punch, the walk-in Threads clothing store, and the Sunset Motors showroom |
+| `js/shops.js`, `js/arcade.js`, `js/palace.js`, `js/boutique.js`, `js/showroom.js` | Shops with checkout, the arcade games, the walk-in Pixel Palace with Power Punch, the walk-in Threads clothing store with its fitting-room mirror, and the Sunset Motors showroom |
 | `js/crime.js`, `js/weapons.js`, `js/gps.js`, `js/time.js` | Robberies, the guns and crosshair, GPS routes, day and night |
 | `js/sea.js` | The open sea and its sharks |
 | `js/beach.js` | The beach: sand, foam, umbrellas, towels, loungers, lifeguard towers, volleyball court, boardwalks |

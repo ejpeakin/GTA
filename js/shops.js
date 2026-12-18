@@ -4,12 +4,13 @@
 const S = G.shops = { open: null };
 const W = G.world, V = G.veh, A = G.act, $ = id => document.getElementById(id);
 S.OUTFITS = [
-  { name: 'Sunset Tee', price: 0, shirt: '#ff5d4a', pants: '#24364a', cap: '#ffb547' },
+  { name: 'Plain White', price: 0, shirt: '#f0efea', pants: '#f0efea', cap: null },   // what you start in
   { name: 'Beach Bum', price: 60, shirt: '#2ec4b6', pants: '#f4d35e', cap: '#ff9f1c' },
   { name: 'Midnight', price: 150, shirt: '#22223b', pants: '#1b1b1b', cap: '#4a4e69' },
   { name: 'Tracksuit', price: 220, shirt: '#3a86ff', pants: '#3a86ff', cap: '#ffffff' },
   { name: 'Business', price: 400, shirt: '#f8f9fa', pants: '#2b2d42', cap: null },
   { name: 'Gold Rush', price: 900, shirt: '#ffd166', pants: '#3d405b', cap: '#ffd166' },
+  { name: 'Sunset Tee', price: 40, shirt: '#ff5d4a', pants: '#24364a', cap: '#ffb547' },
 ];
 const CARS = [['compact', 900], ['scrambler', 2800], ['sedan', 1600], ['chopper', 6500], ['taxi', 1800], ['van', 2400], ['bus', 3500], ['pickup', 4200], ['muscle', 5000], ['sports', 10000], ['roadster', 16000], ['super', 28000], ['formula', 75000]];
 S.CAR_PRICES = Object.fromEntries(CARS);
@@ -38,7 +39,7 @@ const items = (pl) => {
   const G2 = g(), p = G.player, out = [], night = G.tod.isNight();
   if (pl.type === 'clothes') S.OUTFITS.forEach((o, i) => {
     const own = G2.outfits.includes(i);
-    out.push({ name: o.name, desc: own ? (G2.outfit === i ? 'Wearing it' : 'In your closet') : 'New outfit', price: own ? 'Wear' : o.price, off: G2.outfit === i,
+    out.push({ name: o.name, desc: own ? (G2.outfit === i ? 'Wearing it' : 'In your closet') : 'New outfit · trying it on', price: own ? 'Wear' : o.price, off: G2.outfit === i, fit: o,
       act: () => { if (!own && !pay(o.price)) return; if (!own) G2.outfits.push(i); G2.outfit = i; A.dress(p.m, o); g().toast(`Looking sharp in ${o.name}`); } });
   });
   if (pl.type === 'food') {
@@ -121,14 +122,16 @@ const bizRow = (pl, out) => {
   else out.push({ name: `Buy ${pl.name}`, desc: `Earns ${G.fmt(pl.income)} every day at midnight`, price: pl.price, act: () => { if (pay(pl.price)) { g().owned[pl.name] = true; g().big('Business owner', `${pl.name} now pays you daily`); } } });
 };
 
+// focus the first button without trying that outfit on (only the player's own pointing and arrow keys do)
+const focusFirst = () => { const f = $('shopL').querySelector('button:not(:disabled)'); if (f) { S.quiet = true; f.focus(); S.quiet = false; } };
 // anything with a price goes through checkout first
-const pick = (r) => { if (typeof r.price === 'number' && r.price > 0) { S.checkout = r; render(); const f = $('shopL').querySelector('button:not(:disabled)'); f && f.focus(); } else { r.act(); if (S.open) render(); g().save(); } };
+const pick = (r) => { if (typeof r.price === 'number' && r.price > 0) { S.checkout = r; render(); focusFirst(); } else { r.act(); if (S.open) render(); g().save(); } };
 const buy = () => {
   const r = S.checkout; if (!r) return;
   if (g().money < r.price && !(r.credit && G.body.canCredit())) { g().toast(r.credit ? 'Pay your overdue hospital bill first' : 'Insufficient funds'); G.audio.sfx('fail'); return; }
   S.checkout = null; const before = g().money; r.act();
   if (g().money < before) g().toast(`Purchased: ${r.name}`);
-  if (S.open) { render(); const f = $('shopL').querySelector('button:not(:disabled)'); f && f.focus(); } g().save();
+  if (S.open) { render(); focusFirst(); } g().save();
 };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const renderCheckout = (r) => {
@@ -145,28 +148,37 @@ const renderCheckout = (r) => {
   const back = el('button', 'co-back', 'Back'); back.onclick = () => { S.checkout = null; render(); };
   box.append(ok, back); list.appendChild(box);
 };
+// the fitting room (Threads): the outfit you point at in the list goes on you, and the camera faces you
+const tryOn = (o) => { if (S.fitting && o) A.dress(G.player.m, o); };
 const render = () => {
   const pl = S.open, rows = items(pl);
   $('shopT').textContent = pl.name;
   $('shopS').textContent = `Cash ${G.fmt(g().money)}${G.crime.loot ? ` · Loot ${G.fmt(G.crime.loot)}` : ''}`;
   const list = $('shopL'); list.textContent = '';
-  if (S.checkout) { renderCheckout(S.checkout); S.rows = []; return; }
+  if (S.checkout) { if (S.checkout.fit) tryOn(S.checkout.fit); renderCheckout(S.checkout); S.rows = []; return; }
+  if (S.fitting) tryOn(S.OUTFITS[g().outfit] || S.OUTFITS[0]);   // back to what you're wearing until you point at another
   rows.forEach((r, i) => {
     const b = document.createElement('button'); b.className = 'item' + (r.danger ? ' danger' : ''); b.disabled = !!r.off;
     const t = document.createElement('span'); t.textContent = `${i + 1}. ${r.name}`; const sm = document.createElement('small'); sm.textContent = r.desc; t.appendChild(sm);
     const pr = document.createElement('b'); pr.textContent = typeof r.price === 'number' ? G.fmt(r.price) : r.price;
     b.append(t, pr); b.onclick = () => pick(r);
+    if (r.fit) { b.onfocus = () => { if (!S.quiet) tryOn(r.fit); }; b.onmouseenter = () => tryOn(r.fit); }
     list.appendChild(b);
   });
   S.rows = rows;
 };
 S.openPlace = (pl) => {
   S.open = pl; S.checkout = null; g().paused = true; try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
-  $('shop').style.display = 'grid'; render();
-  const f = $('shopL').querySelector('button:not(:disabled)'); f && f.focus();
+  S.fitting = pl.type === 'clothes' && !G.player.car && !!G.boutique.mirror; if (S.fitting) G.boutique.fitStart();
+  $('shop').classList.toggle('fit', S.fitting); document.body.classList.toggle('fitting', S.fitting); $('shop').style.display = 'grid'; render();
+  focusFirst();
 };
-S.back = () => { if (S.checkout) { S.checkout = null; render(); const f = $('shopL').querySelector('button:not(:disabled)'); f && f.focus(); } else S.close(); };
-S.close = () => { if (!S.open) return; S.open = null; S.checkout = null; $('shop').style.display = 'none'; g().paused = false; g().resume(); };
+S.back = () => { if (S.checkout) { S.checkout = null; render(); focusFirst(); } else S.close(); };
+S.close = () => {
+  if (!S.open) return; S.open = null; S.checkout = null; $('shop').style.display = 'none';
+  if (S.fitting) { S.fitting = false; document.body.classList.remove('fitting'); A.dress(G.player.m, S.OUTFITS[g().outfit] || S.OUTFITS[0]); G.boutique.fitEnd(); }   // change back unless you bought it
+  g().paused = false; g().resume();
+};
 S.key = (code) => {
   if (S.checkout) { if (code === 'Enter' || code === 'NumpadEnter' || code === 'KeyY') { if (document.activeElement && document.activeElement.classList.contains('co-back')) return; buy(); } }
   const n = parseInt(code.replace('Digit', ''), 10);
@@ -177,6 +189,8 @@ S.key = (code) => {
   }
 };
 $('shopX').onclick = () => S.close();
+// pointer off the list: show the outfit of the row with focus, or what you're wearing
+$('shopL').onmouseleave = () => { if (!S.fitting || S.checkout) return; const r = S.rows[[...$('shopL').children].indexOf(document.activeElement)]; tryOn(r && r.fit || S.OUTFITS[g().outfit] || S.OUTFITS[0]); };
 // nearest place the player can use right now
 S.near = () => {
   const p = G.player, px = p.car ? p.car.x : p.x, pz = p.car ? p.car.z : p.z;

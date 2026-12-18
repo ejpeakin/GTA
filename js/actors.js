@@ -221,9 +221,9 @@ A.makePlayer = (x, z) => {
 
 // change the player's clothes (own materials so pedestrians keep theirs)
 A.dress = (m, o) => {
-  if (m.hero) {
-    // the player wears no clothes: always the plain blue figure, no cap
-    m.cap.visible = false;
+  if (m.hero) {   // the player: recolour the shirt and trousers parts of the figure (Plain White keeps it all white), and the cap
+    const h = m.hero; h.mats.shirt.color.set(o.shirt || h.base); h.mats.pants.color.set(o.pants || h.base);
+    m.cap.visible = !!o.cap; if (o.cap) h.crown.material.color.set(o.cap);
     return;
   }
   const shirt = new THREE.MeshLambertMaterial({ color: o.shirt }), pants = new THREE.MeshLambertMaterial({ color: o.pants });

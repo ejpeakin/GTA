@@ -1297,7 +1297,8 @@ const frame = (now) => {
     }
   } else if (!game.started) { // the city keeps living behind the title: no input, clock held at sunset
     G.keys = {}; G.pressed = {}; G.tod.hour = 18.55; step(dt); fpsN++; titleCam(now / 1000);
-  } else updateCamera(dt * 0.3);
+  } else if (G.boutique.fit.on) G.boutique.fitCam(camera, dt); // the fitting room mirror: the camera faces you
+  else updateCamera(dt * 0.3);
   resize();
   try { renderer.render(scene, camera); } catch (e) { showErr('Drawing failed: ' + (e && e.message || e)); throw e; }
   gfxFrames++; if (gfxFrames === 40 || gfxFrames === 70 || gfxFrames % 600 === 0) gfxCheck();
