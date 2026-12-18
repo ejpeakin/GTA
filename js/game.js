@@ -591,7 +591,7 @@ game.crime = (kind) => {
 // cause (and o) say what hurt you, so the body can pick an injury: 'car', 'bail', 'blast', 'bite', 'crash'
 game.hurt = (dmg, cause, o) => {
   const p = G.player; p.health = Math.max(0, p.health - dmg);
-  if (p.health <= 0 && game.over <= 0) gameOver('Wasted', 'Hospital bill: ' + G.fmt(G.body.hospitalBill()) + (game.money < G.body.hospitalBill() ? ' (the rest on credit, owed twice over)' : ''), 'hospital');
+  if (p.health <= 0 && game.over <= 0) gameOver('Wasted', 'Hospital bill: ' + G.fmt(G.body.hospitalBill()) + (game.money < G.body.hospitalBill() ? ' (the rest on credit, plus 50%)' : ''), 'hospital');
   else if (cause) G.body.hurt(dmg, cause, o || {});
 };
 
@@ -861,7 +861,7 @@ const respawn = () => {
   if (p.car) exitCar(p.car, true);
   G.flight.reset();
   // hospital: the stay plus treating every injury, up to everything you carry; they patch you up, feed you and let you rest
-  if (game.overWhere === 'hospital' && !G.body.charge(G.body.hospitalBill())) addMoney(-Math.min(game.money, G.body.hospitalBill()));   // short? the rest is owed back twice over (overdue: they take what you have)
+  if (game.overWhere === 'hospital' && !G.body.charge(G.body.hospitalBill())) addMoney(-Math.min(game.money, G.body.hospitalBill()));   // short? the rest is owed back plus 50% (overdue: collectors take half your income)
   if (game.overWhere === 'hospital') G.body.discharge();
   p.x = s.x; p.z = s.z + 3; p.h = 0; p.health = 100; p.down = 0;
   setHeat(0); if (game.job) endJob(false, 'The job fell through.');
@@ -1172,7 +1172,7 @@ const step = (dt) => {
   // burning / explosions
   for (const c of V.list.slice()) {
     if (c.burn && !c.dead) { if (c === p.car && !c.warned) { c.warned = true; toast('Your car is on fire! Tap E to bail out'); } c.burn += dt; if (Math.random() < dt * 20) V.fx.puff(c.x, 1.3, c.z, 0xff6a00, 1, 1.6, 3); if (c.burn > 4) {
-      V.wreck(c); if (c.driver === 'player') { game.crime('boom'); gameOver('Wasted', 'Hospital bill: ' + G.fmt(G.body.hospitalBill()) + (game.money < G.body.hospitalBill() ? ' (the rest on credit, owed twice over)' : ''), 'hospital'); }
+      V.wreck(c); if (c.driver === 'player') { game.crime('boom'); gameOver('Wasted', 'Hospital bill: ' + G.fmt(G.body.hospitalBill()) + (game.money < G.body.hospitalBill() ? ' (the rest on credit, plus 50%)' : ''), 'hospital'); }
       for (const o of V.list) if (o !== c && G.d2(o.x, o.z, c.x, c.z) < 64) { V.damage(o, 40); const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz) || 1; o.vx += dx / d * 10; o.vz += dz / d * 10; }
       if (!p.car && G.d2(p.x, p.z, c.x, c.z) < 49) { game.hurt(50, 'blast'); p.down = 2; }
       A.scare(c.x, c.z, 35); c.npc = false; c.ai = null; c.wreckT = 25;

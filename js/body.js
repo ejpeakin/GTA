@@ -23,16 +23,17 @@ const INJ_CAP = { leg: 25, bleed: 15, head: 20 };
 B.maxHealth = () => 100 - Object.keys(B.inj).reduce((s, k) => s + INJ_CAP[k], 0);
 
 // ---------- paying the hospital on credit ----------
-// can't cover a hospital charge? Pay what you have and you still get it; the rest is owed back twice over by the end of the next day.
-// Miss that and a 50% late fee goes on, and collectors take half of any money you get (never your last $200) until it's paid.
+// can't cover a hospital charge? Pay what you have and you still get it; the rest is owed back plus 50% interest by the end of the next day.
+// Miss that and a 25% late fee goes on, and collectors take half of any money you get (never your last $200) until it's paid.
 B.debt = 0; B.debtDue = 0; B.late = false;
+B.RATE = 1.5;   // credit: you pay back what you were short plus 50% (plus a 25% late fee if it's overdue)
 const KEEP = 200;   // overdue collectors never take you below this much cash
 B.canCredit = () => !B.late;
 B.charge = (cost) => {
   const G2 = g();
   if (G2.money >= cost) { G2.addMoney(-cost); G.audio.sfx('cash'); return true; }
   if (B.late) { G2.toast('Pay your overdue hospital bill first'); G.audio.sfx('fail'); return false; }
-  const paid = Math.max(0, G2.money), owe = (cost - paid) * 2;
+  const paid = Math.max(0, G2.money), owe = Math.round((cost - paid) * B.RATE);
   if (paid) G2.addMoney(-paid);
   if (!B.debt) B.debtDue = G.tod.day + 1;
   B.debt += owe;
@@ -130,7 +131,7 @@ B.update = (dt) => {
   const cap = B.maxHealth(); if (p.health > cap) p.health = cap;
   // the hospital bill: overdue after the day it was due; then collectors take half of your income (never your last $200)
   if (B.debt > 0) {
-    if (!B.late && G.tod.day > B.debtDue) { B.late = true; B.seen = null; B.debt = Math.round(B.debt * 1.5); G2.big('Hospital bill overdue', `+50% late fee · collectors will take ${G.fmt(B.debt)} from your cash`); G.audio.sfx('fail'); hudDebt(); G2.save(); }
+    if (!B.late && G.tod.day > B.debtDue) { B.late = true; B.seen = null; B.debt = Math.round(B.debt * 1.25); G2.big('Hospital bill overdue', `+25% late fee · collectors will take half of your income until ${G.fmt(B.debt)} is paid`); G.audio.sfx('fail'); hudDebt(); G2.save(); }
     // collectors take half of whatever money comes in, but always leave you $200 for food and water
     if (B.late) {
       const m = G2.money, prev = B.seen == null ? KEEP : B.seen === -1 ? m : B.seen;   // the day it goes overdue: half of what you hold above $200; after a load: just new income

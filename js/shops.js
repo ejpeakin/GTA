@@ -98,7 +98,7 @@ const items = (pl) => {
   if (pl.type === 'hospital') {
     // Mercy General: treatment isn't cheap
     const Bd = G.body, ks = Object.keys(Bd.inj);
-    // short of cash? Mercy General treats you anyway: pay what you have and owe twice the rest by the end of the next day
+    // short of cash? Mercy General treats you anyway: pay what you have and owe the rest plus 50% by the end of the next day
     const charge = c => Bd.charge(c);
     if (Bd.debt > 0) out.push({ name: Bd.late ? 'Pay your overdue bill' : 'Pay back your bill', desc: Bd.late ? 'Collectors take half of your income until it is paid' : `Due by the end of Day ${Bd.debtDue}`, price: 'Pay ' + G.fmt(Math.min(Bd.debt, Math.max(0, g().money))) + ' of ' + G.fmt(Bd.debt), act: () => Bd.payBack() });
     ks.forEach(k => { const I = Bd.INJURIES[k]; out.push({ name: `Treat: ${I.name}`, desc: I.effect, price: I.cost, credit: true, act: () => { if (charge(I.cost)) { Bd.heal(k); g().toast(`${I.name} treated`); } } }); });
@@ -138,10 +138,10 @@ const renderCheckout = (r) => {
   const line = (a, b, cls) => { const d = el('div', 'co-line' + (cls ? ' ' + cls : '')); d.append(el('span', null, a), el('b', null, b)); return d; };
   box.append(line('Price', G.fmt(r.price)), line('Your cash', G.fmt(cash)));
   const credit = short > 0 && r.credit && G.body.canCredit(), Bd = G.body, due = Bd.debt > 0 ? Bd.debtDue : G.tod.day + 1;
-  if (credit) { box.append(line('On credit', `owe ${G.fmt(short * 2)} (twice the ${G.fmt(short)} short)`, 'bad'), line('Pay back by', `the end of Day ${due}`, 'total')); }
+  if (credit) { box.append(line('On credit', `owe ${G.fmt(Math.round(short * G.body.RATE))} (the ${G.fmt(short)} short plus 50%)`, 'bad'), line('Pay back by', `the end of Day ${due}`, 'total')); }
   else if (short > 0) box.append(line('Insufficient funds', r.credit ? 'pay your overdue hospital bill first' : `need ${G.fmt(short)} more`, 'bad'));
   else box.append(line('After purchase', G.fmt(cash - r.price), 'total'));
-  const ok = el('button', 'co-buy', credit ? `Confirm · pay ${G.fmt(Math.max(0, cash))} now, owe ${G.fmt(short * 2)}` : short > 0 ? 'Insufficient funds' : `Confirm purchase · ${G.fmt(r.price)}`); ok.disabled = short > 0 && !credit; ok.onclick = buy;
+  const ok = el('button', 'co-buy', credit ? `Confirm · pay ${G.fmt(Math.max(0, cash))} now, owe ${G.fmt(Math.round(short * G.body.RATE))}` : short > 0 ? 'Insufficient funds' : `Confirm purchase · ${G.fmt(r.price)}`); ok.disabled = short > 0 && !credit; ok.onclick = buy;
   const back = el('button', 'co-back', 'Back'); back.onclick = () => { S.checkout = null; render(); };
   box.append(ok, back); list.appendChild(box);
 };
