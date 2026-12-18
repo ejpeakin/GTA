@@ -23,6 +23,8 @@ const MODS = [
 // name, price, health, and how much it fills hunger / thirst / sleep
 const FOOD = [['Taco', 8, 10, { hunger: 25 }], ['Burrito Grande', 25, 25, { hunger: 55 }], ['Family Feast', 60, 40, { hunger: 100, thirst: 30 }],
   ['Agua fresca', 4, 0, { thirst: 40 }], ['Horchata', 5, 0, { thirst: 45, hunger: 5 }]];
+// the Velvet Lounge's menu: drinks and bar food (the pool tables are on the floor, $5 a rack)
+const BAR = [['Fountain soda', 4, 0, { thirst: 40 }], ['Root beer on tap', 6, 0, { thirst: 55 }], ['Sunset punch', 12, 0, { thirst: 80, sleep: 10 }], ['Basket of wings', 14, 0, { hunger: 45 }], ['Loaded nachos', 18, 0, { hunger: 60, thirst: 10 }]];
 const SNACKS = [['Water bottle', 3, 0, { thirst: 45 }], ['Chips and a soda', 6, 5, { hunger: 15, thirst: 25 }], ['Deli sandwich', 9, 5, { hunger: 40 }],
   ['Coffee', 4, 0, { sleep: 12, thirst: 10 }], ['Energy drink', 7, 0, { sleep: 22, thirst: 15 }]];
 const fills = f => Object.entries(f).map(([k, v]) => `${k === 'sleep' ? 'energy' : k} +${v}`).join(', ');
@@ -42,6 +44,7 @@ const items = (pl) => {
     out.push({ name: o.name, desc: own ? (G2.outfit === i ? 'Wearing it' : 'In your closet') : 'New outfit · trying it on', price: own ? 'Wear' : o.price, off: G2.outfit === i, fit: o,
       act: () => { if (!own && !pay(o.price)) return; if (!own) G2.outfits.push(i); G2.outfit = i; A.dress(p.m, o); g().toast(`Looking sharp in ${o.name}`); } });
   });
+  if (pl.type === 'bar') BAR.forEach(f => out.push(eat(f)));
   if (pl.type === 'food') {
     FOOD.forEach(f => out.push(eat(f)));
     bizRow(pl, out);
@@ -210,7 +213,7 @@ S.near = () => {
   }
   return null;
 };
-S.label = (pl) => pl.only ? 'buy' : ({ bank: 'rob the bank', store: 'shop or rob', clothes: 'buy clothes', cars: 'buy a car', mods: 'upgrade your ride', food: 'grab food', hospital: 'see a doctor', court: 'pay your court fine', home: G.game.owned[pl.name] ? 'sleep' : 'view the property', biz: 'view the business', guns: 'buy a gun', arcade: 'play games' }[pl.type]);
+S.label = (pl) => pl.only ? 'buy' : ({ bank: 'rob the bank', store: 'shop or rob', clothes: 'buy clothes', cars: 'buy a car', mods: 'upgrade your ride', food: 'grab food', hospital: 'see a doctor', court: 'pay your court fine', home: G.game.owned[pl.name] ? 'sleep' : 'view the property', biz: 'view the business', guns: 'buy a gun', arcade: 'play games', bar: 'order at the bar' }[pl.type]);
 S.spawnPersonal = () => {
   const pc = g().personal; if (!pc || (S.mine && V.list.includes(S.mine))) return;
   const home = W.places.find(p => p.type === 'home' && g().owned[p.name]) || W.specials.garage;

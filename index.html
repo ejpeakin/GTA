@@ -71,6 +71,7 @@ body.cine>*:not(#view):not(#cine):not(script):not(style){visibility:hidden!impor
 #arcade .arch b{font:400 16px Bungee,Impact,sans-serif;color:#2ff3ff}
 #arcC{height:min(68vh,600px);aspect-ratio:4/5;width:auto;max-width:92vw;border-radius:10px;border:3px solid #000;background:#0b0618;touch-action:none;image-rendering:auto}
 #arcade .arcbar{display:flex;gap:16px;align-items:center;font:700 15px Barlow,sans-serif;color:#fff}
+#arcade.pool{background:radial-gradient(circle at 50% 40%,#3a2414cc,#0c0703f2)}#arcade.pool .cab{background:linear-gradient(#2a1a10,#120a05);border-color:#c8963e;box-shadow:0 0 40px #c8963e55,inset 0 0 30px #000}#arcade.pool .marq{color:#ffe6b0;text-shadow:0 0 12px #c8963e,0 0 26px #c8963e}#arcade.pool #arcX{background:#8a5a2b;box-shadow:0 3px 0 #5a3420}
 #arcade #arcX{font:700 14px Barlow,sans-serif;padding:8px 14px;min-height:36px;background:#7b2ff7;box-shadow:0 3px 0 #4b1aa0;border-radius:8px}
 #shop{position:fixed;inset:0;display:none;place-items:center;background:#082a33b3;padding:16px}
 #shop .card{width:min(520px,100%);max-height:90vh;overflow:auto;background:#fff8ee;color:#2a1a10;border-radius:16px;padding:18px;display:grid;gap:10px;box-shadow:0 12px 40px #0009}
@@ -347,7 +348,7 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
   </div>
   <div class="panel" id="pCredits">
     <h3>Credits</h3>
-    <p class="credits">3D models from Sketchfab:<br><b>PS1 Police Car</b> by zufari4 (CC BY 4.0)<br><b>Old Rusty Car</b> by Renafox (CC BY-NC 4.0)<br><b>CCity Building Set 1</b> by Neberkenezer (CC BY 4.0)<br><b>the wharf – Lake Sea</b> by adventurer (CC BY 4.0)<br><b>Low-Poly Bren Gun</b> by TastyTony (CC BY 4.0)<br><b>Guns Low poly</b> by Satendra Saraswat (CC BY 4.0)<br><b>C17 Plane Game-Ready</b> by HaVe (CC BY 4.0)<br><b>Blue stick-figure like humanoid</b> by zerckmod (CC BY 4.0)<br><b>Great White Shark</b> by LostBoyz2078 (CC BY-NC 4.0)<br><b>PS1/Low Poly Great White Shark</b> by Jellypack (CC BY-NC 4.0)<br><b>Motorcycle low poly</b> by Thehakan (CC BY 4.0)<br><b>Low Poly Motorcycle 001</b> by tedpermana (CC BY 4.0)<br><b>Race Car Low Poly</b> by Francisco (CC BY 4.0)</p>
+    <p class="credits">3D models from Sketchfab:<br><b>PS1 Police Car</b> by zufari4 (CC BY 4.0)<br><b>Old Rusty Car</b> by Renafox (CC BY-NC 4.0)<br><b>CCity Building Set 1</b> by Neberkenezer (CC BY 4.0)<br><b>the wharf – Lake Sea</b> by adventurer (CC BY 4.0)<br><b>Low-Poly Bren Gun</b> by TastyTony (CC BY 4.0)<br><b>Guns Low poly</b> by Satendra Saraswat (CC BY 4.0)<br><b>C17 Plane Game-Ready</b> by HaVe (CC BY 4.0)<br><b>Blue stick-figure like humanoid</b> by zerckmod (CC BY 4.0)<br><b>Great White Shark</b> by LostBoyz2078 (CC BY-NC 4.0)<br><b>PS1/Low Poly Great White Shark</b> by Jellypack (CC BY-NC 4.0)<br><b>Motorcycle low poly</b> by Thehakan (CC BY 4.0)<br><b>Low Poly Motorcycle 001</b> by tedpermana (CC BY 4.0)<br><b>Race Car Low Poly</b> by Francisco (CC BY 4.0)<br><b>Bar</b> by Vladyslav Holhanov (CC BY 4.0)</p>
   </div>
   <div class="foot">
     <span class="press"><kbd>Enter</kbd>Press to play</span>
@@ -356,25 +357,25 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/core.js?v=49"></script>
-<script src="js/citykit.js?v=49"></script><script src="js/wharf.js?v=49"></script><script src="js/plane.js?v=49"></script>
-<script src="js/palm.js?v=49"></script>
-<script src="js/world.js?v=49"></script>
-<script src="js/airport.js?v=49"></script>
-<script src="js/vehicles.js?v=49"></script>
-<script src="js/actors.js?v=49"></script>
-<script src="js/motorbikes.js?v=49"></script>
-<script src="js/racecar.js?v=49"></script><script src="js/bus.js?v=49"></script><script src="js/rusty.js?v=49"></script><script src="js/policecar.js?v=49"></script><script src="js/hero.js?v=49"></script><script src="js/heroanims.js?v=49"></script><script src="js/sharks.js?v=49"></script>
-<script src="js/time.js?v=49"></script>
-<script src="js/crime.js?v=49"></script>
-<script src="js/shops.js?v=49"></script>
-<script src="js/gps.js?v=49"></script><script src="js/arcade.js?v=49"></script>
-<script src="js/palace.js?v=49"></script><script src="js/boutique.js?v=49"></script><script src="js/showroom.js?v=49"></script><script src="js/bank.js?v=49"></script><script src="js/bren.js?v=49"></script><script src="js/weapons.js?v=49"></script>
-<script src="js/sea.js?v=49"></script>
-<script src="js/beach.js?v=49"></script>
-<script src="js/body.js?v=49"></script>
-<script src="js/game.js?v=49"></script>
-<script src="js/flight.js?v=49"></script>
-<script src="js/campaign.js?v=49"></script>
+<script src="js/core.js?v=50"></script>
+<script src="js/citykit.js?v=50"></script><script src="js/wharf.js?v=50"></script><script src="js/plane.js?v=50"></script>
+<script src="js/palm.js?v=50"></script>
+<script src="js/world.js?v=50"></script>
+<script src="js/airport.js?v=50"></script>
+<script src="js/vehicles.js?v=50"></script>
+<script src="js/actors.js?v=50"></script>
+<script src="js/motorbikes.js?v=50"></script>
+<script src="js/racecar.js?v=50"></script><script src="js/bus.js?v=50"></script><script src="js/rusty.js?v=50"></script><script src="js/policecar.js?v=50"></script><script src="js/hero.js?v=50"></script><script src="js/heroanims.js?v=50"></script><script src="js/sharks.js?v=50"></script>
+<script src="js/time.js?v=50"></script>
+<script src="js/crime.js?v=50"></script>
+<script src="js/shops.js?v=50"></script>
+<script src="js/gps.js?v=50"></script><script src="js/arcade.js?v=50"></script>
+<script src="js/palace.js?v=50"></script><script src="js/boutique.js?v=50"></script><script src="js/barmodel.js?v=50"></script><script src="js/bar.js?v=50"></script><script src="js/showroom.js?v=50"></script><script src="js/bank.js?v=50"></script><script src="js/bren.js?v=50"></script><script src="js/weapons.js?v=50"></script>
+<script src="js/sea.js?v=50"></script>
+<script src="js/beach.js?v=50"></script>
+<script src="js/body.js?v=50"></script>
+<script src="js/game.js?v=50"></script>
+<script src="js/flight.js?v=50"></script>
+<script src="js/campaign.js?v=50"></script>
 </body>
 </html>

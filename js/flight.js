@@ -17,7 +17,7 @@ for (const b of W.buildings) if (b.h) fill(b.x0 + 1, b.z0 + 1, b.x1 - 1, b.z1 - 
 for (const o of W.solids) if (o.h > 3 && !(AP && AP.planeSolids && AP.planeSolids.includes(o))) fill(o.x0, o.z0, o.x1, o.z1, o.h);
 FL.heightAt = (x, z) => { const i = Math.floor((x - B.x0) / HC), j = Math.floor((z - B.z0) / HC); return i < 0 || j < 0 || i >= hw || j >= hh ? 0 : hmap[j * hw + i]; };
 const maxAround = (x, z, r) => { let m = 0; for (let dx = -r; dx <= r; dx += HC) for (let dz = -r; dz <= r; dz += HC) m = Math.max(m, FL.heightAt(x + dx, z + dz)); return m; };
-const inRoom = (x, z) => [G.palace, G.boutique, G.showroom, G.bank].some(r => r && r.inside(x, z));
+const inRoom = (x, z) => [G.palace, G.boutique, G.showroom, G.bar, G.bank].some(r => r && r.inside(x, z));
 
 // ======================================================================================
 // the C-17: walk up to it and tap E. W/S throttle, A/D turn, Space climb, Shift dive.

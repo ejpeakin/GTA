@@ -135,6 +135,7 @@ addEventListener('resize', resize); resize();
 W.build(scene);
 G.palace.build(scene, hemi);
 G.boutique.build(scene, hemi);
+G.bar.build(scene, hemi);
 G.showroom.build(scene, hemi);
 G.bank.build(scene, hemi);
 V.fx.init();
@@ -361,8 +362,8 @@ game.addXp = (n, why) => {
 const updateXp = (dt) => {
   const p = G.player;
   if (game.over <= 0) {
-    // driving: a point for every 40 m behind the wheel; swimming: a point every 2 s in the water
-    if (p.car && !p.car.dead) { const sp = V.speed(p.car); if (sp > 3) { xp.drive += sp * dt; if (xp.drive >= 40) { const n = Math.floor(xp.drive / 40); xp.drive -= n * 40; game.addXp(n, 'driving'); } } }
+    // driving: a point for every 50 m behind the wheel; swimming: a point every 2 s in the water
+    if (p.car && !p.car.dead) { const sp = V.speed(p.car); if (sp > 3) { xp.drive += sp * dt; if (xp.drive >= 50) { const n = Math.floor(xp.drive / 50); xp.drive -= n * 50; game.addXp(n, 'driving'); } } }
     else if (p.swim) { xp.swim += dt; if (xp.swim >= 2) { xp.swim -= 2; game.addXp(1, 'swimming'); } }
   }
   if (xp.pop && (xp.pop.t -= dt) <= 0) { $('xpPop').classList.remove('on'); xp.pop = null; }
@@ -692,7 +693,7 @@ const managePolice = (dt) => {
     const c = V.spawn('police', s.x, s.z, Math.atan2(px - s.x, pz - s.z), { npc: true }); c.ai = { cop: true }; c.siren = true;
   }
   // hiding: inside a building they only spot you up close; keeping still out of sight wears them down faster
-  const hidden = !p.car && [G.palace, G.boutique, G.showroom, G.bank].some(r => r.inside(px, pz));
+  const hidden = !p.car && [G.palace, G.boutique, G.showroom, G.bar, G.bank].some(r => r.inside(px, pz));
   let seen = false, seenCuff = false, nearest = 1e9;
   for (const c of cops) {
     const d = Math.hypot(c.x - px, c.z - pz); nearest = Math.min(nearest, d);
@@ -954,7 +955,7 @@ const updateCamera = (dt) => {
   const yaw = cam.yaw + cam.drag, dx = -Math.sin(yaw), dz = -Math.cos(yaw);
   G.mouseLook = !car && cam.free; G.camYaw = yaw;
   // the camera always stays on the player's side of any wall: pull in at once when blocked, ease back out when clear
-  const bk = car && car.d.bike, want = car ? (bk ? 6 : 9.5) + sp * (bk ? 0.08 : 0.12) : 6.5, inRoom = car ? null : [G.palace, G.boutique, G.showroom, G.bank].find(r => r.inside(tx, tz)) || null, free = inRoom ? Math.min(camRay(tx, tz, dx, dz, want, 2.8), inRoom.camLimit(tx, tz, dx, dz)) : camRay(tx, tz, dx, dz, want);
+  const bk = car && car.d.bike, want = car ? (bk ? 6 : 9.5) + sp * (bk ? 0.08 : 0.12) : 6.5, inRoom = car ? null : [G.palace, G.boutique, G.showroom, G.bar, G.bank].find(r => r.inside(tx, tz)) || null, free = inRoom ? Math.min(camRay(tx, tz, dx, dz, want, 2.8), inRoom.camLimit(tx, tz, dx, dz)) : camRay(tx, tz, dx, dz, want);
   cam.dist = cam.snap || free < cam.dist ? free : G.lerp(cam.dist, free, Math.min(1, dt * 3));
   // outdoors a camera pushed in by a wall rises up and looks down over you; indoors it stays at shoulder height under the ceiling
   const close = G.clamp(1 - cam.dist / want, 0, 1), hy = inRoom ? G.clamp(G.lerp(2.8, 3.5, close) + (cam.pitch - 0.3) * 3, 1.9, inRoom.R.H - 0.6)
@@ -994,7 +995,7 @@ const drawMap = (g, S, scale, rotate) => {
   for (const pk of pickups) if (pk.kind === 'cash' && pk.m.visible) dot(pk.x, pk.z, '#3ccf6e', 3);
   for (const m of markers) if (m.g.visible) dot(m.x, m.z, '#' + m.color.toString(16).padStart(6, '0'), 7);
   for (const k of ['police', 'hospital', 'paint', 'garage', 'court']) { const s = W.specials[k]; if (s) dot(s.x, s.z, { police: '#2a6bff', hospital: '#ff4d6d', paint: '#ffcf6e', garage: '#9fd4c6', court: '#c9a227' }[k], 5); }
-  const ICON = { bank: ['#e9c46a', 'B'], store: ['#e63946', 'S'], clothes: ['#ff5d8f', 'C'], cars: ['#ff7a00', 'V'], mods: ['#1d7a6b', 'D'], food: ['#2a9d8f', 'T'], home: ['#118ab2', 'H'], biz: ['#4cc9f0', 'W'], guns: ['#55606b', 'G'], arcade: ['#7b2ff7', 'A'] };
+  const ICON = { bank: ['#e9c46a', 'B'], store: ['#e63946', 'S'], clothes: ['#ff5d8f', 'C'], cars: ['#ff7a00', 'V'], mods: ['#1d7a6b', 'D'], food: ['#2a9d8f', 'T'], home: ['#118ab2', 'H'], biz: ['#4cc9f0', 'W'], guns: ['#55606b', 'G'], arcade: ['#7b2ff7', 'A'], bar: ['#a01848', 'L'] };
   g.font = `bold ${10 / scale}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const pl of W.places) { if (pl.noMap) continue; const [c, l] = ICON[pl.type], x = (pl.x - T.ox) * T.sc, y = (pl.z - T.oz) * T.sc; dot(pl.x, pl.z, c, 7);
     g.save(); g.translate(x, y); if (rotate) g.rotate(-((p.car ? p.car.h : p.h) - Math.PI)); g.fillStyle = '#fff'; g.fillText(l, 0, 0.5 / scale);
@@ -1030,7 +1031,7 @@ const drawBig = () => {
   for (const pk of pickups) if (pk.kind === 'cash' && pk.m.visible) dot(pk.x, pk.z, '#3ccf6e', 4);
   for (const m of markers) if (m.g.visible) dot(m.x, m.z, '#' + m.color.toString(16).padStart(6, '0'), 8);
   const SPEC = { police: ['#2a6bff', 'Police station'], hospital: ['#ff4d6d', 'Hospital'], paint: ['#ffcf6e', 'Quick Coat Paint'], garage: ['#9fd4c6', ''], court: ['#c9a227', 'Courthouse'] };
-  const ICON = { bank: ['#e9c46a', 'B'], store: ['#e63946', 'S'], clothes: ['#ff5d8f', 'C'], cars: ['#ff7a00', 'V'], mods: ['#1d7a6b', 'D'], food: ['#2a9d8f', 'T'], home: ['#118ab2', 'H'], biz: ['#4cc9f0', 'W'], guns: ['#55606b', 'G'], arcade: ['#7b2ff7', 'A'] };
+  const ICON = { bank: ['#e9c46a', 'B'], store: ['#e63946', 'S'], clothes: ['#ff5d8f', 'C'], cars: ['#ff7a00', 'V'], mods: ['#1d7a6b', 'D'], food: ['#2a9d8f', 'T'], home: ['#118ab2', 'H'], biz: ['#4cc9f0', 'W'], guns: ['#55606b', 'G'], arcade: ['#7b2ff7', 'A'], bar: ['#a01848', 'L'] };
   const pins = [];
   for (const [kk, [c, name]] of Object.entries(SPEC)) { const sp = W.specials[kk]; if (sp) pins.push({ x: sp.x, z: sp.z, c, l: '+', name }); }
   for (const pl of W.places) if (!pl.noMap) { const [c, l] = ICON[pl.type]; pins.push({ x: pl.x, z: pl.z, c, l, name: pl.name }); }
@@ -1096,8 +1097,8 @@ const step = (dt) => {
   else if (p.health <= 0) game.hurt(0);   // at 0 health you're wasted, whatever got you there
   else if (!G.palace.busy) {
     // jobs, shops and robberies: hold E while the ring fills. Cars: a quick tap
-    const mc = G.palace.near(), pl = mc ? null : G.shops.near(), eDown = G.down('KeyE', 'KeyF');
-    const act = mc ? () => G.palace.use(mc) : (pl && !G.crime.job) ? () => G.shops.openPlace(pl) : null;
+    const mc = G.palace.near() || G.bar.near(), pl = mc ? null : G.shops.near(), eDown = G.down('KeyE', 'KeyF');
+    const act = mc ? () => (mc.k === 'pool' ? G.bar.use() : G.palace.use(mc)) : (pl && !G.crime.job) ? () => G.shops.openPlace(pl) : null;
     const carTap = () => {
       if (G.flight.on) { G.flight.tapE(); return; }
       if (!p.car) { if (p.down <= 0 && !G.flight.board()) enterCar(); return; }
@@ -1144,13 +1145,13 @@ const step = (dt) => {
     game.stamina = G.clamp(game.stamina + (running ? (p.swim ? -10 : -22) : 15 * G.body.staminaMul()) * dt, 0, 100);   // a fast crawl lasts longer than a sprint
     if (game.stamina <= 0) game.tired = true; if (game.tired && game.stamina > 35) game.tired = false;
   }
-  G.palace.update(dt); G.boutique.update(dt); G.showroom.update(dt); G.bank.update(dt);
+  G.palace.update(dt); G.boutique.update(dt); G.bar.update(dt); G.showroom.update(dt); G.bank.update(dt);
   // inside a shop or bank: warm, even indoor light at any hour (the rooms have no lamps of their own: lights are costly)
-  if (!p.car && [G.palace, G.boutique, G.showroom, G.bank].some(r => r.inside(p.x, p.z))) { hemi.color.setHex(0xe6dccd); hemi.groundColor.setHex(0x8f8370); hemi.intensity = 0.8; game.roomLit = true; }
+  if (!p.car && [G.palace, G.boutique, G.showroom, G.bar, G.bank].some(r => r.inside(p.x, p.z))) { hemi.color.setHex(0xe6dccd); hemi.groundColor.setHex(0x8f8370); hemi.intensity = 0.8; game.roomLit = true; if (G.bar.inside(p.x, p.z)) { hemi.color.setHex(0xffcf9a); hemi.groundColor.setHex(0x5a3a22); hemi.intensity = 0.62; } }
   else if (game.roomLit) { game.roomLit = false; G.tod.apply(true); }
   // the walk-in rooms are only drawn when you're close enough to see into them
   if ((fpsN & 7) === 0) { const cx = camera.position.x, cz = camera.position.z;
-    for (const [g, R] of [[G.palace.group, G.palace.R], [G.boutique.group, G.boutique.R], [G.showroom.group, G.showroom.R], ...G.bank.rooms.map(r => [r.g, r.R])]) if (g && R) g.visible = G.d2(cx, cz, (R.x0 + R.x1) / 2, (R.z0 + R.front) / 2) < 85 * 85; }
+    for (const [g, R] of [[G.palace.group, G.palace.R], [G.boutique.group, G.boutique.R], [G.bar.group, G.bar.R], [G.showroom.group, G.showroom.R], ...G.bank.rooms.map(r => [r.g, r.R])]) if (g && R) g.visible = G.d2(cx, cz, (R.x0 + R.x1) / 2, (R.z0 + R.front) / 2) < 85 * 85; }
   G.radio.volume(p.car && !G.radio.stations[G.radio.idx].off ? 0.5 : 0);
   // AI
   for (const c of V.list) {
@@ -1245,7 +1246,7 @@ const step = (dt) => {
     } else hint = 'Quick Coat Paint: come back when the cops are on you';
   }
   const ch = G.crime.update(dt); if (ch) hint = ch;
-  const mc = G.palace.near(); if (!hint && mc && game.over <= 0) hint = `${HOLDK} Hold to play ${mc.name} · $5${game.arcade && game.arcade[mc.k] ? ' · Best ' + game.arcade[mc.k].toLocaleString() : ''}`;
+  const mc = G.palace.near() || G.bar.near(); if (!hint && mc && game.over <= 0) hint = `${HOLDK} Hold to play ${mc.name} · $5${game.arcade && game.arcade[mc.k] ? ' · Best ' + game.arcade[mc.k].toLocaleString() : ''}`;
   const np = mc ? null : G.shops.near(); if (!hint && np && game.over <= 0 && !G.crime.job) hint = np.only ? `${np.name} · top speed ${Math.round(V.TYPES[np.only].top * 2.237)} mph · ${HOLDK} Hold to buy` : `${HOLDK} Hold to ${G.shops.label(np)}: ${np.name}`;
   if (!hint) hint = G.flight.hint();
   if (!hint && !p.car && !game.job && !G.flight.on) { let near = false; for (const c of V.list) if (!c.dead && G.d2(c.x, c.z, p.x, p.z) < 30) near = true; if (near) hint = '<kbd>E</kbd> get in'; }
