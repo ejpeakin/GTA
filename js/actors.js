@@ -77,6 +77,9 @@ A.hero = (o) => {
   const crown = new THREE.Mesh(new THREE.SphereGeometry(hr * 0.86, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: o.cap || '#ffffff' })), brim = new THREE.Mesh(new THREE.BoxGeometry(hr * 1.2, 0.02, hr * 0.8), crown.material);
   crown.material.skinning = false; brim.position.set(0, 0, hr * 0.95); cap.add(crown, brim); cap.position.set(H.headC[0], H.headTop - hr * 0.62, H.headC[1]); body.add(cap);
   cap.visible = !!o.cap; crown.castShadow = true;
+  // ride on the head bone (keeping its place in the bind pose), so the cap moves with the head when walking and running
+  const headBone = bones.find(b => b.name === 'head');
+  if (headBone) { root.updateMatrixWorld(true); headBone.attach(cap); }
   const m = { root, body, legL, legR, armL, armR, torso: mesh, head: mesh, cap, phase: 0, hero: o.npc ? null : { mats, crown, base: WHITE } };
   if (G.heroAnims) {
     m.anim = heroMixer(mesh);
@@ -202,9 +205,9 @@ A.updatePlayerFoot = (p, dt) => {
     const spd = c.f > 0 ? (c.sprint && !G.game.tired && G.body.canSprint() ? run : walk) * c.f : c.f * (p.swim ? 1.2 : 2.4);
     tx = Math.sin(p.h) * spd; tz = Math.cos(p.h) * spd;
   }
-  // jump: Space on foot (with a gun out Space fires instead); costs a little stamina, keeps your run going
+  // jump: Space on foot, gun out or not (fire with the mouse); costs a little stamina, keeps your run going
   const air = p.jy > 0 || p.jv > 0;
-  if (G.hit('Space') && !air && !p.swim && !(G.weapon && G.weapon.out) && G.game.stamina > 6) {
+  if (G.hit('Space') && !air && !p.swim && G.game.stamina > 6) {
     p.jv = 7.2; p.jy = 0.001; G.game.stamina -= 6; G.audio.tone && G.audio.on && G.audio.tone(320, 0.08, 'triangle', 0.05);
   }
   if (air) {

@@ -110,6 +110,9 @@ body.intitle #phone{display:none}
 #phone #phN{background:#3a434d;color:#f2efe9}
 #phone kbd{font:800 12px Barlow,sans-serif;background:#0003;border-radius:4px;padding:1px 6px;margin-right:4px}
 #phone .tm{height:3px;background:#ffffff1a;border-radius:2px;overflow:hidden}#phone .tm i{display:block;height:100%;background:var(--sun);width:100%}
+#needs{left:calc(clamp(120px,22vw,190px) + 30px);bottom:16px;justify-items:start;background:#0007;padding:7px 10px;border-radius:10px;text-shadow:none}
+#needs label{display:grid;grid-template-columns:50px auto;gap:6px}
+#needs span{width:clamp(80px,12vw,130px)}
 #mini{left:16px;bottom:16px;width:clamp(120px,22vw,190px);aspect-ratio:1;border-radius:50%;border:4px solid #0009;box-shadow:0 4px 14px #0007;background:#0d4f5c}
 #spd{right:18px;bottom:16px;text-align:right;font-size:clamp(28px,5vw,46px);line-height:1}
 #xhair{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;pointer-events:none;display:none;z-index:5;color:#fff;filter:drop-shadow(0 0 1.5px #000c)}
@@ -194,9 +197,6 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
     <label>Health<span id="hp"><i></i></span></label>
     <label>Stamina<span id="st"><i></i></span></label>
     <label id="xpl">Lv 1<span id="xb"><i></i></span></label>
-    <label>Hunger<span id="hu"><i></i></span></label>
-    <label>Thirst<span id="th"><i></i></span></label>
-    <label>Energy<span id="sl"><i></i></span></label>
     <label id="carl">Car<span id="cb"><i></i></span></label>
     <label id="nol">Nitro<span id="nb"><i></i></span></label>
   </div>
@@ -217,6 +217,11 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 <div class="hud bung" id="area"></div>
 <div class="hud" id="hint"></div>
 <canvas class="hud" id="mini" width="380" height="380"></canvas>
+<div class="hud bars" id="needs">
+  <label>Hunger<span id="hu"><i></i></span></label>
+  <label>Thirst<span id="th"><i></i></span></label>
+  <label>Energy<span id="sl"><i></i></span></label>
+</div>
 <div class="hud bung" id="spd">0<small>mph</small></div>
 <div class="hud bung" id="ammo" style="display:none">0<small>Bren</small></div>
 <div id="xhair"><svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M17 3v8M17 23v8M3 17h8M23 17h8"/><circle cx="17" cy="17" r="1.6" fill="currentColor" stroke="none"/><circle class="ring" cx="17" cy="17" r="10" stroke-width="1.6"/></svg></div>
@@ -281,10 +286,10 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
       <kbd>E</kbd><span>Tap: get in cars · Hold: shop, rob</span>
       <kbd>Y / N</kbd><span>Accept or decline job texts</span>
       <kbd>Shift</kbd><span>Sprint, or nitro in a car</span>
-      <kbd>Space</kbd><span>Jump on foot · handbrake drift in a car</span>
+      <kbd>Space</kbd><span>Jump on foot (even with a gun out) · handbrake drift in a car</span>
       <kbd>Q</kbd><span>Draw or holster your gun</span>
       <kbd>1-9, 0 / X</kbd><span>Pick a gun / next gun</span>
-      <kbd>Hold click</kbd><span>Fire on foot (Space works too)</span>
+      <kbd>Hold click</kbd><span>Fire on foot (on a touchscreen: the Drift button)</span>
       <kbd>H</kbd><span>Horn</span>
       <kbd>R</kbd><span>Change radio station</span>
       <kbd>M</kbd><span>City map</span>
@@ -304,23 +309,23 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/core.js"></script>
-<script src="js/citykit.js"></script><script src="js/wharf.js"></script><script src="js/plane.js"></script>
-<script src="js/palm.js"></script>
-<script src="js/world.js"></script>
-<script src="js/airport.js"></script>
-<script src="js/vehicles.js"></script>
-<script src="js/actors.js"></script>
-<script src="js/bus.js"></script><script src="js/rusty.js"></script><script src="js/policecar.js"></script><script src="js/hero.js"></script><script src="js/heroanims.js"></script><script src="js/sharks.js"></script>
-<script src="js/time.js"></script>
-<script src="js/crime.js"></script>
-<script src="js/shops.js"></script>
-<script src="js/gps.js"></script><script src="js/arcade.js"></script>
-<script src="js/palace.js"></script><script src="js/boutique.js"></script><script src="js/showroom.js"></script><script src="js/bank.js"></script><script src="js/bren.js"></script><script src="js/weapons.js"></script>
-<script src="js/sea.js"></script>
-<script src="js/beach.js"></script>
-<script src="js/body.js"></script>
-<script src="js/game.js"></script>
-<script src="js/campaign.js"></script>
+<script src="js/core.js?v=34"></script>
+<script src="js/citykit.js?v=34"></script><script src="js/wharf.js?v=34"></script><script src="js/plane.js?v=34"></script>
+<script src="js/palm.js?v=34"></script>
+<script src="js/world.js?v=34"></script>
+<script src="js/airport.js?v=34"></script>
+<script src="js/vehicles.js?v=34"></script>
+<script src="js/actors.js?v=34"></script>
+<script src="js/bus.js?v=34"></script><script src="js/rusty.js?v=34"></script><script src="js/policecar.js?v=34"></script><script src="js/hero.js?v=34"></script><script src="js/heroanims.js?v=34"></script><script src="js/sharks.js?v=34"></script>
+<script src="js/time.js?v=34"></script>
+<script src="js/crime.js?v=34"></script>
+<script src="js/shops.js?v=34"></script>
+<script src="js/gps.js?v=34"></script><script src="js/arcade.js?v=34"></script>
+<script src="js/palace.js?v=34"></script><script src="js/boutique.js?v=34"></script><script src="js/showroom.js?v=34"></script><script src="js/bank.js?v=34"></script><script src="js/bren.js?v=34"></script><script src="js/weapons.js?v=34"></script>
+<script src="js/sea.js?v=34"></script>
+<script src="js/beach.js?v=34"></script>
+<script src="js/body.js?v=34"></script>
+<script src="js/game.js?v=34"></script>
+<script src="js/campaign.js?v=34"></script>
 </body>
 </html>

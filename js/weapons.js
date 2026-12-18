@@ -1,5 +1,5 @@
 // Great Thief Adventure — guns: buy them at Bay Arms in The Hood. Q draws or holsters, 1-9 / 0 picks a gun, X cycles,
-// hold the mouse button or Space to fire. A crosshair shows where the shot will land (red when it's locked onto something).
+// hold the mouse button (or the touch Drift button) to fire; Space jumps. A crosshair shows where the shot will land (red when it's locked onto something).
 // Cartoon rules: a hit knocks people flat and they get back up, cars take damage, launchers blow things up, and the cops don't like it.
 'use strict';
 (() => {
@@ -300,7 +300,7 @@ Wp.update = (dt) => {
     Wp.reload -= dt;
     if (Wp.reload <= 0) { const n = Math.min(gun.mag - s.mag, s.ammo); s.mag += n; s.ammo -= n; }
   }
-  const trigger = Wp.held || G.down('Space');
+  const trigger = Wp.held || G.touch.hb;   // the mouse, or the touch Drift button (Space jumps)
   if (ready) {
     // face where the camera looks
     if (G.mouseLook) p.h += G.angDiff(p.h, G.camYaw) * Math.min(1, dt * 14);
