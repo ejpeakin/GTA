@@ -43,6 +43,7 @@ const SHOW = [
   ['compact', -10, 'b', 2.9], ['sedan', 0, 'b', 2.9], ['muscle', 10, 'b', 2.9],   // back row
   ['sports', -9.5, 'f', 3.3], ['roadster', 9.5, 'f', 3.3],                          // front corners
   ['super', 0, 'f', 5.8],                                                          // the star, set back from the door: a 3 m walkway inside the entrance
+  ['scrambler', -5, 'b', 2.9, 1.5], ['chopper', 5, 'b', 2.9, 1.5],                  // the motorcycles on small platforms between the back-row cars
 ];
 
 SR.build = (scene, hemiLight) => {
@@ -73,8 +74,8 @@ SR.build = (scene, hemiLight) => {
   // ---------- the cars, each on a slowly turning platform with a price card ----------
   const prices = G.shops.CAR_PRICES, dealer = G.world.places.find(p => p.type === 'cars');
   const zc = (z0 + z1) / 2;
-  for (const [type, ox, from, dist] of SHOW) {
-    const d = G.veh.TYPES[type], x = cx + ox, z = from === 'b' ? z0 + dist : z1 - dist, r = 2.7;
+  for (const [type, ox, from, dist, rr] of SHOW) {
+    const d = G.veh.TYPES[type], x = cx + ox, z = from === 'b' ? z0 + dist : z1 - dist, r = rr || 2.7;
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.2, 40), new THREE.MeshPhongMaterial({ color: '#d7dbe0', shininess: 90, specular: 0x999999, emissive: 0x1a1a1a }));
     disc.position.set(x, 0.38, z); room.add(disc);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.05, 6, 48), new THREE.MeshBasicMaterial({ color: '#ff7a00' })); rim.rotation.x = Math.PI / 2; rim.position.set(x, 0.48, z); room.add(rim);
@@ -82,9 +83,10 @@ SR.build = (scene, hemiLight) => {
     const m = G.veh.model(type, d.colors[0]); m.root.rotation.y = 0; spin.add(m.root);
     m.root.traverse(o => { if (o.isMesh) o.castShadow = false; });
     spin.rotation.y = ox * 0.3 + dist;
+    if (d.bike) m.root.rotation.z = 0.13;   // on its side stand
     SR.tables.push({ spin, speed: type === 'super' ? 0.35 : 0.2 });
     // price card on a post, on the side of the platform facing the door
-    const cz = z + r + 0.5, cxp = x + (ox < 0 ? 1.5 : ox > 0 ? -1.5 : 2.2);
+    const cz = z + r + 0.5, cxp = x + (d.bike ? 0 : ox < 0 ? 1.5 : ox > 0 ? -1.5 : 2.2);
     box(cxp - 0.03, 0.28, cz - 0.03, cxp + 0.03, 1.1, cz + 0.03, mat('#9aa0a6', 0.2));
     plane(0.8, 0.5, new THREE.MeshBasicMaterial({ map: card(d, prices[type]) }), cxp, 1.3, cz + 0.01, 0, -0.35);
     solid(x - r, z - r, x + r, z + r, 1.6);
