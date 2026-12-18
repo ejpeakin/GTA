@@ -245,6 +245,8 @@ Wp.select = (id, quiet) => {
   Wp.out = true; if (holder) showGun();
   const s = slot(); if (!s.mag && !s.ammo) G.game.toast(`${byId[id].name}: out of ammo. Bay Arms sells more`);
 };
+// put the gun away at once (the fitting room)
+Wp.hide = () => { Wp.out = false; if (holder) holder.visible = false; };
 Wp.toggle = () => {
   if (!Wp.has()) { G.game.toast('No gun. Bay Arms in The Hood sells them'); return; }
   if (Wp.out) { Wp.out = false; G.audio.sfx('door'); return; }
