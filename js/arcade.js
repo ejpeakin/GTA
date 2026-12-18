@@ -7,6 +7,7 @@ const W = 480, H = 600;
 AR.GAMES = {
   serpent: { name: 'Neon Serpent', desc: "Eat the glowing orbs, don't bite your own tail", target: 150, prize: 20, help: 'Arrows / WASD to steer · swipe on touch' },
   drifter: { name: 'Star Drifter', desc: 'Blast the falling rocks before they reach you', target: 300, prize: 30, help: 'Arrows / A D to move · Space to fire · drag on touch' },
+  pool: { name: 'Pool', desc: 'Sink the balls in 10 shots. Scratch and you lose 10', target: 50, prize: 25, help: 'Aim: mouse or ← → · Shoot: hold click or Space, let go', place: 'table' },
   smash: { name: 'Wall Smash', desc: 'Bounce the ball and break every brick', target: 400, prize: 40, help: 'Arrows / A D to move · Space to launch · drag on touch' },
 };
 let cv, g, key, st, raf = 0, last = 0, ptr = { x: null, down: false, sx: 0, sy: 0, swipe: null };
@@ -116,7 +117,109 @@ const smash = {
     if (b.stuck) { g.fillStyle = '#ffffffaa'; g.font = '600 15px Barlow, sans-serif'; g.textAlign = 'center'; g.fillText('Space or tap to launch', W / 2, H - 70); }
   },
 };
-const GAMEFN = { serpent, drifter, smash };
+// ---------- Pool (the Velvet Lounge): ten balls in a rack, ten shots. Aim, hold to power up, let go to strike ----------
+const pool = {
+  T: { x0: 52, y0: 92, x1: 428, y1: 548 }, BR: 11, PR: 19,
+  init() {
+    const T = this.T, r = this.BR;
+    st.pockets = [[T.x0, T.y0], [T.x1, T.y0], [T.x0 - 3, (T.y0 + T.y1) / 2], [T.x1 + 3, (T.y0 + T.y1) / 2], [T.x0, T.y1], [T.x1, T.y1]];
+    st.balls = [{ x: 240, y: 450, vx: 0, vy: 0, c: '#f4f1e8', cue: true }];
+    const cols = ['#f2c230', '#1f4fd8', '#d62828', '#6a1b9a', '#f77f00', '#1b7f3b', '#7b2d26', '#111111', '#2ec4b6', '#ff5d8f'];
+    let k = 0; for (let row = 0; row < 4; row++) for (let i = 0; i <= row; i++) st.balls.push({ x: 240 + (i - row / 2) * (r * 2 + 1), y: 210 - row * (r * 1.75 + 1), vx: 0, vy: 0, c: cols[k++] });
+    st.aim = -Math.PI / 2; st.pow = 0; st.charging = false; st.shots = 10; st.moving = false; st.sunk = 0; st.inShot = 0; st.msg = ''; st.msgT = 0; st.lives = 0;
+  },
+  cue() { return st.balls.find(b => b.cue); },
+  update(dt) {
+    const cue = this.cue();
+    if (!st.moving) {
+      // aim: the mouse over the table points the cue, the arrow keys turn it
+      if (ptr.hx != null && ptr.hmove) { st.aim = Math.atan2(ptr.hy - cue.y, ptr.hx - cue.x); }
+      if (L()) { st.aim -= dt * 1.5; ptr.hmove = false; } if (R()) { st.aim += dt * 1.5; ptr.hmove = false; }
+      const hold = G.down('Space') || ptr.down;
+      if (hold) { st.charging = true; st.pow = Math.min(1, st.pow + dt * 0.9); }
+      else if (st.charging) {   // let go: strike
+        const v = 160 + st.pow * 940; cue.vx = Math.cos(st.aim) * v; cue.vy = Math.sin(st.aim) * v;
+        st.charging = false; st.pow = 0; st.moving = true; st.shots--; st.inShot = 0; beep(260, 0.05, 'triangle', 0.1);
+      }
+    } else {
+      const n = 6, h = dt / n;
+      for (let k = 0; k < n; k++) this.step(h);
+      if (st.balls.every(b => Math.hypot(b.vx, b.vy) < 1)) {
+        st.balls.forEach(b => { b.vx = b.vy = 0; }); st.moving = false;
+        if (!this.cue()) {   // scratched: back on the spot, minus 10
+          st.score = Math.max(0, st.score - 10); this.say('Scratch! −10');
+          const b = { x: 240, y: 450, vx: 0, vy: 0, c: '#f4f1e8', cue: true }; while (st.balls.some(o => Math.hypot(o.x - b.x, o.y - b.y) < this.BR * 2.2)) b.y -= 6; st.balls.push(b);
+        } else if (st.inShot > 1) this.say(`${st.inShot} in one shot! +${(st.inShot - 1) * 5} bonus`);
+        if (st.inShot > 1) st.score += (st.inShot - 1) * 5;
+        const left = st.balls.filter(b => !b.cue).length;
+        if (!left) { st.score += st.shots * 5; this.say('Table cleared!'); end(); return; }
+        if (st.shots <= 0) { end(); return; }
+      }
+    }
+    if (st.msgT > 0) st.msgT -= dt;
+  },
+  say(m) { st.msg = m; st.msgT = 1.8; },
+  step(h) {
+    const T = this.T, r = this.BR, bs = st.balls;
+    for (const b of bs) {
+      b.x += b.vx * h; b.y += b.vy * h;
+      const sp = Math.hypot(b.vx, b.vy); if (sp > 0) { const ns = Math.max(0, sp - (28 + sp * 0.32) * h); b.vx *= ns / sp; b.vy *= ns / sp; }
+    }
+    // pockets first, so a ball rolling into one isn't bounced off the cushion beside it
+    for (let i = bs.length - 1; i >= 0; i--) {
+      const b = bs[i];
+      if (st.pockets.some(([px, py]) => Math.hypot(b.x - px, b.y - py) < this.PR)) {
+        bs.splice(i, 1);
+        if (b.cue) beep(150, 0.25, 'sawtooth', 0.07); else { st.score += 10; st.sunk++; st.inShot++; beep(660, 0.06, 'square', 0.06); beep(990, 0.08, 'square', 0.04); }
+      }
+    }
+    for (const b of bs) {
+      if (b.x < T.x0 + r) { b.x = T.x0 + r; b.vx = Math.abs(b.vx) * 0.78; } else if (b.x > T.x1 - r) { b.x = T.x1 - r; b.vx = -Math.abs(b.vx) * 0.78; }
+      if (b.y < T.y0 + r) { b.y = T.y0 + r; b.vy = Math.abs(b.vy) * 0.78; } else if (b.y > T.y1 - r) { b.y = T.y1 - r; b.vy = -Math.abs(b.vy) * 0.78; }
+    }
+    for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
+      const a = bs[i], b = bs[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+      if (d >= r * 2 || d === 0) continue;
+      const nx = dx / d, ny = dy / d, o = (r * 2 - d) / 2; a.x -= nx * o; a.y -= ny * o; b.x += nx * o; b.y += ny * o;
+      const rv = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny; if (rv <= 0) continue;
+      const k = rv * 0.96; a.vx -= k * nx; a.vy -= k * ny; b.vx += k * nx; b.vy += k * ny;
+      if (rv > 40) beep(1400, 0.015, 'square', Math.min(0.05, rv / 8000));
+    }
+  },
+  draw() {
+    const T = this.T, r = this.BR;
+    g.shadowBlur = 0;
+    g.fillStyle = '#4a2410'; g.fillRect(T.x0 - 30, T.y0 - 30, T.x1 - T.x0 + 60, T.y1 - T.y0 + 60);
+    g.fillStyle = '#5a2e14'; g.fillRect(T.x0 - 22, T.y0 - 22, T.x1 - T.x0 + 44, T.y1 - T.y0 + 44);
+    g.fillStyle = '#17643c'; g.fillRect(T.x0 - 8, T.y0 - 8, T.x1 - T.x0 + 16, T.y1 - T.y0 + 16);
+    g.fillStyle = '#1f7a4a'; g.fillRect(T.x0, T.y0, T.x1 - T.x0, T.y1 - T.y0);
+    g.fillStyle = '#ffffff18'; g.fillRect(T.x0, 450, T.x1 - T.x0, 1.5);
+    g.fillStyle = '#e8d5a8'; for (const f of [0.25, 0.5, 0.75]) { g.beginPath(); g.arc(T.x0 - 15, T.y0 + (T.y1 - T.y0) * f, 2.5, 0, 7); g.arc(T.x1 + 15, T.y0 + (T.y1 - T.y0) * f, 2.5, 0, 7); g.fill(); }
+    g.fillStyle = '#050505'; for (const [px, py] of st.pockets) { g.beginPath(); g.arc(px, py, this.PR - 2, 0, 7); g.fill(); }
+    for (const b of st.balls) {
+      g.fillStyle = '#00000055'; g.beginPath(); g.arc(b.x + 2, b.y + 3, r, 0, 7); g.fill();
+      g.fillStyle = b.c; g.beginPath(); g.arc(b.x, b.y, r, 0, 7); g.fill();
+      g.fillStyle = '#ffffff66'; g.beginPath(); g.arc(b.x - 3, b.y - 3, 3.2, 0, 7); g.fill();
+    }
+    const cue = this.cue();
+    if (cue && !st.moving && !st.over) {
+      const ca = Math.cos(st.aim), sa = Math.sin(st.aim);
+      // the guide line up to the first ball or cushion it would hit
+      let t = 600; for (const b of st.balls) if (!b.cue) { const px = b.x - cue.x, py = b.y - cue.y, along = px * ca + py * sa; if (along <= 0) continue; const off = Math.abs(px * sa - py * ca); if (off < r * 2) t = Math.min(t, along - Math.sqrt(r * r * 4 - off * off)); }
+      g.setLineDash([6, 6]); g.strokeStyle = '#ffffffaa'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(cue.x, cue.y); g.lineTo(cue.x + ca * t, cue.y + sa * t); g.stroke(); g.setLineDash([]);
+      if (t < 600) { g.strokeStyle = '#ffffff88'; g.beginPath(); g.arc(cue.x + ca * t, cue.y + sa * t, r, 0, 7); g.stroke(); }
+      const back = 16 + st.pow * 60;
+      g.strokeStyle = '#d9b98c'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(cue.x - ca * back, cue.y - sa * back); g.lineTo(cue.x - ca * (back + 250), cue.y - sa * (back + 250)); g.stroke();
+      g.strokeStyle = '#3a2010'; g.lineWidth = 8; g.beginPath(); g.moveTo(cue.x - ca * (back + 190), cue.y - sa * (back + 190)); g.lineTo(cue.x - ca * (back + 250), cue.y - sa * (back + 250)); g.stroke(); g.lineCap = 'butt';
+    }
+    // power meter and shots left
+    g.fillStyle = '#ffffff22'; g.fillRect(120, H - 26, 240, 10); g.fillStyle = st.pow > 0.8 ? '#ff6b6b' : '#ffe66d'; g.fillRect(120, H - 26, 240 * st.pow, 10);
+    g.fillStyle = '#fff'; g.font = '700 14px Barlow, sans-serif'; g.textAlign = 'right'; g.fillText(`Shots ${st.shots}`, W - 14, 30);
+    g.textAlign = 'center'; g.fillText(`Sunk ${st.sunk} / 10`, W / 2, 30);
+    if (st.msgT > 0) { g.fillStyle = '#ffe66d'; g.font = '400 22px Bungee, Impact, sans-serif'; g.fillText(st.msg, W / 2, 70); }
+  },
+};
+const GAMEFN = { serpent, drifter, smash, pool };
 const lives = () => { g.fillStyle = '#ff2fd6'; g.font = '700 14px Barlow, sans-serif'; g.textAlign = 'right'; g.fillText('♥'.repeat(Math.max(0, st.lives)), W - 14, 30); };
 
 // ---------- cabinet ----------
@@ -143,12 +246,12 @@ const frame = (now) => {
   if (st.over) {
     const gm = AR.GAMES[key];
     g.fillStyle = '#0b0618d9'; g.fillRect(0, 0, W, H); g.textAlign = 'center';
-    g.fillStyle = '#ff2fd6'; glow('#ff2fd6', 20); g.font = '400 44px Bungee, Impact, sans-serif'; g.fillText('GAME OVER', W / 2, 220); g.shadowBlur = 0;
+    g.fillStyle = '#ff2fd6'; glow('#ff2fd6', 20); g.font = '400 44px Bungee, Impact, sans-serif'; g.fillText(key === 'pool' ? 'RACK OVER' : 'GAME OVER', W / 2, 220); g.shadowBlur = 0;
     g.fillStyle = '#fff'; g.font = '700 22px Barlow, sans-serif'; g.fillText(`Score ${st.score}${st.record ? '  ·  New best!' : ''}`, W / 2, 270);
     g.fillStyle = st.won ? '#39ff9c' : '#c9bfe6'; g.font = '700 18px Barlow, sans-serif';
     g.fillText(st.won ? `Prize won: ${G.fmt(gm.prize)}` : `Score ${gm.target}+ to win ${G.fmt(gm.prize)}`, W / 2, 304);
     g.fillStyle = '#ffe66d'; g.font = '700 17px Barlow, sans-serif'; g.fillText('Enter or tap: play again ($5)', W / 2, 360);
-    g.fillStyle = '#c9bfe6'; g.fillText('Esc: leave the cabinet', W / 2, 388);
+    g.fillStyle = '#c9bfe6'; g.fillText(`Esc: leave the ${gm.place || 'cabinet'}`, W / 2, 388);
   }
   hud();
 };
@@ -161,7 +264,7 @@ AR.start = (k) => {
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
   cv = $('arcC'); g = cv.getContext('2d');
   $('arcT').textContent = AR.GAMES[k].name; $('arcH').textContent = AR.GAMES[k].help;
-  $('arcade').style.display = 'grid'; reset(); last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+  $('arcade').classList.toggle('pool', k === 'pool'); document.querySelector('#arcade .marq').textContent = k === 'pool' ? 'VELVET LOUNGE' : 'PIXEL PALACE'; $('arcade').style.display = 'grid'; reset(); last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
 };
 AR.peek = () => st;
 AR.close = () => { if (!AR.open) return; AR.open = false; cancelAnimationFrame(raf); $('arcade').style.display = 'none'; G.game.paused = false; G.game.resume(); };
@@ -175,8 +278,10 @@ addEventListener('keydown', e => {
 });
 // touch / mouse on the screen: drag to steer, swipe for the serpent, tap to fire or launch
 const toCanvas = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
-addEventListener('pointerdown', e => { if (!AR.open || e.target !== cv) return; const q = toCanvas(e); ptr.down = true; ptr.tap = true; ptr.x = q.x; ptr.sx = q.x; ptr.sy = q.y; if (st.over) again(); });
+addEventListener('pointerdown', e => { if (!AR.open || e.target !== cv) return; const q = toCanvas(e); ptr.down = true; ptr.tap = true; ptr.x = q.x; ptr.sx = q.x; ptr.sy = q.y; if (st.over) { again(); ptr.down = false; } });
 addEventListener('pointermove', e => { if (!AR.open || !ptr.down) return; const q = toCanvas(e); ptr.x = q.x; if (key === 'serpent') { const dx = q.x - ptr.sx, dy = q.y - ptr.sy; if (Math.hypot(dx, dy) > 24) { ptr.swipe = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u'); ptr.sx = q.x; ptr.sy = q.y; } } });
 addEventListener('pointerup', () => { ptr.down = false; });
+// the pool cue follows the mouse over the table
+addEventListener('pointermove', e => { if (!AR.open || key !== 'pool' || !cv) return; const q = toCanvas(e); ptr.hx = q.x; ptr.hy = q.y; ptr.hmove = true; });
 $('arcX').onclick = () => AR.close();
 })();
