@@ -137,6 +137,7 @@ A.heroAnim = (p, speed, dt) => {
     // backing up is always a walk played in reverse
     let k;
     if (p.swim) { k = still ? 'swimIdle' : 'swim'; an.play(k, k === 'swim' ? G.clamp(speed / 2.4, 0.7, 1.8) : 1, 0.35); an.mixer.update(dt); return; }
+    if (p.jy > 0.05 && !gun) { an.play('run', 0.22, 0.1); an.mixer.update(dt); return; }
     if (gun) k = still ? (Wp.reload > 0 ? 'rifleReload' : G.time - (Wp.shotT || -9) < 0.25 ? 'rifleFire' : 'rifleIdle') : speed < 2.2 || back ? 'rifleWalk' : 'rifleRun';
     else k = still ? 'idle' : speed < 2.2 || back ? (p.health < 30 || G.body.limp() ? 'hurtWalk' : 'walk') : 'run';
     // moving clips play as fast as the player really moves, so the feet don't skate (backwards: in reverse)
@@ -189,7 +190,7 @@ A.updatePlayerFoot = (p, dt) => {
   p.swim = !sea.land && sea.depth > 1.05; p.sea = sea;
   if (p.swim && !wasSwim) { p.down = 0; V().fx.puff(p.x, W().SEA_Y + 0.2, p.z, 0xffffff, 0, 2.2, 1.6); G.audio.sfx('thud'); }
   const bm = G.body.speedMul(), run = (p.swim ? 4.3 : 7.5) * bm, walk = (p.swim ? 2.6 : 4.2) * bm;
-  if (p.down > 0) { p.down -= dt; p.vx *= 0.9; p.vz *= 0.9; p.x += p.vx * dt; p.z += p.vz * dt; W().collide(p, 0.4, true); syncPerson(p, dt, 0); return; }
+  if (p.down > 0) { p.jy = 0; p.jv = 0; p.down -= dt; p.vx *= 0.9; p.vz *= 0.9; p.x += p.vx * dt; p.z += p.vz * dt; W().collide(p, 0.4, true); syncPerson(p, dt, 0); return; }
   let tx, tz;
   if (G.mouseLook) { // camera-relative: W goes where the camera looks, A/D strafe
     const yaw = G.camYaw, fx = Math.sin(yaw), fz = Math.cos(yaw), mx = fx * c.f + fz * c.s, mz = fz * c.f - fx * c.s, m = Math.hypot(mx, mz);
@@ -201,12 +202,24 @@ A.updatePlayerFoot = (p, dt) => {
     const spd = c.f > 0 ? (c.sprint && !G.game.tired && G.body.canSprint() ? run : walk) * c.f : c.f * (p.swim ? 1.2 : 2.4);
     tx = Math.sin(p.h) * spd; tz = Math.cos(p.h) * spd;
   }
-  const grip = Math.min(1, dt * (p.swim ? 2.5 : 10)); // water: you glide in and out of a stroke
+  // jump: Space on foot (with a gun out Space fires instead); costs a little stamina, keeps your run going
+  const air = p.jy > 0 || p.jv > 0;
+  if (G.hit('Space') && !air && !p.swim && !(G.weapon && G.weapon.out) && G.game.stamina > 6) {
+    p.jv = 7.2; p.jy = 0.001; G.game.stamina -= 6; G.audio.tone && G.audio.on && G.audio.tone(320, 0.08, 'triangle', 0.05);
+  }
+  if (air) {
+    p.jv -= 19 * dt; p.jy += p.jv * dt;
+    if (p.jy <= 0) {   // touch down: a little squash, and a thud after a long drop
+      p.jy = 0; if (p.jv < -6.5) G.audio.sfx('thud'); p.jv = 0; p.land = 0.16;
+    }
+  }
+  if (p.land > 0) p.land -= dt;
+  const grip = Math.min(1, dt * (p.swim ? 2.5 : air ? 1.2 : 10)); // water: you glide in and out of a stroke; in the air you carry your speed
   p.vx = G.lerp(p.vx, tx, grip); p.vz = G.lerp(p.vz, tz, grip);
   p.x += p.vx * dt; p.z += p.vz * dt;
   W().collide(p, 0.4, true);
   if (p.swim && Math.hypot(p.vx, p.vz) > 1 && Math.random() < dt * 6) V().fx.puff(p.x - Math.sin(p.h) * 0.8, W().SEA_Y + 0.1, p.z - Math.cos(p.h) * 0.8, 0xffffff, 0, 0.7, 0.5);
-  const hit = carPush(p, 0.4);
+  const hit = p.jy > 1 ? null : carPush(p, 0.4);
   if (hit) { p.down = 1.6; p.vx = hit.nx * hit.rel * 0.8; p.vz = hit.nz * hit.rel * 0.8; G.game.hurt(hit.rel * 2.5, 'car', { rel: hit.rel }); G.audio.sfx('thud'); }
   syncPerson(p, dt, Math.hypot(p.vx, p.vz));
 };
@@ -217,7 +230,7 @@ const syncPerson = (p, dt, speed) => {
   const sea = p.sea, SY = W().SEA_Y;
   const want = p.swim ? SY - (speed > 0.4 ? 1.02 : 1.42) : sea && !sea.land ? Math.min(0, sea.floor) : 0;
   p.baseY = p.baseY == null ? want : G.lerp(p.baseY, want, Math.min(1, dt * 5));
-  p.m.root.position.y = p.baseY + (p.down > 0 ? 0.25 : 0);
+  p.m.root.position.y = p.baseY + (p.down > 0 ? 0.25 : 0) + (p.jy || 0) - (p.land > 0 ? Math.sin(p.land / 0.16 * Math.PI) * 0.12 : 0);
   if (p.m.anim) A.heroAnim(p, p.down > 0 ? 0 : speed, dt); else A.animate(p.m, p.down > 0 ? 0 : speed, dt);
 };
 
