@@ -123,6 +123,7 @@ body.intitle #phone{display:none}
 #needs{left:calc(clamp(120px,22vw,190px) + 30px);bottom:16px;justify-items:start;background:#0007;padding:7px 10px;border-radius:10px;text-shadow:none}
 #needs label{display:grid;grid-template-columns:50px auto;gap:6px}
 #needs span{width:clamp(80px,12vw,130px)}
+#debt{font:700 12px Barlow,sans-serif;color:#ffd166;max-width:220px;margin-top:2px}#debt.late{color:#ff6b6b;animation:lowbar 1s infinite}
 #mini{left:16px;bottom:16px;width:clamp(120px,22vw,190px);aspect-ratio:1;border-radius:50%;border:4px solid #0009;box-shadow:0 4px 14px #0007;background:#0d4f5c}
 #spd{right:18px;bottom:16px;text-align:right;font-size:clamp(28px,5vw,46px);line-height:1}
 #xhair{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;pointer-events:none;display:none;z-index:5;color:#fff;filter:drop-shadow(0 0 1.5px #000c)}
@@ -244,6 +245,7 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
   <label>Hunger<span id="hu"><i></i></span></label>
   <label>Thirst<span id="th"><i></i></span></label>
   <label>Energy<span id="sl"><i></i></span></label>
+  <div id="debt" style="display:none"></div>
 </div>
 <div class="hud bung" id="spd">0<small>mph</small></div>
 <div class="hud bung" id="ammo" style="display:none">0<small>Bren</small></div>

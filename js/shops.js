@@ -30,7 +30,7 @@ const eat = ([n, c, hp, f]) => ({ name: n, desc: `${fills(f)}${hp ? `, health +$
 const KIT = () => ({ name: 'First aid kit', desc: 'Health +50 and stops bleeding', price: 90, act: () => { if (pay(90)) { heal(50); if (G.body.inj.bleed) { G.body.heal('bleed'); g().toast('Bandaged up'); } } } });
 
 const g = () => G.game;
-const heal = (n) => { const p = G.player; p.health = Math.min(100, p.health + n); };
+const heal = (n) => { const p = G.player; p.health = Math.min(G.body.maxHealth(), p.health + n); };
 const pay = (cost) => { if (g().money < cost) { g().toast('Insufficient funds'); G.audio.sfx('fail'); return false; } g().addMoney(-cost); G.audio.sfx('cash'); return true; };
 
 // item rows: { name, desc, price (number or label), act, danger, off }
@@ -98,14 +98,17 @@ const items = (pl) => {
   if (pl.type === 'hospital') {
     // Mercy General: treatment isn't cheap
     const Bd = G.body, ks = Object.keys(Bd.inj);
-    ks.forEach(k => { const I = Bd.INJURIES[k]; out.push({ name: `Treat: ${I.name}`, desc: I.effect, price: I.cost, act: () => { if (pay(I.cost)) { Bd.heal(k); g().toast(`${I.name} treated`); } } }); });
-    if (ks.length > 1) out.push({ name: 'Treat everything', desc: ks.map(k => Bd.INJURIES[k].name).join(', '), price: Bd.treatCost(), act: () => { const c = Bd.treatCost(); if (pay(c)) { ks.forEach(k => Bd.heal(k)); g().big('All patched up', 'Back on your feet'); } } });
+    // short of cash? Mercy General treats you anyway: pay what you have and owe twice the rest by the end of the next day
+    const charge = c => Bd.charge(c);
+    if (Bd.debt > 0) out.push({ name: Bd.late ? 'Pay your overdue bill' : 'Pay back your bill', desc: Bd.late ? 'Collectors are taking your cash until it is paid' : `Due by the end of Day ${Bd.debtDue}`, price: 'Pay ' + G.fmt(Math.min(Bd.debt, Math.max(0, g().money))) + ' of ' + G.fmt(Bd.debt), act: () => Bd.payBack() });
+    ks.forEach(k => { const I = Bd.INJURIES[k]; out.push({ name: `Treat: ${I.name}`, desc: I.effect, price: I.cost, credit: true, act: () => { if (charge(I.cost)) { Bd.heal(k); g().toast(`${I.name} treated`); } } }); });
+    if (ks.length > 1) out.push({ name: 'Treat everything', desc: ks.map(k => Bd.INJURIES[k].name).join(', '), price: Bd.treatCost(), credit: true, act: () => { const c = Bd.treatCost(); if (charge(c)) { ks.forEach(k => Bd.heal(k)); g().big('All patched up', 'Back on your feet'); } } });
     if (!ks.length) out.push({ name: 'No injuries', desc: 'The doctor gives you a clean bill of health', price: '', off: true, act: () => {} });
-    out.push({ name: 'Check-up and stitches', desc: 'Full health', price: 600, off: p.health >= 100, act: () => { if (pay(600)) heal(100); } });
-    out.push({ name: 'Overnight stay', desc: 'Full health, fed and rested, out at 7 AM (lose the cops first)', price: 1800, act: () => {
+    out.push({ name: 'Check-up and stitches', desc: 'Full health', price: 600, credit: true, off: p.health >= Bd.maxHealth(), act: () => { if (charge(600)) heal(100); } });
+    out.push({ name: 'Overnight stay', desc: 'Full health, fed and rested, out at 7 AM (lose the cops first)', price: 1800, credit: true, act: () => {
       if (g().heat) { g().toast('Lose the cops first'); return; }
-      if (!pay(1800)) return; const hrs = (7 - G.tod.hour + 24) % 24 || 24; G.tod.set(7); heal(100); Bd.slept(hrs); Bd.feed({ hunger: 100, thirst: 100 }); S.close(); g().big('Discharged', G.tod.clock()); } });
-    out.push({ name: 'Hospital cafeteria', desc: 'hunger +50, thirst +50', price: 35, act: () => { if (pay(35)) Bd.feed({ hunger: 50, thirst: 50 }); } });
+      if (!charge(1800)) return; const hrs = (7 - G.tod.hour + 24) % 24 || 24; G.tod.set(7); heal(100); Bd.slept(hrs); Bd.feed({ hunger: 100, thirst: 100 }); S.close(); g().big('Discharged', G.tod.clock()); } });
+    out.push({ name: 'Hospital cafeteria', desc: 'hunger +50, thirst +50', price: 35, credit: true, act: () => { if (charge(35)) Bd.feed({ hunger: 50, thirst: 50 }); } });
   }
   if (pl.type === 'biz') {
     bizRow(pl, out);
@@ -122,7 +125,7 @@ const bizRow = (pl, out) => {
 const pick = (r) => { if (typeof r.price === 'number' && r.price > 0) { S.checkout = r; render(); const f = $('shopL').querySelector('button:not(:disabled)'); f && f.focus(); } else { r.act(); if (S.open) render(); g().save(); } };
 const buy = () => {
   const r = S.checkout; if (!r) return;
-  if (g().money < r.price) { g().toast('Insufficient funds'); G.audio.sfx('fail'); return; }
+  if (g().money < r.price && !(r.credit && G.body.canCredit())) { g().toast(r.credit ? 'Pay your overdue hospital bill first' : 'Insufficient funds'); G.audio.sfx('fail'); return; }
   S.checkout = null; const before = g().money; r.act();
   if (g().money < before) g().toast(`Purchased: ${r.name}`);
   if (S.open) { render(); const f = $('shopL').querySelector('button:not(:disabled)'); f && f.focus(); } g().save();
@@ -134,9 +137,11 @@ const renderCheckout = (r) => {
   box.append(el('h3', null, 'Checkout'), el('div', 'co-name', r.name), el('small', null, r.desc));
   const line = (a, b, cls) => { const d = el('div', 'co-line' + (cls ? ' ' + cls : '')); d.append(el('span', null, a), el('b', null, b)); return d; };
   box.append(line('Price', G.fmt(r.price)), line('Your cash', G.fmt(cash)));
-  if (short > 0) box.append(line('Insufficient funds', `need ${G.fmt(short)} more`, 'bad'));
+  const credit = short > 0 && r.credit && G.body.canCredit(), Bd = G.body, due = Bd.debt > 0 ? Bd.debtDue : G.tod.day + 1;
+  if (credit) { box.append(line('On credit', `owe ${G.fmt(short * 2)} (twice the ${G.fmt(short)} short)`, 'bad'), line('Pay back by', `the end of Day ${due}`, 'total')); }
+  else if (short > 0) box.append(line('Insufficient funds', r.credit ? 'pay your overdue hospital bill first' : `need ${G.fmt(short)} more`, 'bad'));
   else box.append(line('After purchase', G.fmt(cash - r.price), 'total'));
-  const ok = el('button', 'co-buy', short > 0 ? 'Insufficient funds' : `Confirm purchase · ${G.fmt(r.price)}`); ok.disabled = short > 0; ok.onclick = buy;
+  const ok = el('button', 'co-buy', credit ? `Confirm · pay ${G.fmt(Math.max(0, cash))} now, owe ${G.fmt(short * 2)}` : short > 0 ? 'Insufficient funds' : `Confirm purchase · ${G.fmt(r.price)}`); ok.disabled = short > 0 && !credit; ok.onclick = buy;
   const back = el('button', 'co-back', 'Back'); back.onclick = () => { S.checkout = null; render(); };
   box.append(ok, back); list.appendChild(box);
 };
