@@ -582,7 +582,7 @@ game.crime = (kind) => {
   game.charge(kind);
   if (kind === 'ped') { game.crimePts = (game.crimePts || 0) + 1; if ((game.heat < 1 && game.crimePts >= 2) || (game.heat >= 1 && game.crimePts % 4 === 0)) setHeat(game.heat + 1); }
   else if (kind === 'cop') setHeat(Math.max(game.heat + 1, 2));
-  else if (kind === 'steal') { const p = G.player, wit = V.list.some(c => isPolice(c) && G.d2(c.x, c.z, p.x, p.z) < 3600); if (wit || Math.random() < 0.35) setHeat(Math.max(game.heat, 1)); }
+  else if (kind === 'steal') setHeat(Math.max(game.heat, 1));   // reported: a patrol comes to pull you over
   else if (kind === 'copcar') setHeat(Math.max(game.heat, 3));
   else if (kind === 'boom') setHeat(game.heat + 1);
   else if (kind === 'bump') { if (!game.heat) toast('You crashed into a police car!'); setHeat(Math.max(game.heat, 1)); }
@@ -606,6 +606,8 @@ const crashFx = (x, z, c, imp) => {
 // ---------- player / cars ----------
 const spawnAt = W.specials.garage;
 G.player = A.makePlayer(spawnAt.x, spawnAt.z + 8); G.player.h = 0;
+// a stolen car's alarm: a few honks
+const carAlarm = (c) => { let n = 0; const t = setInterval(() => { if (++n > 6 || c.dead) return clearInterval(t); if (!game.paused) G.audio.sfx('horn'); }, 380); };
 const enterCar = () => {
   const p = G.player; let best = null, bd = 30;
   for (const c of V.list) { const d = G.d2(c.x, c.z, p.x, p.z); if (d < bd && !c.dead) { bd = d; best = c; } }
@@ -613,9 +615,14 @@ const enterCar = () => {
   const c = best;
   if (c.npc) { // pull the driver out
     const s = A.spawnPed(c.x + Math.cos(c.h) * 2, c.z - Math.sin(c.h) * 2); s.flee = 6; s.fx = p.x; s.fz = p.z;
-    if (c.type === 'police') game.crime('copcar'); else game.crime('steal');
+    if (c.type === 'police') game.crime('copcar'); else game.crime('steal');   // the driver calls it in
     A.scare(c.x, c.z, 20);
+  } else if (!c.mine && !c.keep && !c.story && !c.free && !c.stolen) {
+    // someone else's parked car: police cars are always missed; others set off their alarm more often than not
+    if (c.type === 'police') game.crime('copcar');
+    else if (Math.random() < 0.6) { carAlarm(c); toast('Car alarm! Someone\'s calling the cops'); game.crime('steal'); }
   }
+  c.stolen = !c.mine;
   c.npc = false; c.ai = null; c.driver = 'player'; c.parked = false; c.siren = false;
   p.car = c; p.jy = 0; p.jv = 0; p.m.root.visible = !!c.d.bike; if (c.d.bike) p.m.root.rotation.x = 0; G.audio.sfx(c.d.bike ? 'thud' : 'door');
   showRadio();
@@ -1334,7 +1341,7 @@ const start = (data) => {
   load(data);
   manageCars();
   // a starter car right by the garage
-  const sc = V.spawn('muscle', spawnAt.x + 6, spawnAt.z + 14.5, Math.PI / 2, { color: '#ff5d4a' }); sc.parked = true;
+  const sc = V.spawn('muscle', spawnAt.x + 6, spawnAt.z + 14.5, Math.PI / 2, { color: '#ff5d4a' }); sc.parked = true; sc.free = true;   // yours to take: no alarm
   // the old rust buckets out in Palm Heights stay put until someone takes them
   for (const r of W.rustySpots) { const c = V.spawn('rusty', r.x, r.z, r.h); c.parked = true; c.keep = true; c.health = 70; }
   G.shops.spawnPersonal();
