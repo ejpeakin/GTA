@@ -100,7 +100,7 @@ const items = (pl) => {
     const Bd = G.body, ks = Object.keys(Bd.inj);
     // short of cash? Mercy General treats you anyway: pay what you have and owe twice the rest by the end of the next day
     const charge = c => Bd.charge(c);
-    if (Bd.debt > 0) out.push({ name: Bd.late ? 'Pay your overdue bill' : 'Pay back your bill', desc: Bd.late ? 'Collectors are taking your cash until it is paid' : `Due by the end of Day ${Bd.debtDue}`, price: 'Pay ' + G.fmt(Math.min(Bd.debt, Math.max(0, g().money))) + ' of ' + G.fmt(Bd.debt), act: () => Bd.payBack() });
+    if (Bd.debt > 0) out.push({ name: Bd.late ? 'Pay your overdue bill' : 'Pay back your bill', desc: Bd.late ? 'Collectors take half of your income until it is paid' : `Due by the end of Day ${Bd.debtDue}`, price: 'Pay ' + G.fmt(Math.min(Bd.debt, Math.max(0, g().money))) + ' of ' + G.fmt(Bd.debt), act: () => Bd.payBack() });
     ks.forEach(k => { const I = Bd.INJURIES[k]; out.push({ name: `Treat: ${I.name}`, desc: I.effect, price: I.cost, credit: true, act: () => { if (charge(I.cost)) { Bd.heal(k); g().toast(`${I.name} treated`); } } }); });
     if (ks.length > 1) out.push({ name: 'Treat everything', desc: ks.map(k => Bd.INJURIES[k].name).join(', '), price: Bd.treatCost(), credit: true, act: () => { const c = Bd.treatCost(); if (charge(c)) { ks.forEach(k => Bd.heal(k)); g().big('All patched up', 'Back on your feet'); } } });
     if (!ks.length) out.push({ name: 'No injuries', desc: 'The doctor gives you a clean bill of health', price: '', off: true, act: () => {} });
