@@ -36,6 +36,15 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--deep);color:var(
 #lookhint{bottom:12px;left:50%;transform:translateX(-50%);font:700 13px Barlow,sans-serif;background:#0008;padding:4px 10px;border-radius:6px;display:none;text-shadow:none;white-space:nowrap}
 @media (pointer:coarse){#lookhint{display:none!important}}
 #wasted{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .6s;background:radial-gradient(ellipse at center,#5a000000 30%,#3a0000cc 100%)}
+#lose{margin-top:4px;text-align:right;font:700 12px Barlow,sans-serif;color:#cfe3ff}#lose b{display:block;margin:3px 0 0 auto;width:120px;height:5px;background:#0006;border-radius:3px;overflow:hidden}#lose i{display:block;height:100%;width:0;background:#7fd1ff}
+#big.busted{color:#5aa0ff}
+#court{position:fixed;inset:0;display:none;place-items:center;z-index:60;background:radial-gradient(ellipse at center,#2a1a0ecc,#0d0805f2)}#court.on{display:grid}
+#court .cbox{width:min(560px,92vw);background:linear-gradient(#5a3a22,#432a17);border:3px solid #c9a227;border-radius:12px;padding:22px 28px;color:#f4ead6;font-family:Barlow,sans-serif;box-shadow:0 20px 60px #000c;text-align:center}
+#court .cseal{font-size:46px;color:#e8c766;line-height:1}#court h2{margin:6px 0 0;font:900 26px Barlow,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#f2d57a}
+#court .csub{margin:2px 0 14px;opacity:.8;font-style:italic}#court h3{margin:0 0 6px;font:800 13px Barlow,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#e8c766}
+#court ul{list-style:none;padding:0;margin:0 0 12px}#court li{padding:4px 0;border-bottom:1px solid #c9a22740;font-weight:700}
+#court #courtSay{font-style:italic;margin:10px 0 14px;opacity:.95}#court .crow{display:flex;justify-content:space-between;padding:6px 2px;font-size:17px;border-top:1px solid #c9a22755}#court .crow b{color:#ffd8a0;text-align:right}
+#court button{margin-top:14px;width:100%;padding:11px;border:0;border-radius:8px;background:#c9a227;color:#2a1a0e;font:800 17px Barlow,sans-serif;cursor:pointer}#court kbd{background:#2a1a0e;color:#f2d57a;border-radius:4px;padding:0 6px;margin-left:6px}
 #wasted.on{opacity:1}#wasted.blue{background:radial-gradient(ellipse at center,#00105a00 30%,#001a4acc 100%)}
 #arcade{position:fixed;inset:0;display:none;place-items:center;background:radial-gradient(circle at 50% 40%,#2a0f4acc,#05020cf2);z-index:20;padding:10px}
 #arcade .cab{display:grid;gap:8px;justify-items:center;padding:12px 16px 14px;border-radius:18px;background:linear-gradient(#1b1030,#0d0818);border:2px solid #7b2ff7;box-shadow:0 0 40px #7b2ff788,inset 0 0 30px #000}
@@ -76,6 +85,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--deep);color:var(
 #toast{top:84px;left:50%;transform:translateX(-50%);font-size:clamp(16px,2.6vw,22px);color:var(--sun);text-align:center;white-space:nowrap}
 #big{top:38%;left:0;right:0;text-align:center;font-size:clamp(40px,9vw,92px);opacity:0;transition:opacity .4s;color:var(--coral);-webkit-text-stroke:2px #2a0c08}
 #big small{display:block;font:700 clamp(15px,2.4vw,20px) Barlow,sans-serif;color:var(--ink);-webkit-text-stroke:0}
+#flyhud{top:14px;left:50%;transform:translateX(-50%);background:#0b1a2ecc;color:#bfe3ff;padding:6px 16px;border-radius:8px;font:700 15px Barlow,sans-serif;letter-spacing:.05em;white-space:nowrap;text-shadow:none}
 #hint{bottom:clamp(110px,16vh,150px);left:50%;transform:translateX(-50%);background:#000a;padding:6px 14px;border-radius:8px;font-weight:700;display:none;text-shadow:none;white-space:nowrap}
 #hint kbd{font:inherit;background:var(--sun);color:#3a1d00;padding:0 7px;border-radius:4px}
 #hint:has(.hold){display:flex!important;align-items:center;gap:10px;padding:5px 16px 5px 6px;border-radius:999px}
@@ -194,6 +204,7 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 <div class="hud" id="tr">
   <div id="money" class="bung">$0</div>
   <div id="heat"></div>
+  <div id="lose" style="display:none"><span></span><b><i></i></b></div>
   <div class="bars">
     <label>Health<span id="hp"><i></i></span></label>
     <label>Stamina<span id="st"><i></i></span></label>
@@ -210,6 +221,17 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 <div class="hud" id="prog"><span id="progl"></span><i><b id="progb"></b></i></div>
 <div class="hud" id="lookhint">Click the game to look around with your mouse · Esc to let go</div>
 <div id="wasted"></div>
+<div id="court"><div class="cbox">
+  <div class="cseal">&#9878;</div>
+  <h2>Palmera County Courthouse</h2>
+  <p class="csub">The Honourable Judge Harriet Vance presiding</p>
+  <h3>The court finds you guilty of</h3>
+  <ul id="courtCharges"></ul>
+  <p id="courtSay"></p>
+  <div class="crow"><span>Fine</span><b id="courtFine"></b></div>
+  <div class="crow"><span>Sentence</span><b id="courtTime"></b></div>
+  <button id="courtGo">Serve your sentence <kbd>E</kbd></button>
+</div></div>
 <div class="hud" id="obj"><span id="objtxt"></span><span id="timer"></span></div>
 <div class="hud bung" id="toast"></div>
 <div id="talk"><b class="who"></b><p class="say"></p><small><kbd>Space</kbd> next</small></div>
@@ -217,6 +239,7 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 <div class="hud bung" id="big"></div>
 <div class="hud bung" id="area"></div>
 <div class="hud" id="hint"></div>
+<div class="hud" id="flyhud" style="display:none"></div>
 <canvas class="hud" id="mini" width="380" height="380"></canvas>
 <div class="hud bars" id="needs">
   <label>Hunger<span id="hu"><i></i></span></label>
@@ -311,23 +334,24 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/core.js?v=35"></script>
-<script src="js/citykit.js?v=35"></script><script src="js/wharf.js?v=35"></script><script src="js/plane.js?v=35"></script>
-<script src="js/palm.js?v=35"></script>
-<script src="js/world.js?v=35"></script>
-<script src="js/airport.js?v=35"></script>
-<script src="js/vehicles.js?v=35"></script>
-<script src="js/actors.js?v=35"></script>
-<script src="js/bus.js?v=35"></script><script src="js/rusty.js?v=35"></script><script src="js/policecar.js?v=35"></script><script src="js/hero.js?v=35"></script><script src="js/heroanims.js?v=35"></script><script src="js/sharks.js?v=35"></script>
-<script src="js/time.js?v=35"></script>
-<script src="js/crime.js?v=35"></script>
-<script src="js/shops.js?v=35"></script>
-<script src="js/gps.js?v=35"></script><script src="js/arcade.js?v=35"></script>
-<script src="js/palace.js?v=35"></script><script src="js/boutique.js?v=35"></script><script src="js/showroom.js?v=35"></script><script src="js/bank.js?v=35"></script><script src="js/bren.js?v=35"></script><script src="js/weapons.js?v=35"></script>
-<script src="js/sea.js?v=35"></script>
-<script src="js/beach.js?v=35"></script>
-<script src="js/body.js?v=35"></script>
-<script src="js/game.js?v=35"></script>
-<script src="js/campaign.js?v=35"></script>
+<script src="js/core.js?v=37"></script>
+<script src="js/citykit.js?v=37"></script><script src="js/wharf.js?v=37"></script><script src="js/plane.js?v=37"></script>
+<script src="js/palm.js?v=37"></script>
+<script src="js/world.js?v=37"></script>
+<script src="js/airport.js?v=37"></script>
+<script src="js/vehicles.js?v=37"></script>
+<script src="js/actors.js?v=37"></script>
+<script src="js/bus.js?v=37"></script><script src="js/rusty.js?v=37"></script><script src="js/policecar.js?v=37"></script><script src="js/hero.js?v=37"></script><script src="js/heroanims.js?v=37"></script><script src="js/sharks.js?v=37"></script>
+<script src="js/time.js?v=37"></script>
+<script src="js/crime.js?v=37"></script>
+<script src="js/shops.js?v=37"></script>
+<script src="js/gps.js?v=37"></script><script src="js/arcade.js?v=37"></script>
+<script src="js/palace.js?v=37"></script><script src="js/boutique.js?v=37"></script><script src="js/showroom.js?v=37"></script><script src="js/bank.js?v=37"></script><script src="js/bren.js?v=37"></script><script src="js/weapons.js?v=37"></script>
+<script src="js/sea.js?v=37"></script>
+<script src="js/beach.js?v=37"></script>
+<script src="js/body.js?v=37"></script>
+<script src="js/game.js?v=37"></script>
+<script src="js/flight.js?v=37"></script>
+<script src="js/campaign.js?v=37"></script>
 </body>
 </html>

@@ -148,6 +148,7 @@ const aim = (gun) => {
   };
   for (const q of A.peds) if (q.down <= 0) cand(q.x, q.z, 1, q);
   for (const c of V.list) if (!c.dead && c !== p.car) cand(c.x, c.z, 2, c);
+  const hel = G.flight && G.flight.heliAim(); if (hel) cand(hel.x, hel.z, 3, hel);
   if (best) {
     const d = Math.hypot(best.x - p.x, best.z - p.z) || 1;
     if (wallDist(p.x, p.z, (best.x - p.x) / d, (best.z - p.z) / d, gun.range) >= d - 1) h = Math.atan2(best.x - p.x, best.z - p.z); else best = null;
@@ -191,14 +192,17 @@ const fire = (gun) => {
       if (al > 0.5 && lat < c.r) { const a2 = al - Math.sqrt(c.r * c.r - lat * lat); if (a2 < end) { end = a2; hitCar = c; hitPed = null; } }
     }
   }
+  // the police chopper overhead (judged from above: it flies over walls)
+  const hh = G.flight && G.flight.heliHit(p.x, p.z, dx, dz, gun.range); let hitHeli = null;
+  if (hh && (hh.d < end || !hitPed && !hitCar)) { end = hh.d; hitHeli = hh; hitPed = hitCar = null; }
   // effects
   holder.updateMatrixWorld(true);
-  const from = holder.localToWorld(muzzles[gun.id].clone()), to = new THREE.Vector3(p.x + dx * end, hitPed ? 1.2 : from.y - 0.1, p.z + dz * end);
+  const from = holder.localToWorld(muzzles[gun.id].clone()), to = new THREE.Vector3(p.x + dx * end, hitHeli ? hitHeli.y : hitPed ? 1.2 : from.y - 0.1, p.z + dz * end);
   sound(gun);
   if (gun.boom) {
     // a rocket or grenade: a smoke trail to where it lands, then the blast (it goes off at the end of its range too)
     for (let t = 0.1; t < 1; t += 0.12) V.fx.puff(G.lerp(from.x, to.x, t), G.lerp(from.y, to.y, t), G.lerp(from.z, to.z, t), 0xbdbdbd, 0, 0.6, 0.3);
-    boom(to.x - dx * 0.5, to.z - dz * 0.5, gun.boom);
+    if (hitHeli) { G.flight.heliDamage(999); V.fx.puff(to.x, to.y, to.z, 0xff7a1a, 1, 4, 1); } else boom(to.x - dx * 0.5, to.z - dz * 0.5, gun.boom);
   } else {
     tracer(from, to);
     if (end < gun.range - 0.5 && !hitPed) V.fx.puff(to.x, to.y, to.z, hitCar ? 0xffcf70 : 0xcfc6b8, 0, 0.35, 0.6);
@@ -208,7 +212,8 @@ const fire = (gun) => {
   if (gun.boom) return;
   // what got hit
   const blame = kind => { if (Wp.crimeT <= 0) { g.crime(kind); Wp.crimeT = 2.5; } };
-  if (hitPed) {
+  if (hitHeli) G.flight.heliDamage(gun.dmg);
+  else if (hitPed) {
     hitPed.down = hitPed.cop ? 3 : 4.5; hitPed.vx = dx * 4; hitPed.vz = dz * 4; hitPed.flee = 0;
     G.audio.sfx('thud'); V.fx.puff(hitPed.x, 1.1, hitPed.z, 0xffffff, 0, 0.5, 1);
     blame(hitPed.cop ? 'cop' : 'ped'); A.scare(hitPed.x, hitPed.z, 25);

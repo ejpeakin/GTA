@@ -27,7 +27,7 @@ R.update = (dt) => {
       j.t += dt; bar(j.t / j.dur, j.bank ? 'Cracking the vault…' : 'Emptying the register…');
       if (j.t >= j.dur) {
         const pl = j.place, amt = j.bank ? rand(...pl.vault) * (j.night ? 1.25 : 1) : rand(250, 600) * (j.night ? 1.3 : 1);
-        R.loot += amt; pl.nextDay = G.tod.day + 1; R.job = null; bar(null);
+        R.loot += amt; pl.nextDay = G.tod.day + 1; R.job = null; bar(null); g.charge(j.bank ? 'bank' : 'store');
         g.setHeat(Math.max(g.heat, j.bank ? (j.night ? 3 : 4) : (j.night ? 1 : 2))); R.alarm();
         g.big(j.bank ? 'Bank job!' : 'Easy money', `${G.fmt(amt)} in loot. Lose the cops, then stash it at Dex's Garage`);
         A.scare(pl.x, pl.z, 40);
@@ -61,7 +61,7 @@ R.hitTruck = (c) => { if (!c.hitOnce) { c.hitOnce = true; G.game.crime('steal');
 R.burst = (c) => {
   for (let k = 0; k < 5; k++) G.game.dropCash(c.x + Math.cos(k * 1.3) * 3, c.z + Math.sin(k * 1.3) * 3, rand(250, 450), true);
   c.ai = null; c.npc = false; c.wreckT = 40; G.audio.sfx('boom'); G.shake = 0.8;
-  G.game.setHeat(Math.max(G.game.heat, 2));
+  G.game.setHeat(Math.max(G.game.heat, 2)); G.game.charge('truck');
   G.game.big('Truck cracked open', 'Grab the cash bags!');
 };
 })();

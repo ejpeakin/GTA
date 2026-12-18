@@ -248,8 +248,14 @@ for (let bj = 0; bj < N - 1; bj++) for (let bi = 0; bi < N - 1; bi++) {
     continue;
   }
   if (sp === 'lot') {
+    // Palmera County Courthouse at the back, columns and steps facing its car park; busted, this is where you face the judge
     blk.ground = '#6b6e74';
-    for (let r = 0; r < 4; r++) for (let k = 0; k < 9; k++) W.parking.push({ x: L.x0 + 5 + k * 6.4, z: L.z0 + 7 + r * 15, h: r % 2 ? Math.PI : 0 });
+    const w = Math.min(54, L.x1 - L.x0 - 6), fz = L.z0 + 27, b = addBuilding(cx - w / 2, L.z0 + 3, cx + w / 2, fz, 15, 'marble', '#ece6d6');
+    for (let k = 0; k < 8; k++) { const x = cx - w * 0.4 + k * (w * 0.8 / 7); W.columns.push({ x, z: fz + 2.8, h: 10 }); W.circles.push({ x, z: fz + 2.8, r: 0.75 }); }
+    W.porticos.push({ x0: cx - w * 0.45, x1: cx + w * 0.45, z0: fz, z1: fz + 3.8, y: 10 });
+    sign('PALMERA COUNTY COURTHOUSE', cx, 12.7, fz + 3.86, 30, '#efe9dc', '#3b3226', 2.2);
+    W.specials.court = { x: cx, z: fz + 5, name: 'Courthouse', b };   // you walk out onto the steps
+    for (let r = 3; r < 4; r++) for (let k = 0; k < 9; k++) W.parking.push({ x: L.x0 + 5 + k * 6.4, z: L.z0 + 7 + r * 15, h: r % 2 ? Math.PI : 0 });
     continue;
   }
   if (sp === 'police') {
@@ -416,7 +422,8 @@ for (const l of W.lamps) W.circles.push({ x: l.x, z: l.z, r: 0.25 });
   for (let x = L.x0 + 5; x < L.x1 - 4; x += 6.4) for (const [z, h] of [[L.z0 + 7, Math.PI], [L.z0 + 22, 0], [L.z0 + 40, Math.PI], [L.z0 + 55, 0]]) W.parking.push({ x, z, h, airport: true });
   // the C-17's footprint at walking height (fuselage, belly pods, the four low engines), in its own frame: nose toward +z
   const P = AP.plane, foot = [[-3.5, -17, 3.5, 21], [-5.3, -10, 5.3, 2], [-16.3, 0, -13.4, 7.4], [13.4, 0, 16.3, 7.4], [-9.8, 5.2, -7.6, 10.1], [7.6, 5.2, 9.8, 10.1]];
-  for (const [x0, z0, x1, z1] of foot) W.solids.push({ x0: P.x + x0, z0: P.z + z0, x1: P.x + x1, z1: P.z + z1, h: 6 });
+  AP.planeSolids = [];   // js/flight.js switches these off while the plane is away from its spot
+  for (const [x0, z0, x1, z1] of foot) { const o = { x0: P.x + x0, z0: P.z + z0, x1: P.x + x1, z1: P.z + z1, h: 6 }; o.home = [o.x0, o.z0, o.x1, o.z1]; W.solids.push(o); AP.planeSolids.push(o); }
   // static ground vehicles on the apron: baggage tug and carts, a fuel truck, a stairs truck (x, z, heading, length, width)
   AP.props = [{ k: 'tug', x: ax + 46, z: 248, h: Math.PI / 2 }, { k: 'carts', x: ax + 54, z: 248, h: Math.PI / 2 }, { k: 'fuel', x: ax + 56, z: 322, h: 0 }, { k: 'stairs', x: ax + 72, z: 318, h: Math.PI / 2 }];
   const PROP = { tug: [3.2, 1.8], carts: [11, 1.8], fuel: [9, 2.6], stairs: [7, 2.4] };
@@ -658,12 +665,13 @@ W.build = (scene) => {
   if (W.airport && G.planeModel) {
     const tex = new THREE.TextureLoader().load('img/plane.jpg'); tex.flipY = false; tex.anisotropy = 4;
     const mat = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }), P = W.airport.plane;
+    P.obj = new THREE.Group(); P.obj.position.set(P.x, 0.15, P.z); P.obj.rotation.y = P.h; scene.add(P.obj);   // one group, so the plane can be flown
     for (const part of ['body', 'door']) {
       const M = G.planeModel[part], g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(M.p.map(v => v / 100), 3));
       g.setAttribute('normal', new THREE.Float32BufferAttribute(M.n.map(v => v / 100), 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(M.u.map(v => v / 4096), 2)); g.setIndex(M.i);
-      const m = new THREE.Mesh(g, mat); m.position.set(P.x, 0.15, P.z); m.rotation.y = P.h; m.castShadow = true; m.receiveShadow = true; scene.add(m);
+      const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; P.obj.add(m);
     }
   }
   if (W.wharves.length && G.wharfModel) {

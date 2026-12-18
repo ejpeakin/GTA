@@ -279,12 +279,14 @@ A.updatePeds = (dt) => {
   }
   for (const p of A.peds) {
     let speed = 0;
-    if (p.down > 0) {
+    if (p.cop && p.down > 0) p.out = true;   // a cop who goes down stays down
+    if (p.out) { p.down = 1; p.x += p.vx * dt; p.z += p.vz * dt; p.vx *= 0.92; p.vz *= 0.92; }
+    else if (p.down > 0) {
       p.down -= dt; p.x += p.vx * dt; p.z += p.vz * dt; p.vx *= 0.92; p.vz *= 0.92; W().collide(p, 0.35);
       if (p.down <= 0) { p.flee = 5; p.fx = cx; p.fz = cz; }
     } else if (p.cop) {
-      const tx = pl.car ? pl.car.x : pl.x, tz = pl.car ? pl.car.z : pl.z, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz) || 1;
-      p.h = Math.atan2(dx, dz); speed = d > 1.1 ? 5.4 : 0;
+      const ls = G.game.unseen > 1.5 && G.game.lastSeen, tx = ls ? ls.x : pl.car ? pl.car.x : pl.x, tz = ls ? ls.z : pl.car ? pl.car.z : pl.z, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz) || 1;
+      p.h = Math.atan2(dx, dz); speed = d > 1.1 ? (ls ? 3.2 : 5.4) : 0;   // lost you: they walk over to where you were
       p.vx = dx / d * speed; p.vz = dz / d * speed; p.x += p.vx * dt; p.z += p.vz * dt; W().collide(p, 0.35);
     } else if (p.flee > 0) {
       p.flee -= dt;
@@ -385,7 +387,10 @@ A.drivePolice = (c, dt) => {
     ai.node = null;
   } else {
     if (!ai.node || G.d2(c.x, c.z, ai.node.i * CELL, ai.node.j * CELL) < 64) {
-      const cur = ai.node || W().nearestNode(c.x, c.z), goal = W().nearestNode(tx0, tz0);
+      const gm = G.game, ls = gm.unseen > 1.5 && gm.lastSeen;
+      if (ls && ai.node && G.d2(c.x, c.z, ls.x + (ai.sx || 0), ls.z + (ai.sz || 0)) < 30 * 30) { ai.sx = (Math.random() - 0.5) * 240; ai.sz = (Math.random() - 0.5) * 240; }   // nothing here: search the streets around
+      if (!ls) ai.sx = ai.sz = 0;
+      const cur = ai.node || W().nearestNode(c.x, c.z), goal = ls ? W().nearestNode(ls.x + (ai.sx || 0), ls.z + (ai.sz || 0)) : W().nearestNode(tx0, tz0);
       if (ai.node) {
         const opts = DIRS.map(([a, b]) => ({ i: cur.i + a, j: cur.j + b })).filter(n => valid(n.i, n.j));
         opts.sort((a, b) => (Math.abs(a.i - goal.i) + Math.abs(a.j - goal.j)) - (Math.abs(b.i - goal.i) + Math.abs(b.j - goal.j)) + (Math.random() - 0.5) * 0.1);
