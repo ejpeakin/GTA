@@ -574,7 +574,7 @@ const setHeat = h => {
 };
 // your rap sheet for this chase: what the judge reads out if you're busted (wiped when you lose the cops)
 // minor misdemeanours only (speeding, a scuffle, a car that might be hot): a patrol pulls you over instead of a chase
-const MINOR = { ped: 1, steal: 1, speed: 1, maxHeat: 1 };
+const MINOR = { ped: 1, steal: 1, speed: 1, bump: 1, maxHeat: 1 };
 const minorRap = () => Object.keys(game.rap).every(k => MINOR[k]);
 game.rap = {};
 game.charge = (kind) => { if (game.over > 0) return; game.rap[kind] = (game.rap[kind] || 0) + 1; };
@@ -582,9 +582,10 @@ game.crime = (kind) => {
   game.charge(kind);
   if (kind === 'ped') { game.crimePts = (game.crimePts || 0) + 1; if ((game.heat < 1 && game.crimePts >= 2) || (game.heat >= 1 && game.crimePts % 4 === 0)) setHeat(game.heat + 1); }
   else if (kind === 'cop') setHeat(Math.max(game.heat + 1, 2));
-  else if (kind === 'steal') { const p = G.player, wit = V.list.some(c => isPolice(c) && G.d2(c.x, c.z, p.x, p.z) < 3600); if (wit || Math.random() < 0.35) setHeat(Math.max(game.heat, 1)); }
+  else if (kind === 'steal') setHeat(Math.max(game.heat, 1));   // reported: a patrol comes to pull you over
   else if (kind === 'copcar') setHeat(Math.max(game.heat, 3));
   else if (kind === 'boom') setHeat(game.heat + 1);
+  else if (kind === 'bump') { if (!game.heat) toast('You crashed into a police car!'); setHeat(Math.max(game.heat, 1)); }
   else if (kind === 'speed') { setHeat(Math.max(game.heat, 1)); toast('A patrol car clocked you speeding'); }
 };
 // cause (and o) say what hurt you, so the body can pick an injury: 'car', 'bail', 'blast', 'bite', 'crash'
@@ -605,6 +606,8 @@ const crashFx = (x, z, c, imp) => {
 // ---------- player / cars ----------
 const spawnAt = W.specials.garage;
 G.player = A.makePlayer(spawnAt.x, spawnAt.z + 8); G.player.h = 0;
+// a stolen car's alarm: a few honks
+const carAlarm = (c) => { let n = 0; const t = setInterval(() => { if (++n > 6 || c.dead) return clearInterval(t); if (!game.paused) G.audio.sfx('horn'); }, 380); };
 const enterCar = () => {
   const p = G.player; let best = null, bd = 30;
   for (const c of V.list) { const d = G.d2(c.x, c.z, p.x, p.z); if (d < bd && !c.dead) { bd = d; best = c; } }
@@ -612,9 +615,14 @@ const enterCar = () => {
   const c = best;
   if (c.npc) { // pull the driver out
     const s = A.spawnPed(c.x + Math.cos(c.h) * 2, c.z - Math.sin(c.h) * 2); s.flee = 6; s.fx = p.x; s.fz = p.z;
-    if (c.type === 'police') game.crime('copcar'); else game.crime('steal');
+    if (c.type === 'police') game.crime('copcar'); else game.crime('steal');   // the driver calls it in
     A.scare(c.x, c.z, 20);
+  } else if (!c.mine && !c.keep && !c.story && !c.free && !c.stolen) {
+    // someone else's parked car: police cars are always missed; others set off their alarm more often than not
+    if (c.type === 'police') game.crime('copcar');
+    else if (Math.random() < 0.6) { carAlarm(c); toast('Car alarm! Someone\'s calling the cops'); game.crime('steal'); }
   }
+  c.stolen = !c.mine;
   c.npc = false; c.ai = null; c.driver = 'player'; c.parked = false; c.siren = false;
   p.car = c; p.jy = 0; p.jv = 0; p.m.root.visible = !!c.d.bike; if (c.d.bike) p.m.root.rotation.x = 0; G.audio.sfx(c.d.bike ? 'thud' : 'door');
   showRadio();
@@ -737,7 +745,7 @@ const CHARGES = {
   ped: ['Assault', 1], cop: ['Assaulting a police officer', 3], steal: ['Grand theft auto', 2], copcar: ['Theft of a police vehicle', 4],
   boom: ['Arson and criminal damage', 3], store: ['Armed robbery of a store', 3], bank: ['Bank robbery', 8], truck: ['Robbing an armored truck', 6],
   plane: ['Theft of a military aircraft', 10], heli: ['Destroying a police helicopter', 8],
-  speed: ['Reckless driving', 1], evade: ['Failure to stop for police', 2], bribe: ['Attempted bribery of a police officer', 2],
+  speed: ['Reckless driving', 1], bump: ['Careless driving: hitting a police vehicle', 1], evade: ['Failure to stop for police', 2], bribe: ['Attempted bribery of a police officer', 2],
 };
 const sentence = () => {
   const r = game.rap || {}, lines = [];
@@ -777,7 +785,7 @@ const courtroom = (v) => {
 // ---------- the traffic stop: an officer walks up for a word. Be polite, talk your way out, slip them cash or run ----------
 const OFFICERS = ['Ruiz', 'Daniels', 'Okafor', 'Brennan', 'Castillo', 'Park', 'Whitaker'];
 const pullOver = () => {
-  const p = G.player, car = p.car, r = game.rap, why = r.steal && car ? 'steal' : r.ped ? 'ped' : r.speed ? 'speed' : 'ped';
+  const p = G.player, car = p.car, r = game.rap, why = r.steal && car ? 'steal' : r.bump ? 'bump' : r.ped ? 'ped' : r.speed ? 'speed' : 'ped';
   game.stop = null; game.cuff = 0; game.paused = true; game.modal = true;
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
   if (car) { car.vx = car.vz = 0; car.vf = 0; }
@@ -786,10 +794,11 @@ const pullOver = () => {
     speed: G.pick(['License and registration. Know how fast you were going back there?', 'You were flying through my street. Where\'s the fire?']),
     ped: car ? 'Somebody matching your description got rough with a pedestrian a few blocks back. That you?' : G.pick(['Hold it. Got a call about someone shoving people around. You fit the description.', 'Hands where I can see them. Witnesses say you started a fight back there.']),
     steal: 'Plates on this car came back flagged. Want to tell me how you came by it?',
+    bump: G.pick(['You just put a dent in a police cruiser. License and registration.', 'You hit my car. Were you even looking at the road?']),
   }[why];
-  const excuse = { speed: G.pick(['My wife\'s having a baby!', 'I\'m late for my shift at the hospital.']), ped: 'He swung first, I swear.', steal: 'It\'s my cousin\'s. He lent it to me.' }[why];
-  const fine = { speed: 150, ped: 300, steal: 400 }[why], bribe = 250;
-  const letP = { speed: 0.5, ped: 0.4, steal: 0.25 }[why] - priors * 0.05;   // a record makes them less forgiving
+  const excuse = { speed: G.pick(['My wife\'s having a baby!', 'I\'m late for my shift at the hospital.']), ped: 'He swung first, I swear.', steal: 'It\'s my cousin\'s. He lent it to me.', bump: 'The brakes gave out, I swear!' }[why];
+  const fine = { speed: 150, ped: 300, steal: 400, bump: 250 }[why], bribe = 250;
+  const letP = { speed: 0.5, ped: 0.4, steal: 0.25, bump: 0.35 }[why] - priors * 0.05;   // a record makes them less forgiving
   // outcomes: 'go' let off with a warning, 'ticket' a fine, 'tow' car impounded plus a fine, 'cuff' arrested (BUSTED)
   const ticket = why === 'steal' ? 'tow' : 'ticket';
   const choose = (k) => {
@@ -800,7 +809,7 @@ const pullOver = () => {
     else { close(); game.charge('evade'); setHeat(2); big('Failure to stop', car ? 'Floor it!' : 'Run!'); return; }
     line = {
       go: G.pick(car ? ['Alright. I\'ll let you off with a warning this time. Drive safe.', 'Today\'s your lucky day. Go on, get out of here.'] : ['Fine. Keep your hands to yourself and we won\'t have a problem.', 'Go on. I don\'t want to see you again today.']),
-      ticket: why === 'speed' ? 'Uh-huh. I\'m writing you a ticket. Slow it down.' : 'I\'m writing you up for disorderly conduct. Pay the fine and stay out of trouble.',
+      ticket: why === 'speed' ? 'Uh-huh. I\'m writing you a ticket. Slow it down.' : why === 'bump' ? 'You\'re getting a ticket for careless driving. And watch where you\'re going.' : 'I\'m writing you up for disorderly conduct. Pay the fine and stay out of trouble.',
       ticket2: 'You think I was born yesterday? That\'s the maximum fine.',
       tow: 'This car is going to the impound lot, and you\'re paying the fine. Out you get.',
       paid: 'I didn\'t see anything. Neither did you. Move along.',
@@ -1149,7 +1158,7 @@ const step = (dt) => {
     const mine = a.driver === 'player' ? b : b.driver === 'player' ? a : null;
     if (mine && imp > 24) G.body.hurt(0, 'crash', { imp });
     const myBike = a.driver === 'player' ? a : b.driver === 'player' ? b : null; if (myBike) throwOff(myBike, imp);   // a big smash can leave you concussed
-    if (mine) { G.audio.sfx('crash', imp / 4); G.shake = Math.min(1, imp / 25); if (mine.type === 'armored') G.crime.hitTruck(mine); if (isPolice(mine)) { if (!(mine.hitT > G.time)) game.crime('cop'); mine.hitT = G.time + 2; } else if (mine.ai) mine.ai.panic = 2; }
+    if (mine) { G.audio.sfx('crash', imp / 4); G.shake = Math.min(1, imp / 25); if (mine.type === 'armored') G.crime.hitTruck(mine); if (isPolice(mine)) { if (!(mine.hitT > G.time)) game.crime(!game.heat || (game.stop && imp < 12) ? 'bump' : 'cop'); mine.hitT = G.time + 2; } else if (mine.ai) mine.ai.panic = 2; }
   };
   for (let i = 0; i < V.list.length; i++) for (let j = i + 1; j < V.list.length; j++) V.collidePair(V.list[i], V.list[j], pairHit);
   // wrecked-out cars: the driver gives up and runs for it
@@ -1332,7 +1341,7 @@ const start = (data) => {
   load(data);
   manageCars();
   // a starter car right by the garage
-  const sc = V.spawn('muscle', spawnAt.x + 6, spawnAt.z + 14.5, Math.PI / 2, { color: '#ff5d4a' }); sc.parked = true;
+  const sc = V.spawn('muscle', spawnAt.x + 6, spawnAt.z + 14.5, Math.PI / 2, { color: '#ff5d4a' }); sc.parked = true; sc.free = true;   // yours to take: no alarm
   // the old rust buckets out in Palm Heights stay put until someone takes them
   for (const r of W.rustySpots) { const c = V.spawn('rusty', r.x, r.z, r.h); c.parked = true; c.keep = true; c.health = 70; }
   G.shops.spawnPersonal();
