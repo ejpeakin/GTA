@@ -40,7 +40,7 @@ const viewCheck = () => {
       else if (cs.visibility !== 'visible') why.push(name + ' is set to visibility:' + cs.visibility);
       else if (+cs.opacity < 0.5) why.push(name + ' is see-through (opacity ' + cs.opacity + ')');
       else if (r.width < 20 || r.height < 20) why.push(name + ' was shrunk to ' + Math.round(r.width) + 'x' + Math.round(r.height));
-      if (cs.filter && cs.filter !== 'none') why.push(name + ' has a filter: ' + cs.filter.slice(0, 60));
+      if (cs.filter && cs.filter !== 'none' && !(el === box && /^blur\(/.test(cs.filter))) why.push(name + ' has a filter: ' + cs.filter.slice(0, 60));
     }
     const stack = document.elementsFromPoint(innerWidth / 2, innerHeight / 2), i = stack.indexOf(cvEl);
     const over = (i < 0 ? stack : stack.slice(0, i)).filter(el => !startEls.has(el) && !ownUI(el) && !el.closest('#punchUI') && el !== document.documentElement && el !== document.body);
@@ -577,7 +577,7 @@ game.crime = (kind) => {
 // cause (and o) say what hurt you, so the body can pick an injury: 'car', 'bail', 'blast', 'bite', 'crash'
 game.hurt = (dmg, cause, o) => {
   const p = G.player; p.health = Math.max(0, p.health - dmg);
-  if (p.health <= 0 && !game.over) gameOver('Wasted', 'Hospital bill: ' + G.fmt(Math.min(game.money, G.body.hospitalBill())), 'hospital');
+  if (p.health <= 0 && !game.over) gameOver('Wasted', 'Hospital bill: ' + G.fmt(G.body.hospitalBill()) + (game.money < G.body.hospitalBill() ? ' (the rest on credit, owed twice over)' : ''), 'hospital');
   else if (cause) G.body.hurt(dmg, cause, o || {});
 };
 
@@ -705,7 +705,7 @@ const respawn = () => {
   const p = G.player, s = W.specials[game.overWhere];
   if (p.car) exitCar(p.car, true);
   // hospital: the stay plus treating every injury, up to everything you carry; they patch you up, feed you and let you rest
-  addMoney(-(game.overWhere === 'police' ? Math.min(game.money, 500) : Math.min(game.money, G.body.hospitalBill())));
+  if (game.overWhere === 'police') addMoney(-Math.min(game.money, 500)); else if (!G.body.charge(G.body.hospitalBill())) addMoney(-Math.min(game.money, G.body.hospitalBill()));   // short? the rest is owed back twice over (overdue: they take what you have)
   if (game.overWhere === 'hospital') G.body.discharge();
   p.x = s.x; p.z = s.z + 3; p.h = 0; p.health = 100; p.down = 0;
   setHeat(0); if (game.job) endJob(false, 'The job fell through.');
@@ -997,7 +997,7 @@ const step = (dt) => {
   // burning / explosions
   for (const c of V.list.slice()) {
     if (c.burn && !c.dead) { if (c === p.car && !c.warned) { c.warned = true; toast('Your car is on fire! Tap E to bail out'); } c.burn += dt; if (Math.random() < dt * 20) V.fx.puff(c.x, 1.3, c.z, 0xff6a00, 1, 1.6, 3); if (c.burn > 4) {
-      V.wreck(c); if (c.driver === 'player') { game.crime('boom'); gameOver('Wasted', 'Hospital bill: ' + G.fmt(Math.min(game.money, G.body.hospitalBill())), 'hospital'); }
+      V.wreck(c); if (c.driver === 'player') { game.crime('boom'); gameOver('Wasted', 'Hospital bill: ' + G.fmt(G.body.hospitalBill()) + (game.money < G.body.hospitalBill() ? ' (the rest on credit, owed twice over)' : ''), 'hospital'); }
       for (const o of V.list) if (o !== c && G.d2(o.x, o.z, c.x, c.z) < 64) { V.damage(o, 40); const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz) || 1; o.vx += dx / d * 10; o.vz += dz / d * 10; }
       if (!p.car && G.d2(p.x, p.z, c.x, c.z) < 49) { game.hurt(50, 'blast'); p.down = 2; }
       A.scare(c.x, c.z, 35); c.npc = false; c.ai = null; c.wreckT = 25;

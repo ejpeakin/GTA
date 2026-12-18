@@ -17,6 +17,40 @@ B.INJURIES = {
   head: { name: 'Concussion', cost: 1400, effect: 'Blurry, dizzy, short of breath' },
 };
 B.WASTED_BILL = 2000;   // waking up in hospital, before any treatment
+// injuries wear you down: health lost per second, and how far each one lowers your maximum health until it's treated
+const INJ_DRAIN = { leg: 0.12, bleed: 0.6, head: 0.15 };
+const INJ_CAP = { leg: 25, bleed: 15, head: 20 };
+B.maxHealth = () => 100 - Object.keys(B.inj).reduce((s, k) => s + INJ_CAP[k], 0);
+
+// ---------- paying the hospital on credit ----------
+// can't cover a hospital charge? Pay what you have and you still get it; the rest is owed back twice over by the end of the next day.
+// Miss that and a 50% late fee goes on, and collectors take any cash you get until it's paid.
+B.debt = 0; B.debtDue = 0; B.late = false;
+B.canCredit = () => !B.late;
+B.charge = (cost) => {
+  const G2 = g();
+  if (G2.money >= cost) { G2.addMoney(-cost); G.audio.sfx('cash'); return true; }
+  if (B.late) { G2.toast('Pay your overdue hospital bill first'); G.audio.sfx('fail'); return false; }
+  const paid = Math.max(0, G2.money), owe = (cost - paid) * 2;
+  if (paid) G2.addMoney(-paid);
+  if (!B.debt) B.debtDue = G.tod.day + 1;
+  B.debt += owe;
+  G2.big('On credit', `You owe Mercy General ${G.fmt(B.debt)} · pay by the end of Day ${B.debtDue}`); G.audio.sfx('cash');
+  hudDebt(); G2.save(); return true;
+};
+B.payBack = () => {
+  const G2 = g(), n = Math.min(B.debt, Math.max(0, G2.money));
+  if (n <= 0) { G2.toast('No cash to pay with'); G.audio.sfx('fail'); return; }
+  G2.addMoney(-n); B.debt -= n; G.audio.sfx('cash');
+  if (B.debt <= 0) { B.debt = 0; B.late = false; G2.big('Bill paid off', 'Mercy General thanks you'); } else G2.toast(`Paid ${G.fmt(n)} · ${G.fmt(B.debt)} still owed`);
+  hudDebt(); G2.save();
+};
+const hudDebt = () => {
+  const e = $('debt'); if (!e) return;
+  e.style.display = B.debt > 0 ? '' : 'none'; e.classList.toggle('late', B.late);
+  e.textContent = B.late ? `Overdue: ${G.fmt(B.debt)} to Mercy General · collectors take your cash` : `Owe Mercy General ${G.fmt(B.debt)} · due end of Day ${B.debtDue}`;
+};
+B.hudDebt = hudDebt;
 
 B.injured = () => Object.keys(B.inj).length > 0;
 B.treatCost = () => Object.keys(B.inj).reduce((s, k) => s + B.INJURIES[k].cost, 0);
@@ -60,7 +94,7 @@ B.slept = (hours, full = true) => {
 };
 // the bill for waking up in hospital: the stay plus whatever they had to fix
 B.hospitalBill = () => B.WASTED_BILL + B.treatCost();
-B.discharge = () => { B.inj = {}; B.feed({ hunger: 50, thirst: 60 }); B.hunger = Math.max(B.hunger, 50); B.thirst = Math.max(B.thirst, 60); B.sleep = Math.max(B.sleep, 60); hudInj(); };
+B.discharge = () => { B.inj = {}; G.player.health = 100; B.feed({ hunger: 50, thirst: 60 }); B.hunger = Math.max(B.hunger, 50); B.thirst = Math.max(B.thirst, 60); B.sleep = Math.max(B.sleep, 60); hudInj(); };
 
 // napping on the street (Z): four hours, half a night's rest, and someone may go through your pockets
 B.nap = () => {
@@ -90,13 +124,21 @@ B.update = (dt) => {
     if (B[k] <= 0) drain += EMPTY[k];
     if (B[k] < 20 && !warned[k]) { warned[k] = true; G2.toast(`You're ${NEED_NAME[k]}. ${NEED_TIP[k]}`); G.audio.sfx('fail'); }
   }
-  if (B.inj.bleed) { drain += 0.2; if (Math.random() < dt * 1.5) G.veh.fx.puff(p.x, p.car ? 0.4 : 0.25, p.z, 0x9e0f22, 0, 0.35, 0.3); }
+  for (const k in B.inj) drain += INJ_DRAIN[k] || 0;
+  if (B.inj.bleed && Math.random() < dt * 2.5) G.veh.fx.puff(p.x, p.car ? 0.4 : 0.25, p.z, 0x9e0f22, 0, 0.35, 0.3);
+  const cap = B.maxHealth(); if (p.health > cap) p.health = cap;
+  // the hospital bill: overdue after the day it was due; then collectors take whatever cash you get
+  if (B.debt > 0) {
+    if (!B.late && G.tod.day > B.debtDue) { B.late = true; B.debt = Math.round(B.debt * 1.5); G2.big('Hospital bill overdue', `+50% late fee · collectors will take ${G.fmt(B.debt)} from your cash`); G.audio.sfx('fail'); hudDebt(); G2.save(); }
+    if (B.late && G2.money > 0) { const n = Math.min(B.debt, G2.money); G2.addMoney(-n); B.debt -= n; if (B.debt <= 0) { B.debt = 0; B.late = false; G2.toast('Collectors: your hospital debt is paid off'); } else G2.toast(`Collectors took ${G.fmt(n)} · ${G.fmt(B.debt)} still owed`); hudDebt(); }
+  }
   if (drain) G2.hurt(drain * dt, 'body');
   // a concussion blurs and sways the view now and then
   const view = $('view');
   if (B.inj.head) { blurT += dt; const b = Math.max(0, Math.sin(blurT * 0.9)) * 2.2; view.style.filter = b > 0.2 ? `blur(${b.toFixed(1)}px)` : ''; }
   else if (view.style.filter) view.style.filter = '';
   hud();
+  const hp = $('hp'); if (hp) { const c = B.maxHealth(); hp.style.background = c < 100 ? `linear-gradient(90deg, #0008 ${c}%, #5a1010 ${c}%)` : ''; }
 };
 
 // ---------- HUD ----------
@@ -113,11 +155,12 @@ const hudInj = () => {
 };
 
 // ---------- save ----------
-B.save = () => ({ needs: { h: Math.round(B.hunger), t: Math.round(B.thirst), s: Math.round(B.sleep) }, inj: Object.keys(B.inj) });
+B.save = () => ({ needs: { h: Math.round(B.hunger), t: Math.round(B.thirst), s: Math.round(B.sleep) }, inj: Object.keys(B.inj), debt: { amt: B.debt, due: B.debtDue, late: B.late } });
 B.load = (d) => {
   const n = d && d.needs; B.hunger = n ? n.h : 100; B.thirst = n ? n.t : 100; B.sleep = n ? n.s : 100;
   B.inj = {}; for (const k of (d && d.inj) || []) if (B.INJURIES[k]) B.inj[k] = 1;
   for (const k in warned) warned[k] = false;
-  hudInj(); hud();
+  const db = d && d.debt; B.debt = db ? db.amt || 0 : 0; B.debtDue = db ? db.due || 0 : 0; B.late = !!(db && db.late);
+  hudInj(); hud(); hudDebt();
 };
 })();
