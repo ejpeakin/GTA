@@ -980,7 +980,8 @@ const respawn = () => {
 };
 
 // ---------- save ----------
-const saveData = () => ({ ...G.body.save(), priors: game.priors || 0, story: game.story || 0, secret: game.secret || 0, money: game.money, jobsDone: game.jobsDone, xp: game.xp, up: game.up, owned: game.owned, outfits: game.outfits, outfit: game.outfit, personal: game.personal, done: game.done, arcade: game.arcade, ...G.weapon.save(), hour: G.tod.hour, day: G.tod.day });
+G.saveHooks = [];   // other modules' save data: [{ save: () => ({...}), load: d => {} }]
+const saveData = () => ({ ...G.saveHooks.reduce((o, h) => Object.assign(o, h.save()), {}), ...G.body.save(), priors: game.priors || 0, story: game.story || 0, secret: game.secret || 0, money: game.money, jobsDone: game.jobsDone, xp: game.xp, up: game.up, owned: game.owned, outfits: game.outfits, outfit: game.outfit, personal: game.personal, done: game.done, arcade: game.arcade, ...G.weapon.save(), hour: G.tod.hour, day: G.tod.day });
 const save = () => { try { localStorage.setItem('sunset-hustle', JSON.stringify(saveData())); } catch (e) {} };
 const load = (data) => {
   let d = data && data.money != null ? data : null;
@@ -988,7 +989,7 @@ const load = (data) => {
   if (d) {
     game.money = d.money || 0; game.jobsDone = d.jobsDone || 0; game.xp = d.xp || 0;
     for (const k of ['up', 'owned', 'outfits', 'personal', 'done', 'arcade']) if (d[k]) game[k] = d[k];
-    G.weapon.load(d); G.body.load(d);
+    G.weapon.load(d); G.body.load(d); for (const h of G.saveHooks) h.load(d);
     game.outfit = d.outfit || 0; game.story = d.story || 0; game.secret = d.secret || 0; game.priors = d.priors || 0; if (d.hour != null) { G.tod.hour = d.hour; G.tod.day = d.day || 1; G.tod.apply(true); }
   }
   A.dress(G.player.m, G.shops.OUTFITS[game.outfit] || G.shops.OUTFITS[0]);
@@ -1399,8 +1400,10 @@ const frame = (now) => {
   else if (G.shops.open) { if (G.hit('Escape', 'KeyE', 'KeyP')) G.shops.back(); for (const k in G.pressed) if (G.pressed[k]) G.shops.key(k); }
   else if (G.story && G.story.cine && !game.paused) { if (G.hit('Space', 'Enter', 'Escape')) G.story.skip(); else if (G.hit('KeyP')) togglePause(); G.keys = {}; G.pressed = {}; }
   else if (G.story && G.story.talking && !game.paused) { if (G.hit('Space', 'Enter', 'KeyE', 'KeyF')) G.story.next(); else if (G.hit('KeyP', 'Escape')) togglePause(); G.keys = {}; G.pressed = {}; }
+  else if (G.feed && G.feed.isOpen()) { if (G.hit('Escape', 'KeyB', 'KeyP')) G.feed.close(); G.keys = {}; }
   else if (game.modal) { G.keys = {}; }
   else if (G.hit('KeyP', 'Escape') && game.started) togglePause();
+  else if (G.hit('KeyB') && game.started && !game.paused && game.over <= 0 && G.feed) G.feed.open(true);   // BayBuzz (js/feed.js)
   if (!game.paused) {
     // fixed sub-steps for stable physics
     const n = dt > 0.025 ? 2 : 1; for (let i = 0; i < n; i++) step(dt / n * game.slow);
