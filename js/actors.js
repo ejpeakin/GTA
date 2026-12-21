@@ -43,21 +43,50 @@ A.animate = (m, speed, dt) => {
 // and thigh bones about their joints, so shoulders and hips bend smoothly.
 const WHITE = '#f0efea'; // the player: a plain white figure
 let heroGeo = null;
-const heroMats = {};   // one material per colour, shared by everyone wearing it
+const heroMats = {};   // one material per look, shared by everyone wearing it
+// The figure's clothes are painted per pixel from the bind pose (T-pose, y up, metres), not per triangle, so hems are
+// clean straight lines: trousers below the waist (0.80 m), skin past the cuffs (|x| > 0.68: the hands) and above
+// the collar (1.35 m, round the neck); the shirt in between. Phong lights every pixel, so the low-poly body shades smoothly.
+const CLOTH_VS = ['#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;'];
+const CLOTH_FS = ['vec4 diffuseColor = vec4( diffuse, opacity );', `
+  vec3 bp = vBind;
+  float cuffD = abs(bp.x) - 0.68, collarD = bp.y - 1.35, waistD = 0.80 - bp.y;   // the collar rings the neck just above the shoulders
+  float wC = max(fwidth(cuffD), 1e-4), wN = max(fwidth(collarD), 1e-4), wW = max(fwidth(waistD), 1e-4);
+  float pantsK = smoothstep(-wW, wW, waistD), skinK = max(smoothstep(-wC, wC, cuffD), smoothstep(-wN, wN, collarD));
+  vec3 cloth = mix(mix(uShirt, uPants, pantsK), uSkin, skinK);
+  vec4 diffuseColor = vec4( cloth, opacity );`];
+const clothMat = (shirt, pants, skin) => {
+  const u = { uShirt: { value: new THREE.Color(shirt) }, uPants: { value: new THREE.Color(pants) }, uSkin: { value: new THREE.Color(skin) } };
+  const mat = new THREE.MeshPhongMaterial({ skinning: true, shininess: 10, specular: 0x161616 });
+  mat.extensions = { derivatives: true }; mat.userData.u = u;
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, mat.userData.u);
+    sh.vertexShader = 'varying vec3 vBind;\n' + sh.vertexShader.replace(CLOTH_VS[0], CLOTH_VS[1]);
+    sh.fragmentShader = 'uniform vec3 uShirt;\nuniform vec3 uPants;\nuniform vec3 uSkin;\nvarying vec3 vBind;\n' + sh.fragmentShader.replace(CLOTH_FS[0], CLOTH_FS[1]);
+  };
+  return mat;
+};
 A.hero = (o) => {
-  const H = G.heroModel, lam = c => heroMats[c] || (heroMats[c] = new THREE.MeshLambertMaterial({ color: c, skinning: true }));
+  const H = G.heroModel;
   if (!heroGeo) {
     const g = heroGeo = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(H.p.map(v => v / 1000), 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(H.n.map(v => v / 100), 3));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(H.j, 4));
     g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(H.w.map(v => v / 255), 4));
-    g.setIndex(H.i); for (const [start, count, area] of H.groups) g.addGroup(start, count, area);
+    g.setIndex(H.i);
+    // smooth shading: fresh normals, averaged across vertices that share a spot (the model's seams), so the low-poly
+    // body reads as smooth cloth instead of facets
+    g.computeVertexNormals();
+    const P = g.attributes.position, N = g.attributes.normal, key = i => Math.round(P.getX(i) * 2000) + ',' + Math.round(P.getY(i) * 2000) + ',' + Math.round(P.getZ(i) * 2000), acc = {};
+    for (let i = 0; i < P.count; i++) { const a = acc[key(i)] || (acc[key(i)] = [0, 0, 0]); a[0] += N.getX(i); a[1] += N.getY(i); a[2] += N.getZ(i); }
+    for (let i = 0; i < P.count; i++) { const a = acc[key(i)], l = Math.hypot(a[0], a[1], a[2]) || 1; N.setXYZ(i, a[0] / l, a[1] / l, a[2] / l); }
   }
   const bones = H.bones.map(b => { const bn = new THREE.Bone(); bn.name = b.n; bn.position.fromArray(b.t); bn.quaternion.fromArray(b.q); return bn; });
   H.bones.forEach((b, k) => { if (b.p >= 0) bones[b.p].add(bones[k]); });
-  const mats = o.npc ? { shirt: lam(o.shirt), pants: lam(o.pants), rest: lam(o.body) } : { shirt: new THREE.MeshLambertMaterial({ color: WHITE, skinning: true }), pants: new THREE.MeshLambertMaterial({ color: WHITE, skinning: true }), rest: new THREE.MeshLambertMaterial({ color: WHITE, skinning: true }) };
-  const mesh = new THREE.SkinnedMesh(heroGeo, [mats.shirt, mats.pants, mats.rest]);
+  const key = o.npc ? [o.shirt, o.pants, o.body].join() : null;
+  const mat = o.npc ? heroMats[key] || (heroMats[key] = clothMat(o.shirt, o.pants, o.body)) : clothMat(WHITE, WHITE, WHITE);
+  const mesh = new THREE.SkinnedMesh(heroGeo, mat);
   H.bones.forEach((b, k) => { if (b.p < 0) mesh.add(bones[k]); });
   mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones)); mesh.castShadow = true; mesh.frustumCulled = false;
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
@@ -74,11 +103,18 @@ A.hero = (o) => {
   body.add(mesh);
   // a cap that sits on the head, brim forward (only with outfits that have one)
   const hr = H.headR, cap = new THREE.Group();
-  const crown = new THREE.Mesh(new THREE.SphereGeometry(hr * 0.86, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: o.cap || '#ffffff' })), brim = new THREE.Mesh(new THREE.BoxGeometry(hr * 1.2, 0.02, hr * 0.8), crown.material);
-  crown.material.skinning = false; brim.position.set(0, 0, hr * 0.95); cap.add(crown, brim); cap.position.set(H.headC[0], H.headTop - hr * 0.62, H.headC[1]); body.add(cap);
+  // the crown: a dome a touch bigger than the egg-shaped head all the way round (so no scalp pokes through), down to just
+  // above the ears; the brim: a curved half-disc out front, tipped down a little; a button on top
+  const capMat = new THREE.MeshPhongMaterial({ color: o.cap || '#ffffff', shininess: 8, specular: 0x111111 });
+  const crown = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
+  crown.scale.set(hr * 1.07, hr * 1.02, hr * 1.12); crown.position.y = -hr * 0.31;
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(hr * 1.05, hr * 1.05, 0.016, 24, 1, false, -Math.PI / 2, Math.PI), capMat);
+  brim.scale.z = 1.55; brim.position.set(0, -hr * 0.29, 0); brim.rotation.x = 0.14;
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(hr * 0.09, 8, 6), capMat); knob.position.y = -hr * 0.31 + hr * 1.02;
+  cap.add(crown, brim, knob); cap.position.set(H.headC[0], H.headTop - hr * 0.62, H.headC[1]); body.add(cap);
   cap.visible = !!o.cap; crown.castShadow = true;
   if (o.hat === 'fedora') {   // a fedora instead: a pinched crown with a band, and a wide brim all round
-    crown.visible = brim.visible = false;
+    crown.visible = brim.visible = knob.visible = false;
     const fm = crown.material, band = new THREE.MeshLambertMaterial({ color: '#2a2a2a' });
     const fc = new THREE.Mesh(new THREE.CylinderGeometry(hr * 0.6, hr * 0.74, hr * 0.72, 16), fm); fc.position.y = hr * 0.42;
     const fb = new THREE.Mesh(new THREE.CylinderGeometry(hr * 1.4, hr * 1.4, hr * 0.05, 24), fm); fb.position.y = hr * 0.06; fb.scale.z = 1.12;
@@ -88,7 +124,7 @@ A.hero = (o) => {
   // ride on the head bone (keeping its place in the bind pose), so the cap moves with the head when walking and running
   const headBone = bones.find(b => b.name === 'head');
   if (headBone) { root.updateMatrixWorld(true); headBone.attach(cap); }
-  const m = { root, body, legL, legR, armL, armR, torso: mesh, head: mesh, cap, phase: 0, hero: o.npc ? null : { mats, crown, base: WHITE } };
+  const m = { root, body, legL, legR, armL, armR, torso: mesh, head: mesh, cap, phase: 0, hero: o.npc ? null : { mat, crown, base: WHITE } };
   if (G.heroAnims) {
     m.anim = heroMixer(mesh);
     if (o.npc) { m.anim.mixer.setTime(Math.random() * 3); return m; }
@@ -222,7 +258,7 @@ A.makePlayer = (x, z) => {
 // change the player's clothes (own materials so pedestrians keep theirs)
 A.dress = (m, o) => {
   if (m.hero) {   // the player: recolour the shirt and trousers parts of the figure (Plain White keeps it all white), and the cap
-    const h = m.hero; h.mats.shirt.color.set(o.shirt || h.base); h.mats.pants.color.set(o.pants || h.base);
+    const h = m.hero, u = h.mat.userData.u; u.uShirt.value.set(o.shirt || h.base); u.uPants.value.set(o.pants || h.base);
     m.cap.visible = !!o.cap; if (o.cap) h.crown.material.color.set(o.cap);
     return;
   }
