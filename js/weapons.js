@@ -307,7 +307,7 @@ Wp.update = (dt) => {
     Wp.reload -= dt;
     if (Wp.reload <= 0) { const n = Math.min(gun.mag - s.mag, s.ammo); s.mag += n; s.ammo -= n; }
   }
-  const trigger = Wp.held || G.touch.hb;   // the mouse, or the touch Drift button (Space jumps)
+  const trigger = Wp.held || G.touch.hb || (G.pad && G.pad.fire);   // the mouse, the touch Drift button (Space jumps) or R2 on a controller
   if (ready) {
     // face where the camera looks
     if (G.mouseLook) p.h += G.angDiff(p.h, G.camYaw) * Math.min(1, dt * 14);

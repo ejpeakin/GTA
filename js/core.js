@@ -31,6 +31,12 @@ G.ctrl = () => {
   let f = (G.down('KeyW', 'ArrowUp') ? 1 : 0) - (G.down('KeyS', 'ArrowDown') ? 1 : 0);
   let s = (G.down('KeyA', 'ArrowLeft') ? 1 : 0) - (G.down('KeyD', 'ArrowRight') ? 1 : 0);
   if (G.touch.active) { f = -G.touch.y; s = -G.touch.x; }
+  const P = G.pad;
+  if (P && P.on) {   // a controller: the left stick steers and walks; in a car (or the plane) R2 is the gas and L2 the brake
+    const veh = (G.player && G.player.car) || (G.flight && G.flight.on), trig = P.r2 - P.l2;
+    const pf = veh && Math.abs(trig) > 0.05 ? trig : -P.ly, ps = -P.lx;
+    if (pf || ps) { f = pf; s = ps; }
+  }
   return { f, s, hb: G.down('Space') || G.touch.hb, sprint: G.down('ShiftLeft', 'ShiftRight') || (G.touch.active && Math.hypot(G.touch.x, G.touch.y) > 0.9) };
 };
 
