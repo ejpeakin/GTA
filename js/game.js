@@ -1184,14 +1184,14 @@ const step = (dt) => {
   for (const c of V.list) V.collideStatic(c, onWall);
   const pairHit = (a, b, imp, nx, nz, hx, hz) => {
     // the player's car is tougher than the cars it hits; a big enough hit sets a car on fire
-    const mine0 = a.driver === 'player' || b.driver === 'player';
+    const mine0 = a.driver === 'player' || b.driver === 'player', rammed = isPolice(a) || isPolice(b);   // a cruiser ramming you hurts your car a bit less
     for (const c of [a, b]) {
-      V.damage(c, (imp - 2.5) * (c.driver === 'player' ? 1.25 : c.racer ? 1 : c.story ? 1.6 : 3.2));
+      V.damage(c, (imp - 2.5) * (c.driver === 'player' ? (rammed ? 1.0 : 1.25) : c.racer ? 1 : c.story ? 1.6 : 3.2));
       if (c.driver !== 'player' && imp > 26 && !(c.racer && !mine0) && !c.story && c.type !== 'armored' && !c.dead) { c.health = 0; if (!c.burn) c.burn = 0.001; }
     }
     if (nx != null) { V.crumple(a, nx, nz, imp); V.crumple(b, -nx, -nz, imp); if (imp > 6) crashFx(hx, hz, a.driver === 'player' ? b : a, imp); }
     const mine = a.driver === 'player' ? b : b.driver === 'player' ? a : null;
-    if (mine && imp > 24) G.body.hurt(0, 'crash', { imp });
+    if (mine && imp > (rammed ? 27 : 24)) G.body.hurt(0, 'crash', { imp });
     const myBike = a.driver === 'player' ? a : b.driver === 'player' ? b : null; if (myBike) throwOff(myBike, imp);   // a big smash can leave you concussed
     if (mine) { G.audio.sfx('crash', imp / 4); G.shake = Math.min(1, imp / 25); if (mine.type === 'armored') G.crime.hitTruck(mine); if (isPolice(mine)) { if (!(mine.hitT > G.time)) game.crime(!game.heat || (game.stop && imp < 12) ? 'bump' : 'cop'); mine.hitT = G.time + 2; } else if (mine.ai) mine.ai.panic = 2; }
   };

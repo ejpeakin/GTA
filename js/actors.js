@@ -285,7 +285,10 @@ A.updatePlayerFoot = (p, dt) => {
   W().collide(p, 0.4, true);
   if (p.swim && Math.hypot(p.vx, p.vz) > 1 && Math.random() < dt * 6) V().fx.puff(p.x - Math.sin(p.h) * 0.8, W().SEA_Y + 0.1, p.z - Math.cos(p.h) * 0.8, 0xffffff, 0, 0.7, 0.5);
   const hit = p.jy > 1 ? null : carPush(p, 0.4);
-  if (hit) { p.down = 1.6; p.vx = hit.nx * hit.rel * 0.8; p.vz = hit.nz * hit.rel * 0.8; G.game.hurt(hit.rel * 2.5, 'car', { rel: hit.rel }); G.audio.sfx('thud'); }
+  if (hit) {   // a cruiser knocking you down is trying to stop you, not kill you: a bit less damage, a few less broken bones
+    const cop = hit.c.ai && hit.c.ai.cop, k = cop ? 0.8 : 1;
+    p.down = 1.6; p.vx = hit.nx * hit.rel * 0.8; p.vz = hit.nz * hit.rel * 0.8; G.game.hurt(hit.rel * 2.5 * k, 'car', { rel: hit.rel * (cop ? 0.9 : 1) }); G.audio.sfx('thud');
+  }
   syncPerson(p, dt, Math.hypot(p.vx, p.vz));
 };
 const syncPerson = (p, dt, speed) => {
