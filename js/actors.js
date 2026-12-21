@@ -254,7 +254,7 @@ A.updatePlayerFoot = (p, dt) => {
   const sea = W().seaAt(p.x, p.z), wasSwim = p.swim;
   p.swim = !sea.land && sea.depth > 1.05; p.sea = sea;
   if (p.swim && !wasSwim) { p.down = 0; V().fx.puff(p.x, W().SEA_Y + 0.2, p.z, 0xffffff, 0, 2.2, 1.6); G.audio.sfx('thud'); }
-  const bm = G.body.speedMul(), run = (p.swim ? 4.3 : 7.5) * bm, walk = (p.swim ? 2.6 : 4.2) * bm;
+  const bm = G.body.speedMul(), run = (p.swim ? 4.3 : 8.3) * bm, walk = (p.swim ? 2.6 : 4.6) * bm;   // on foot: 4.6 m/s, 8.3 sprinting
   if (p.down > 0) { p.jy = 0; p.jv = 0; p.down -= dt; p.vx *= 0.9; p.vz *= 0.9; p.x += p.vx * dt; p.z += p.vz * dt; W().collide(p, 0.4, true); syncPerson(p, dt, 0); return; }
   let tx, tz;
   if (G.mouseLook) { // camera-relative: W goes where the camera looks, A/D strafe
