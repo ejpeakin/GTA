@@ -58,7 +58,7 @@ R.update = (dt) => {
     for (let t = 0; t < 30; t++) {
       const i = Math.floor(Math.random() * W.N), jj = Math.floor(Math.random() * W.N), dir = G.pick([[1, 0], [0, 1], [-1, 0], [0, -1]]);
       if (i + dir[0] < 0 || jj + dir[1] < 0 || i + dir[0] >= W.N || jj + dir[1] >= W.N) continue;
-      const x = i * W.CELL + dir[0] * 20 - dir[1] * 1.9, z = jj * W.CELL + dir[1] * 20 + dir[0] * 1.9, d = Math.hypot(x - px, z - pz);
+      const x = i * W.CELL + dir[0] * 20 - dir[1] * W.LANE, z = jj * W.CELL + dir[1] * 20 + dir[0] * W.LANE, d = Math.hypot(x - px, z - pz);
       if (d < 120 || d > 200) continue;
       const c = R.truck = V.spawn('armored', x, z, Math.atan2(dir[0], dir[1]), { npc: true });
       c.ai = A.newTrafficAI(i, jj, dir); c.ai.cruise = 9; c.keep = true;

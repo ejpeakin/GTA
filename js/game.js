@@ -239,7 +239,7 @@ $('phY').onclick = acceptOffer; $('phN').onclick = declineOffer;
 const roadPoint = (minD, maxD, fx, fz) => {
   for (let t = 0; t < 200; t++) {
     const i = Math.floor(Math.random() * W.N), j = Math.floor(Math.random() * (W.N - 1)), along = Math.random() < 0.5;
-    const x = along ? (j + 0.5) * W.CELL : i * W.CELL + 5.2, z = along ? i * W.CELL + 5.2 : (j + 0.5) * W.CELL;
+    const x = along ? (j + 0.5) * W.CELL : i * W.CELL + W.ROAD * 0.37, z = along ? i * W.CELL + W.ROAD * 0.37 : (j + 0.5) * W.CELL;
     const d = Math.hypot(x - fx, z - fz); if (d > minD && d < maxD) return { x, z };
   }
   return { x: W.SIZE / 2, z: W.SIZE / 2 };
@@ -726,7 +726,7 @@ const showRadio = () => { const st = G.radio.stations[G.radio.idx]; $('radio').t
 const parkSpots = [];
 for (let k = 0; k < W.N; k++) for (let s = 0; s < W.N - 1; s++) for (const side of [-1, 1]) {
   if (Math.random() < 0.45) continue;
-  const t = s * W.CELL + 18 + Math.random() * (W.CELL - 36), c = k * W.CELL + side * 5.4;
+  const t = s * W.CELL + 18 + Math.random() * (W.CELL - 36), c = k * W.CELL + side * W.PARK;
   parkSpots.push({ x: t, z: c, h: side > 0 ? Math.PI / 2 : -Math.PI / 2 }, { x: c, z: t + 3, h: side > 0 ? Math.PI : 0 });
 }
 for (const p of W.parking) parkSpots.push(p);
@@ -748,7 +748,7 @@ const manageCars = () => {
   while (traffic < 24 && tries-- > 0) {
     const i = Math.floor(Math.random() * W.N), j = Math.floor(Math.random() * W.N), dir = G.pick([[1, 0], [0, 1], [-1, 0], [0, -1]]);
     if (i + dir[0] < 0 || j + dir[1] < 0 || i + dir[0] >= W.N || j + dir[1] >= W.N) continue;
-    const x = i * W.CELL + dir[0] * 20 - dir[1] * 1.9, z = j * W.CELL + dir[1] * 20 + dir[0] * 1.9, d = Math.hypot(x - px, z - pz);
+    const x = i * W.CELL + dir[0] * 20 - dir[1] * W.LANE, z = j * W.CELL + dir[1] * 20 + dir[0] * W.LANE, d = Math.hypot(x - px, z - pz);
     if (d < 70 || d > 170 || V.list.some(c => G.d2(c.x, c.z, x, z) < 100)) continue;
     const c = V.spawn(G.pick(V.trafficMix), x, z, Math.atan2(dir[0], dir[1]), { npc: true });
     c.ai = A.newTrafficAI(i, j, dir); c.ai.cruise = 10 + Math.random() * 4; c.vx = dir[0] * 8; c.vz = dir[1] * 8; traffic++;
@@ -756,7 +756,7 @@ const manageCars = () => {
   // two police cruisers always on patrol in traffic, lights off, until you give them a reason
   if (!game.heat && V.list.filter(isPolice).length < 2 && Math.random() < 0.4) {
     const i = 1 + Math.floor(Math.random() * (W.N - 2)), j = 1 + Math.floor(Math.random() * (W.N - 2)), dir = G.pick([[1, 0], [0, 1], [-1, 0], [0, -1]]);
-    const x = i * W.CELL + dir[0] * 20 - dir[1] * 1.9, z = j * W.CELL + dir[1] * 20 + dir[0] * 1.9, d = Math.hypot(x - px, z - pz);
+    const x = i * W.CELL + dir[0] * 20 - dir[1] * W.LANE, z = j * W.CELL + dir[1] * 20 + dir[0] * W.LANE, d = Math.hypot(x - px, z - pz);
     if (d > 70 && d < 170 && !V.list.some(c => G.d2(c.x, c.z, x, z) < 100)) {
       const c = V.spawn('police', x, z, Math.atan2(dir[0], dir[1]), { npc: true });
       c.ai = A.newTrafficAI(i, j, dir); c.ai.cruise = 11; c.vx = dir[0] * 8; c.vz = dir[1] * 8;

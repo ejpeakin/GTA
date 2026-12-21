@@ -453,7 +453,7 @@ A.trafficFromCar = c => {
   const ds = DIRS.filter(([a, b]) => valid(n.i + a, n.j + b)).sort((p, q) => (q[0] * fx + q[1] * fz) - (p[0] * fx + p[1] * fz));
   return A.newTrafficAI(n.i, n.j, ds[0]);
 };
-A.newTrafficAI = (ai, aj, dir) => { const ai2 = { bi: ai + dir[0], bj: aj + dir[1], dir, lane: 1.9 }; chooseNext(ai2); return ai2; };
+A.newTrafficAI = (ai, aj, dir) => { const ai2 = { bi: ai + dir[0], bj: aj + dir[1], dir, lane: G.world.LANE }; chooseNext(ai2); return ai2; };
 A.laneTarget = (c, ai) => {
   const CELL = W().CELL, Bx = ai.bi * CELL, Bz = ai.bj * CELL, [dx, dz] = ai.dir, rx = -dz, rz = dx;
   const s = (Bx - c.x) * dx + (Bz - c.z) * dz;

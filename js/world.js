@@ -3,7 +3,9 @@
 (() => {
 const W = G.world = {};
 W.GEAR = 1.2;   // the C-17 stands this high on its landing gear (js/flight.js lifts it by the same)
-const CELL = W.CELL = 84, N = W.N = 9, ROAD = W.ROAD = 14, WALK = W.WALK = 4;
+const CELL = W.CELL = 84, N = W.N = 9, ROAD = W.ROAD = 15.4, WALK = W.WALK = 4;   // roads 10% wider than the old 14 m
+// traffic drives this far right of the centre line; parked cars sit this far out, by the curb (both scale with the road)
+W.LANE = ROAD * 0.1357; W.PARK = ROAD * 0.3857;
 const SIZE = W.SIZE = CELL * (N - 1);
 const B = W.bounds = { x0: -32, x1: SIZE + 280, z0: -32, z1: SIZE + 72 }; // the east side reaches out to the airport
 const rnd = G.rng(20261215);
@@ -373,7 +375,7 @@ for (const l of W.lamps) W.circles.push({ x: l.x, z: l.z, r: 0.25 });
 {
   const ax = SIZE + 40; // west edge of the apron
   const AP = W.airport = {
-    road: { x0: SIZE + ROAD / 2, z0: 293, x1: ax, z1: 307 },   // from the city's east road onto the apron
+    road: { x0: SIZE + ROAD / 2, z0: 300 - ROAD / 2, x1: ax, z1: 300 + ROAD / 2 },   // from the city's east road onto the apron
     apron: { x0: ax, z0: 200, x1: ax + 130, z1: 470 },
     taxi: { x0: ax + 130, z0: 380, x1: SIZE + 200, z1: 400 },
     run: { x0: SIZE + 200, z0: 30, x1: SIZE + 245, z1: 650 },
@@ -577,7 +579,7 @@ W.build = (scene) => {
     // horizontal road (along x) at z=c ; vertical road (along z) at x=c
     marks.flat(a, c - 0.35, b2, c - 0.2, 0.02, yellow); marks.flat(a, c + 0.2, b2, c + 0.35, 0.02, yellow);
     marks.flat(c - 0.35, a, c - 0.2, b2, 0.02, yellow); marks.flat(c + 0.2, a, c + 0.35, b2, 0.02, yellow);
-    for (let t = a + 1; t < b2 - 3; t += 7) for (const o of [-3.5, 3.5]) { marks.flat(t, c + o - 0.1, t + 3, c + o + 0.1, 0.02, white); marks.flat(c + o - 0.1, t, c + o + 0.1, t + 3, 0.02, white); }
+    for (let t = a + 1; t < b2 - 3; t += 7) for (const o of [-ROAD / 4, ROAD / 4]) { marks.flat(t, c + o - 0.1, t + 3, c + o + 0.1, 0.02, white); marks.flat(c + o - 0.1, t, c + o + 0.1, t + 3, 0.02, white); }
   }
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
     const x = i * CELL, z = j * CELL, h = ROAD / 2;
@@ -823,7 +825,7 @@ W.bigMap = () => {
       if (junction(u)) continue;
       rect(u, t - 0.32, u + 0.5, t - 0.12, '#f2c94c'); rect(u, t + 0.12, u + 0.5, t + 0.32, '#f2c94c');   // along x
       rect(t - 0.32, u, t - 0.12, u + 0.5, '#f2c94c'); rect(t + 0.12, u, t + 0.32, u + 0.5, '#f2c94c');   // along z
-      if ((u % 6 + 6) % 6 < 3) for (const o of [-3.5, 3.5]) { rect(u, t + o - 0.1, u + 0.5, t + o + 0.1, '#e9e9e3'); rect(t + o - 0.1, u, t + o + 0.1, u + 0.5, '#e9e9e3'); }
+      if ((u % 6 + 6) % 6 < 3) for (const o of [-ROAD / 4, ROAD / 4]) { rect(u, t + o - 0.1, u + 0.5, t + o + 0.1, '#e9e9e3'); rect(t + o - 0.1, u, t + o + 0.1, u + 0.5, '#e9e9e3'); }
     }
     for (let m = 0; m < N; m++) {   // zebra crossings on the four sides of junction (k, m)
       const cx = k * CELL, cz = m * CELL;

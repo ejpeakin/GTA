@@ -213,7 +213,7 @@ const lanePoint = (minD, maxD) => {
   for (let t = 0; t < 300; t++) {
     const i = Math.floor(Math.random() * W.N), j = Math.floor(Math.random() * W.N), dir = G.pick([[1, 0], [0, 1], [-1, 0], [0, -1]]);
     if (i + dir[0] < 0 || j + dir[1] < 0 || i + dir[0] >= W.N || j + dir[1] >= W.N) continue;
-    const x = i * W.CELL + dir[0] * 20 - dir[1] * 1.9, z = j * W.CELL + dir[1] * 20 + dir[0] * 1.9, d = Math.hypot(x - p.x, z - p.z);
+    const x = i * W.CELL + dir[0] * 20 - dir[1] * W.LANE, z = j * W.CELL + dir[1] * 20 + dir[0] * W.LANE, d = Math.hypot(x - p.x, z - p.z);
     if (d < minD || d > maxD || V.list.some(c => G.d2(c.x, c.z, x, z) < 64)) continue;
     return { i, j, dir, x, z, h: Math.atan2(dir[0], dir[1]) };
   }
