@@ -167,7 +167,7 @@ PL.PUNCH = PUNCH;
 let ui, st = null, padV = 0, padA = 0;
 const makeUI = () => {
   ui = document.createElement('div'); ui.id = 'punchUI';
-  ui.innerHTML = '<div class="pt">POWER PUNCH</div><div class="meter"><i></i><b></b></div><div class="pn"></div><div class="ph">Press <kbd>Space</kbd>, <kbd>E</kbd> or click when the needle is at the top</div>';
+  ui.innerHTML = G.padText('<div class="pt">POWER PUNCH</div><div class="meter"><i></i><b></b></div><div class="pn"></div><div class="ph">Press <kbd>Space</kbd>, <kbd>E</kbd> or click when the needle is at the top</div>');
   document.body.appendChild(ui);
   const css = document.createElement('style');
   css.textContent = '#punchUI{position:fixed;right:max(20px,5vw);top:200px;display:none;flex-direction:column;align-items:center;gap:10px;z-index:30;color:#fff;text-align:center;width:150px;pointer-events:none}' +

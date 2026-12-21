@@ -5,7 +5,7 @@ A cartoony open-city crime game that runs in the browser, set in the sunny coast
 police, shop for cars and clothes, and walk into the Pixel Palace arcade to play its cabinets and the Power Punch machine, walk into either bank and crack the vault at the back, all on a
 day and night cycle. East of the city, Palmera Bay Airport has a glass terminal under a wave roof with jet bridges and two Palmera Air airliners, a control tower, a hangar, a fire station, a fuel farm, a car park, a lit runway and a C-17 cargo plane parked on its landing gear (the wheels tuck up once you climb away).
 Walk off the beach or the sea wall to swim, but don't go out too far: sharks hunt in the deep water.
-Keep yourself fed, watered and rested: an empty nourishment (food and drink) or energy bar eats away your health. Sleep only in a place you own: a room at the Sea Breeze Motel ($2,500), the Beach Condo or the Hilltop Villa. Get run over, blown up or bitten and you may break a leg, bleed or be concussed until a doctor at Mercy General treats you, and hospital bills are steep.
+Keep yourself fed, watered and rested: an empty nourishment (food and drink) or energy bar eats away your health. Sleep only in a place you own: a room at the Sea Breeze Motel ($2,500), the Beach Condo or the Hilltop Villa. Get run over, blown up or bitten and you may break a leg, bleed or be concussed until a doctor at Mercy General treats you, and hospital bills are steep. The Velvet Lounge pours beer, wine, margaritas and whiskey: every drink blurs your view a bit more, a few make your steps and steering wander (drive like that past a patrol and you're pulled over for a DUI), and too many and you pass out and wake up outside the bar the next morning.
 Swimming, driving, arcade games and finished jobs earn XP; reach level 3 and Marisol texts you a new mission, Deep Dive. Level 4 unlocks $2,000 jobs (fragile cargo, long hauls, a Ghost RS order) and level 6 the $4,000 ones: a 4-star getaway and a race car with a tracker.
 Play the story too: seven chapters about Victor Crane, the crooked businessman buying up Palmera Bay, and Sergeant Hollis, the cop on his payroll. Each chapter starts at a gold marker, and later ones unlock as you level up. Reach 15,000 XP and something blows up far out at sea: a secret mission.
 
@@ -44,7 +44,7 @@ buttons.
 | M | City map (click it to set a GPS waypoint) |
 | P / Esc | Pause |
 
-A PS5 controller (or any controller the browser maps the standard way) works too: left stick to move and steer, right stick to look, R2 / L2 gas and brake (R2 shoots on foot), Triangle get in or out (hold to shop or rob), Cross sprint or nitro, Square jump, R1 handbrake, Circle draw or holster, L1 next gun, L3 horn, D-pad up / down to take or turn down jobs, D-pad right for the radio, Create or the touchpad for the map, Options to pause. In menus the D-pad moves the highlight and Cross picks. It rumbles when you crash.
+A PS5 controller (or any controller the browser maps the standard way) works too: left stick to move and steer, right stick to look, R2 for the gas in a car, to fire with a gun out and to sprint on foot, L2 brake, Cross jump (handbrake in a car), Square sprint or nitro, Triangle get in or out (hold to shop or rob), R1 handbrake, Circle draw or holster, L1 next gun, L3 horn, D-pad up / down to take or turn down jobs, D-pad right for the radio, Create or the touchpad for the map, Options to pause. In menus the D-pad moves the highlight and Cross picks, and every prompt shows the controller button to press. It rumbles when you crash.
 
 Progress saves automatically in the browser.
 
@@ -56,7 +56,7 @@ Progress saves automatically in the browser.
 | `js/core.js` | Shared helpers, input, audio and radio |
 | `js/world.js` | City layout, districts, buildings, roads, palms and lamps, and the airport's layout east of the city |
 | `js/airport.js` | How the airport looks: terminal, jet bridges, airliners, tower, hangar, fire station, fuel farm, radar, lights |
-| `js/body.js` | Nourishment and sleep, injuries and hospital bills |
+| `js/body.js` | Nourishment and sleep, drinking, injuries and hospital bills |
 | `js/campaign.js` | The story: chapters, conversations and mission steps |
 | `js/bank.js` | Inside the banks: the marble hall, teller counter and the vault door |
 | `js/game.js` | Main loop, player, police, jobs, phone, XP and levels, map and saving |
