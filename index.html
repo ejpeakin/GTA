@@ -383,7 +383,13 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
       <kbd>Space</kbd><span>Jump on foot (even with a gun out) · handbrake drift in a car</span>
       <kbd>Q</kbd><span>Draw or holster your gun</span>
       <kbd>1-9, 0 / X</kbd><span>Pick a gun / next gun</span>
-      <kbd>Hold click</kbd><span>Fire on foot (on a touchscreen: the Drift button)</span>
+      <kbd>Hold click</kbd><span>Fire on foot (on a touchscreen: the Drift button) · no gun out: punch</span>
+      <kbd>Right mouse</kbd><span>Hold to lock on to the nearest target</span>
+      <kbd>Hold Tab</kbd><span>Weapon wheel (time slows) · tap: next gun</span>
+      <kbd>V</kbd><span>Punch</span>
+      <kbd>C</kbd><span>Take cover against a wall · again to leave</span>
+      <kbd>T</kbd><span>Switch to your partner Vee (and back)</span>
+      <kbd>B</kbd><span>BayBuzz, the city's social feed</span>
       <kbd>H</kbd><span>Horn</span>
       <kbd>R</kbd><span>Change radio station</span>
       <kbd>M</kbd><span>City map</span>
@@ -395,16 +401,18 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
       <kbd>Left stick</kbd><span>Move and steer</span>
       <kbd>Right stick</kbd><span>Look around</span>
       <kbd>R2</kbd><span>Gas in a car · fire with a gun out · sprint on foot</span>
-      <kbd>L2</kbd><span>Brake and reverse</span>
+      <kbd>L2</kbd><span>Brake and reverse · lock on with a gun out</span>
       <kbd>&#10005; Cross</kbd><span>Jump · handbrake in a car · pick in menus</span>
       <kbd>&#9633; Square</kbd><span>Sprint · nitro in a car</span>
       <kbd>&#9651; Triangle</kbd><span>Get in or out · hold: shop, rob</span>
-      <kbd>R1</kbd><span>Handbrake</span>
+      <kbd>R1</kbd><span>Handbrake · punch on foot</span>
+      <kbd>R3</kbd><span>Take cover</span>
       <kbd>&#9675; Circle</kbd><span>Draw or holster your gun · back in menus</span>
-      <kbd>L1</kbd><span>Next gun</span>
+      <kbd>L1</kbd><span>Tap: next gun · hold: weapon wheel</span>
       <kbd>L3</kbd><span>Horn</span>
       <kbd>D-pad &#8593; / &#8595;</kbd><span>Accept / decline job texts · move in menus</span>
       <kbd>D-pad &#8594;</kbd><span>Change radio station</span>
+      <kbd>D-pad &#8592;</kbd><span>Switch to Vee</span>
       <kbd>Create / touchpad</kbd><span>City map</span>
       <kbd>Options</kbd><span>Pause</span>
     </div>
@@ -420,34 +428,34 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/core.js?v=57"></script>
-<script src="js/citykit.js?v=57"></script><script src="js/wharf.js?v=57"></script><script src="js/plane.js?v=57"></script>
-<script src="js/palm.js?v=57"></script>
-<script src="js/world.js?v=57"></script>
-<script src="js/airport.js?v=57"></script>
-<script src="js/vehicles.js?v=57"></script>
-<script src="js/actors.js?v=57"></script>
-<script src="js/motorbikes.js?v=57"></script>
-<script src="js/racecar.js?v=57"></script><script src="js/bus.js?v=57"></script><script src="js/rusty.js?v=57"></script><script src="js/policecar.js?v=57"></script><script src="js/hero.js?v=57"></script><script src="js/heroanims.js?v=57"></script><script src="js/sharks.js?v=57"></script>
-<script src="js/time.js?v=57"></script>
-<script src="js/crime.js?v=57"></script>
-<script src="js/shops.js?v=57"></script>
-<script src="js/gps.js?v=57"></script><script src="js/arcade.js?v=57"></script>
-<script src="js/palace.js?v=57"></script><script src="js/boutique.js?v=57"></script><script src="js/barmodel.js?v=57"></script><script src="js/bar.js?v=57"></script><script src="js/showroom.js?v=57"></script><script src="js/bank.js?v=57"></script><script src="js/bren.js?v=57"></script><script src="js/weapons.js?v=57"></script>
-<script src="js/sea.js?v=57"></script>
-<script src="js/beach.js?v=57"></script><script src="js/isle.js?v=57"></script>
-<script src="js/body.js?v=57"></script>
-<script src="js/game.js?v=57"></script>
-<script src="js/flight.js?v=57"></script>
-<script src="js/campaign.js?v=57"></script>
-<script src="js/feed.js?v=57"></script>
-<script src="js/heist.js?v=57"></script>
-<script src="js/partner.js?v=57"></script>
-<script src="js/weather.js?v=57"></script>
-<script src="js/life.js?v=57"></script>
-<script src="js/combat.js?v=57"></script>
-<script src="js/custom.js?v=57"></script>
-<script src="js/holdup.js?v=57"></script>
-<script src="js/pad.js?v=57"></script>
+<script src="js/core.js?v=58"></script>
+<script src="js/citykit.js?v=58"></script><script src="js/wharf.js?v=58"></script><script src="js/plane.js?v=58"></script>
+<script src="js/palm.js?v=58"></script>
+<script src="js/world.js?v=58"></script>
+<script src="js/airport.js?v=58"></script>
+<script src="js/vehicles.js?v=58"></script>
+<script src="js/actors.js?v=58"></script>
+<script src="js/motorbikes.js?v=58"></script>
+<script src="js/racecar.js?v=58"></script><script src="js/bus.js?v=58"></script><script src="js/rusty.js?v=58"></script><script src="js/policecar.js?v=58"></script><script src="js/hero.js?v=58"></script><script src="js/heroanims.js?v=58"></script><script src="js/sharks.js?v=58"></script>
+<script src="js/time.js?v=58"></script>
+<script src="js/crime.js?v=58"></script>
+<script src="js/shops.js?v=58"></script>
+<script src="js/gps.js?v=58"></script><script src="js/arcade.js?v=58"></script>
+<script src="js/palace.js?v=58"></script><script src="js/boutique.js?v=58"></script><script src="js/barmodel.js?v=58"></script><script src="js/bar.js?v=58"></script><script src="js/showroom.js?v=58"></script><script src="js/bank.js?v=58"></script><script src="js/bren.js?v=58"></script><script src="js/weapons.js?v=58"></script>
+<script src="js/sea.js?v=58"></script>
+<script src="js/beach.js?v=58"></script><script src="js/isle.js?v=58"></script>
+<script src="js/body.js?v=58"></script>
+<script src="js/game.js?v=58"></script>
+<script src="js/flight.js?v=58"></script>
+<script src="js/campaign.js?v=58"></script>
+<script src="js/feed.js?v=58"></script>
+<script src="js/heist.js?v=58"></script>
+<script src="js/partner.js?v=58"></script>
+<script src="js/weather.js?v=58"></script>
+<script src="js/life.js?v=58"></script>
+<script src="js/combat.js?v=58"></script>
+<script src="js/custom.js?v=58"></script>
+<script src="js/holdup.js?v=58"></script>
+<script src="js/pad.js?v=58"></script>
 </body>
 </html>

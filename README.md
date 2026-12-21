@@ -7,6 +7,7 @@ day and night cycle. East of the city, Palmera Bay Airport has a glass terminal 
 Walk off the beach or the sea wall to swim, but don't go out too far: sharks hunt in the deep water.
 Keep yourself fed, watered and rested: an empty nourishment (food and drink) or energy bar eats away your health. Sleep only in a place you own: a room at the Sea Breeze Motel ($2,500), the Beach Condo or the Hilltop Villa. Get run over, blown up or bitten and you may break a leg, bleed or be concussed until a doctor at Mercy General treats you, and hospital bills are steep. The Velvet Lounge pours beer, wine, margaritas and whiskey: every drink blurs your view a bit more, a few make your steps and steering wander (drive like that past a patrol and you're pulled over for a DUI), and too many and you pass out and wake up outside the bar the next morning.
 Swimming, driving, arcade games and finished jobs earn XP; reach level 3 and Marisol texts you a new mission, Deep Dive. Level 4 unlocks $2,000 jobs (fragile cargo, long hauls, a Ghost RS order) and level 6 the $4,000 ones: a 4-star getaway and a race car with a tracker.
+Crimes have witnesses: someone who sees it calls it in, and the police search the area around the last place you were seen, so slip out of the search zone (or take a witness down before they reach a phone). Whatever you pull off ends up on **BayBuzz**, the city's social feed, and a viral post brings more heat. After three jobs, Dex's planning board at his garage sets up a heist on Palmera National Bank: case it, buy a drill, hire a crew and stash a getaway car, then crack the main vault. Your partner Vee keeps separate cash, clothes and a spot in the city: press T to switch between the two of you. Weather rolls in too: cloudy days, rain that makes the roads slick, and thunderstorms that clear the beach. The streets are busier: café tables, food carts, joggers, sunbathers, and street events like muggings and police chases you can step into for a reward. Fights got deeper: a weapon wheel, lock-on aim, cover against walls and fists. Dex's Garage resprays your car, fits rims and tints the windows, and crashes show (broken glass, dead lights, a bumper hanging off). Two Gas & Go stations sell snacks, and clerks there or at a Quick Stop might hand over the cash, hit the alarm, or pull a shotgun.
 Play the story too: seven chapters about Victor Crane, the crooked businessman buying up Palmera Bay, and Sergeant Hollis, the cop on his payroll. Each chapter starts at a gold marker, and later ones unlock as you level up. Reach 15,000 XP and something blows up far out at sea: a secret mission.
 
 Plain JavaScript and [three.js](https://threejs.org) (r128, loaded from cdnjs). There is no
@@ -38,13 +39,19 @@ buttons.
 | Space | Handbrake drift |
 | Q | Draw or holster your gun |
 | 1-9, 0 / X | Pick a gun / cycle to the next one |
-| Hold click | Fire on foot (Space works too). The crosshair shows where it lands and turns red on a target |
+| Hold click | Fire on foot (Space works too). The crosshair shows where it lands and turns red on a target. With no gun out it throws a punch |
+| Right mouse | Hold to lock on to the nearest target |
+| Hold Tab | Weapon wheel (time slows while it's open) · tap Tab for the next gun |
+| V | Punch |
+| C | Take cover against a wall (C again to leave it) |
+| T | Switch to your partner Vee and back |
+| B | BayBuzz, the city's social feed |
 | H | Horn |
 | R | Change radio station |
 | M | City map (click it to set a GPS waypoint) |
 | P / Esc | Pause |
 
-A PS5 controller (or any controller the browser maps the standard way) works too: left stick to move and steer, right stick to look, R2 for the gas in a car, to fire with a gun out and to sprint on foot, L2 brake, Cross jump (handbrake in a car), Square sprint or nitro, Triangle get in or out (hold to shop or rob), R1 handbrake, Circle draw or holster, L1 next gun, L3 horn, D-pad up / down to take or turn down jobs, D-pad right for the radio, Create or the touchpad for the map, Options to pause. In menus the D-pad moves the highlight and Cross picks, and every prompt shows the controller button to press. It rumbles when you crash.
+A PS5 controller (or any controller the browser maps the standard way) works too: left stick to move and steer, right stick to look, R2 for the gas in a car, to fire with a gun out and to sprint on foot, L2 brake, Cross jump (handbrake in a car), Square sprint or nitro, Triangle get in or out (hold to shop or rob), R1 handbrake (punch on foot), R3 cover, Circle draw or holster, L1 next gun (hold for the weapon wheel), L2 to lock on with a gun out, D-pad left to switch to Vee, L3 horn, D-pad up / down to take or turn down jobs, D-pad right for the radio, Create or the touchpad for the map, Options to pause. In menus the D-pad moves the highlight and Cross picks, and every prompt shows the controller button to press. It rumbles when you crash.
 
 Progress saves automatically in the browser.
 
@@ -65,6 +72,9 @@ Progress saves automatically in the browser.
 | `js/shops.js`, `js/arcade.js`, `js/palace.js`, `js/boutique.js`, `js/bar.js`, `js/barmodel.js`, `js/showroom.js` | Shops with checkout, the arcade games (and pool), the walk-in Pixel Palace with Power Punch, the walk-in Velvet Lounge bar (drinks, pool, XP for hanging out), the walk-in Threads clothing store with its fitting-room mirror, and the Sunset Motors showroom |
 | `js/crime.js`, `js/weapons.js`, `js/gps.js`, `js/time.js` | Robberies, the guns and crosshair, GPS routes, day and night |
 | `js/sea.js` | The open sea and its sharks |
+| `js/feed.js`, `js/heist.js`, `js/partner.js` | BayBuzz (the social feed), the bank heist and its planning board, and Vee, the partner you can switch to |
+| `js/weather.js`, `js/life.js` | Weather (rain, storms, wet roads), and the busy streets: café tables, food carts, joggers, beachgoers and street events |
+| `js/combat.js`, `js/custom.js`, `js/holdup.js` | Weapon wheel, lock-on, cover and fists; car paint, rims, tints and visible damage; the Gas & Go stations and clerks who fight back |
 | `js/beach.js` | The beach: sand, foam, umbrellas, towels, loungers, lifeguard towers, volleyball court, boardwalks |
 | `js/isle.js`, `js/island.js`, `js/boats.js` | The secret mission's island far out at sea, Dex's boat and the boat leaving the island (the models load once the mission unlocks) |
 | `js/citykit.js`, `js/bus.js`, `js/rusty.js`, `js/policecar.js`, `js/wharf.js`, `js/bren.js`, `js/palm.js`, `js/plane.js`, `js/hero.js`, `js/heroanims.js`, `js/sharks.js` | 3D model and animation data |
