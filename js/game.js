@@ -571,7 +571,7 @@ const setHeat = h => {
   h = G.clamp(h, 0, 5);
   if (h > game.heat) G.audio.sfx('heat');
   if (h > 0 && game.heat === 0) game.dispatchT = h >= 3 ? 1.5 : 3 + Math.random() * 2; // time for the call to go out before a unit shows up
-  if (h === 0 && game.heat > 0) game.rap = {};   // lost them: the slate's clean
+  if (h === 0 && game.heat > 0) { game.rap = {}; game.copPts = 0; }   // lost them: the slate's clean
   if (h > 0) game.rap.maxHeat = Math.max(game.rap.maxHeat || 0, h);
   if (h === 1 && game.heat === 0 && minorRap() && !G.flight.on) game.stop = { near: 0, hold: 0, warn: false }; else if (h !== 1) game.stop = null;   // small stuff: they pull you over for a word
   game.heat = h; game.unseen = 0;
@@ -583,18 +583,26 @@ const MINOR = { ped: 1, steal: 1, speed: 1, bump: 1, maxHeat: 1 };
 const minorRap = () => Object.keys(game.rap).every(k => MINOR[k]);
 game.rap = {};
 game.charge = (kind) => { if (game.over > 0) return; game.rap[kind] = (game.rap[kind] || 0) + 1; };
+// fighting the police: the first hit makes it a real chase (2 stars). After that the stars climb slowly: a few more
+// offences for each star (3 for the 3rd, 5 for the 4th, 8 for the 5th) and never more than one star every 25 seconds
+const COP_PTS = { 2: 3, 3: 5, 4: 8 };
+const climb = (n) => {
+  game.copPts = (game.copPts || 0) + n; const need = COP_PTS[game.heat];
+  if (need && game.copPts >= need && !(game.upT > G.time)) { game.copPts = 0; game.upT = G.time + 25; setHeat(game.heat + 1); }
+};
 game.crime = (kind) => {
   game.charge(kind);
   if (kind === 'ped') { game.crimePts = (game.crimePts || 0) + 1; if ((game.heat < 1 && game.crimePts >= 2) || (game.heat >= 1 && game.crimePts % 4 === 0)) setHeat(game.heat + 1); }
-  else if (kind === 'cop') setHeat(Math.max(game.heat + 1, 2));
+  else if (kind === 'cop') { if (game.heat < 2) { setHeat(2); game.copPts = 0; game.upT = G.time + 25; } else climb(1); }
   else if (kind === 'steal') setHeat(Math.max(game.heat, 1));   // reported: a patrol comes to pull you over
   else if (kind === 'copcar') setHeat(Math.max(game.heat, 3));
-  else if (kind === 'boom') setHeat(game.heat + 1);
+  else if (kind === 'boom') { if (game.heat < 2) setHeat(game.heat + 1); else climb(2); }
   else if (kind === 'bump') { if (!game.heat) toast('You crashed into a police car!'); setHeat(Math.max(game.heat, 1)); }
   else if (kind === 'speed') { setHeat(Math.max(game.heat, 1)); toast('A patrol car clocked you speeding'); }
 };
 // cause (and o) say what hurt you, so the body can pick an injury: 'car', 'bail', 'blast', 'bite', 'crash'
 game.hurt = (dmg, cause, o) => {
+  if (dmg < 999) dmg *= 0.75;   // you're a bit tougher than you used to be
   const p = G.player; p.health = Math.max(0, p.health - dmg);
   if (p.health <= 0 && game.over <= 0) gameOver('Wasted', 'Hospital bill: ' + G.fmt(G.body.hospitalBill()) + (game.money < G.body.hospitalBill() ? ' (the rest on credit, plus 50%)' : ''), 'hospital');
   else if (cause) G.body.hurt(dmg, cause, o || {});

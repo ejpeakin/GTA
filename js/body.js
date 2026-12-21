@@ -19,7 +19,7 @@ B.INJURIES = {
 };
 B.WASTED_BILL = 2000;   // waking up in hospital, before any treatment
 // injuries wear you down: health lost per second, and how far each one lowers your maximum health until it's treated
-const INJ_DRAIN = { leg: 0.12, bleed: 0.6, head: 0.15 };
+const INJ_DRAIN = { leg: 0.12, bleed: 0.2, head: 0.15 };   // bleeding: about 9 health a minute, so there's time to reach Mercy General
 const INJ_CAP = { leg: 25, bleed: 15, head: 20 };
 B.maxHealth = () => 100 - Object.keys(B.inj).reduce((s, k) => s + INJ_CAP[k], 0);
 
