@@ -933,14 +933,6 @@ const respawn = () => {
 // ---------- save ----------
 const saveData = () => ({ ...G.body.save(), priors: game.priors || 0, story: game.story || 0, secret: game.secret || 0, money: game.money, jobsDone: game.jobsDone, xp: game.xp, up: game.up, owned: game.owned, outfits: game.outfits, outfit: game.outfit, personal: game.personal, done: game.done, arcade: game.arcade, ...G.weapon.save(), hour: G.tod.hour, day: G.tod.day });
 const save = () => { try { localStorage.setItem('sunset-hustle', JSON.stringify(saveData())); } catch (e) {} };
-// cheat code: type BIGBUCK while playing for $20,000 (letters no control uses, so typing it does nothing else)
-const CHEAT = 'BIGBUCK'; let typed = '';
-addEventListener('keydown', e => {
-  if (!e.isTrusted || !e.code.startsWith('Key')) return;
-  typed = (typed + e.code.slice(3)).slice(-CHEAT.length);
-  if (typed !== CHEAT || !game.started || game.over > 0) return;
-  typed = ''; addMoney(20000); big('Cheat activated', '+$20,000'); G.audio.sfx('cash'); save();
-});
 const load = (data) => {
   let d = data && data.money != null ? data : null;
   if (!d) try { d = JSON.parse(localStorage.getItem('sunset-hustle') || 'null'); } catch (e) {}
