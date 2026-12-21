@@ -11,7 +11,7 @@ const RATE = { food: 5, sleep: 3.2 };
 const EMPTY = { food: 0.45, sleep: 0.25 };
 const NEEDS = ['food', 'sleep'];
 const NEED_NAME = { food: 'starving and parched', sleep: 'exhausted' };
-const NEED_TIP = { food: 'Grab a bite or a drink at Taco Loco or a Quick Stop', sleep: 'Sleep at a home you own, or tap Z to nap on the street' };
+const NEED_TIP = { food: 'Grab a bite or a drink at Taco Loco or a Quick Stop', sleep: '' };
 B.INJURIES = {
   leg: { name: 'Broken leg', cost: 2500, effect: 'You can only limp' },
   bleed: { name: 'Bleeding', cost: 900, effect: 'Health drains until it is bandaged' },
@@ -116,18 +116,12 @@ B.slept = (hours, full = true) => {
 B.hospitalBill = () => B.WASTED_BILL + B.treatCost();
 B.discharge = () => { B.inj = {}; G.player.health = 100; B.food = Math.max(B.food, 60); B.sleep = Math.max(B.sleep, 60); hudInj(); };
 
-// napping on the street (Z): four hours, half a night's rest, and someone may go through your pockets
-B.nap = () => {
-  const G2 = g(), p = G.player;
-  if (p.car || p.swim || p.down > 0 || G2.over > 0) return G2.toast('Find somewhere to lie down');
-  if (G2.heat) return G2.toast('Lose the cops first');
-  if (G2.job || G2.race || G.crime.job) return G2.toast('Not in the middle of a job');
-  if (B.sleep > 70) return G2.toast("You're not tired");
-  const h = (G.tod.hour + 4) % 24; G.tod.set(h); B.slept(4, false);
-  let msg = 'Back on your feet';
-  if (Math.random() < 0.25 && G2.money > 20) { const lost = Math.round(G2.money * 0.15); G2.addMoney(-lost); msg = `Someone went through your pockets: -${G.fmt(lost)}`; }
-  G2.big('You napped on a bench', `${G.tod.clock()} · ${msg}`); G2.save();
-};
+// no napping on benches: you sleep in a place you've bought (the Sea Breeze Motel, the Beach Condo or the Hilltop Villa).
+// Z just reminds you where
+const SLEEP_TIP = 'Sleep in a place of your own: a room at the Sea Breeze Motel ($2,500), the Beach Condo or the Hilltop Villa';
+B.sleepTip = () => { const own = W_homes().filter(p => g().owned[p.name]).map(p => p.name); return own.length ? `Go home to sleep: ${own.join(' or ')}` : SLEEP_TIP; };
+const W_homes = () => G.world.places.filter(p => p.type === 'home');
+B.nap = () => g().toast(B.sleepTip());
 
 const warned = {};
 let blurT = 0;
@@ -141,7 +135,7 @@ B.update = (dt) => {
   let drain = 0;
   for (const k of NEEDS) {
     if (B[k] <= 0) drain += EMPTY[k];
-    if (B[k] < 20 && !warned[k]) { warned[k] = true; G2.toast(`You're ${NEED_NAME[k]}. ${NEED_TIP[k]}`); G.audio.sfx('fail'); }
+    if (B[k] < 20 && !warned[k]) { warned[k] = true; G2.toast(`You're ${NEED_NAME[k]}. ${NEED_TIP[k] || B.sleepTip()}`); G.audio.sfx('fail'); }
   }
   for (const k in B.inj) drain += INJ_DRAIN[k] || 0;
   if (B.inj.bleed && Math.random() < dt * 2.5) G.veh.fx.puff(p.x, p.car ? 0.4 : 0.25, p.z, 0x9e0f22, 0, 0.35, 0.3);

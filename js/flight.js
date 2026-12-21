@@ -25,7 +25,7 @@ const inRoom = (x, z) => [G.palace, G.boutique, G.showroom, G.bar, G.bank].some(
 const F = { x: 0, y: 0, z: 0, h: 0, pitch: 0, roll: 0, v: 0, thr: 0, ground: true, away: false, lost: 0, sink: 0, helpT: 0 };
 const TOP = 78, LIFT = 36, STALL = 30;
 const solidsOn = (on) => { for (const o of AP.planeSolids || []) if (on) [o.x0, o.z0, o.x1, o.z1] = o.home; else { o.x0 = o.x1 = -1e5; o.z0 = o.z1 = -1e5; } };
-const place = () => { const o = P.obj; o.position.set(F.x, F.y + 0.15 - F.sink, F.z); o.rotation.set(-F.pitch, F.h, F.roll, 'YXZ'); };
+const place = () => { const o = P.obj; o.position.set(F.x, F.y + 0.15 + W.GEAR - F.sink, F.z); o.rotation.set(-F.pitch, F.h, F.roll, 'YXZ'); if (P.gear) P.gear.visible = F.ground || F.y < 40; };   // wheels tuck up once it climbs
 const home = () => { Object.assign(F, { x: P.x, y: 0, z: P.z, h: P.h, pitch: 0, roll: 0, v: 0, thr: 0, ground: true, away: false, lost: 0, sink: 0 }); P.obj.visible = true; place(); solidsOn(true); };
 if (P && P.obj) home();
 // close enough to climb aboard: within a few metres of the fuselage (nose toward +z: from 22 m ahead of the middle to 36 m behind)

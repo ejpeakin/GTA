@@ -575,7 +575,7 @@ const updateRaceJob = (j, car, at, dt) => {
 
 // ---------- HUD helpers ----------
 const objective = html => { $('obj').style.display = 'block'; if ($('objtxt').innerHTML !== html) $('objtxt').innerHTML = html; $('timer').textContent = game.job && game.job.t ? Math.ceil(game.job.t) + 's' : ''; };
-const toast = t => { $('toast').textContent = t; game.toastT = 2.5; };
+const toast = t => { $('toast').textContent = G.padText ? G.padText(t) : t; game.toastT = 2.5; };
 const AREA_SUB = { 'Palmera Bay Airport': 'runway, control tower and a parked C-17', 'The Hood': 'brick walk-ups, pawn shops and ball courts', 'Downtown': 'glass towers and big money', 'Midtown': 'offices, traffic and Dex\'s Garage', 'The Docks': 'warehouses on the bay', 'Market District': 'shops, offices and busy sidewalks', 'Ocean Drive': 'condos by the sand', 'Palm Heights': 'quiet streets out of town', 'Palmera Lake': 'docks and still water', 'Sunset Beach': 'sand, surf and tacos', 'Bayside Promenade': 'palms along the bay', 'Harbor Line': 'the edge of the bay' };
 const big = (t, sub = '') => { const b = $('big'); b.textContent = t; if (sub) { const s = document.createElement('small'); s.textContent = sub; b.appendChild(s); } b.style.opacity = 1; game.msgT = 3; };
 const addMoney = v => { game.money = Math.max(0, game.money + v); };
@@ -981,6 +981,8 @@ document.addEventListener('pointerlockchange', () => { $('lookhint').style.displ
 const updateCamera = (dt) => {
   if (G.story && G.story.cineCam) { G.story.cineCam(camera); const sd = G.tod.sunDir || [0.5, 1, 0.35], p = G.player; sun.position.set(p.x + sd[0] * 120, sd[1] * 120, p.z + sd[2] * 120); sun.target.position.set(p.x, 0, p.z); G.tod.follow(camera); return; }
   if (G.flight && G.flight.on) { G.flight.camera(camera, dt, cam); const sd = G.tod.sunDir || [0.5, 1, 0.35], p = G.player; sun.position.set(p.x + sd[0] * 120, sd[1] * 120, p.z + sd[2] * 120); sun.target.position.set(p.x, 0, p.z); G.tod.follow(camera); return; }
+  // the controller's right stick turns the camera, faster the further you push it
+  if (G.pad && (G.pad.rx || G.pad.ry) && !game.paused) look(Math.sign(G.pad.rx) * G.pad.rx * G.pad.rx * 820 * dt, Math.sign(G.pad.ry) * G.pad.ry * G.pad.ry * 420 * dt);
   const p = G.player, car = p.car;
   const tx = car ? car.x : p.x, tz = car ? car.z : p.z, sp = car ? V.speed(car) : 0;
   const wantYaw = car ? car.h : p.h, k = Math.min(1, dt * 6);
@@ -1288,6 +1290,7 @@ const step = (dt) => {
   const np = mc ? null : G.shops.near(); if (!hint && np && game.over <= 0 && !G.crime.job) hint = np.only ? `${np.name} · top speed ${Math.round(V.TYPES[np.only].top * 2.237)} mph · ${HOLDK} Hold to buy` : `${HOLDK} Hold to ${G.shops.label(np)}: ${np.name}`;
   if (!hint) hint = G.flight.hint();
   if (!hint && !p.car && !game.job && !G.flight.on) { let near = false; for (const c of V.list) if (!c.dead && G.d2(c.x, c.z, p.x, p.z) < 30) near = true; if (near) hint = '<kbd>E</kbd> get in'; }
+  if (G.padText) hint = G.padText(hint);
   if (hint !== $('hint').innerHTML) $('hint').innerHTML = hint;
   $('hint').style.display = hint ? 'block' : 'none';
   $('hint').style.setProperty('--p', Math.min(1, holdT / HOLD).toFixed(3));
