@@ -140,6 +140,7 @@ const wallDist = (x, z, dx, dz, max) => {
 const onLine = (x, z, dx, dz, qx, qz) => { const rx = qx - x, rz = qz - z; return [rx * dx + rz * dz, Math.abs(rx * dz - rz * dx)]; };
 // where a shot fired now would go: gentle auto-aim snaps to the closest person or car in a narrow cone
 const aim = (gun) => {
+  const lk = Wp.lockAim && Wp.lockAim(gun); if (lk) return lk;   // held aim: locked onto one target (js/combat.js)
   const p = G.player; let h = p.h, best = null, bs = 1e9;
   const cand = (x, z, w, o) => {
     const [al, lat] = onLine(p.x, p.z, Math.sin(h), Math.cos(h), x, z);
@@ -265,9 +266,10 @@ Wp.load = (d) => {
 
 // fire with the mouse while the pointer is captured
 const cv = () => G.renderer && G.renderer.domElement;
-addEventListener('pointerdown', e => { if (e.button === 0 && cv() && document.pointerLockElement === cv()) Wp.held = true; });
-addEventListener('pointerup', () => { Wp.held = false; });
-addEventListener('blur', () => { Wp.held = false; });
+addEventListener('pointerdown', e => { if (cv() && document.pointerLockElement === cv()) { if (e.button === 0) Wp.held = true; if (e.button === 2) Wp.aimHeld = true; } });
+addEventListener('pointerup', e => { if (e.button === 2) Wp.aimHeld = false; else Wp.held = false; });
+addEventListener('contextmenu', e => { if (G.game && G.game.started) e.preventDefault(); });
+addEventListener('blur', () => { Wp.held = false; Wp.aimHeld = false; });
 
 // ---------- crosshair: put it where the next shot would land ----------
 const xh = $('xhair'), V3 = new THREE.Vector3();
@@ -310,7 +312,8 @@ Wp.update = (dt) => {
   const trigger = Wp.held || G.touch.hb || (G.pad && G.pad.fire);   // the mouse, the touch Drift button (Space jumps) or R2 on a controller
   if (ready) {
     // face where the camera looks
-    if (G.mouseLook) p.h += G.angDiff(p.h, G.camYaw) * Math.min(1, dt * 14);
+    if (Wp.lockH != null) p.h += G.angDiff(p.h, Wp.lockH) * Math.min(1, dt * 18);
+    else if (G.mouseLook) p.h += G.angDiff(p.h, G.camYaw) * Math.min(1, dt * 14);
     // full-auto guns fire while the trigger is held; the others once per pull (a pull during the cooldown still counts)
     if (trigger && !Wp.pull) Wp.queued = true;
     const pull = gun.auto ? trigger : Wp.queued;

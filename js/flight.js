@@ -209,6 +209,7 @@ const heliShoot = (H) => {
   if (!hit) { V.fx.puff(tx + ox, 0.3, tz + oz, 0xcfc6b8, 0, 0.5, 0.8); return; }
   if (FL.on) { F.hp = (F.hp || 100) - 3; if (F.hp <= 0) { F.hp = 100; crash('The chopper shot you down'); } }
   else if (car) { V.damage(car, 3.2); V.fx.puff(tx, 1.2, tz, 0xffcf70, 0, 0.4, 0.5); }
+  else if (G.combat && G.combat.blocks(H.x, H.z, 0.7)) V.fx.puff(tx + Math.sin(p.h) * 0.6, 1.3, tz + Math.cos(p.h) * 0.6, 0xcfc6b8, 0, 0.4, 0.8);   // ducked in cover
   else { g().hurt(5.5, 'shot'); G.shake = Math.max(G.shake, 0.3); V.fx.puff(tx, 1.2, tz, 0x9e0f22, 0, 0.4, 0.6); }
 };
 const updateHeli = (dt) => {

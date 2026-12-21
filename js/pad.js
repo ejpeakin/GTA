@@ -103,10 +103,12 @@ const poll = (now) => {
   const car = G.player && G.player.car, plane = G.flight && G.flight.on, gun = !car && !plane && G.weapon && G.weapon.out;
   // R2: the gas in a car (analog, in G.ctrl), the trigger with a gun out, otherwise sprint. Square: sprint too, nitro in a car (dive in the plane)
   key('ShiftLeft', bt[B.SQ] || (!car && !plane && !gun && P.r2 > 0.35));
-  key('Space', bt[B.X] || bt[B.R1]);            // Cross: jump; Cross or R1 in a car: handbrake (climb in the plane)
+  key('Space', bt[B.X] || ((car || plane) && bt[B.R1]));   // Cross: jump; Cross or R1 in a car: handbrake (climb in the plane)
+  key('KeyV', !car && !plane && bt[B.R1]);      // R1 on foot: punch
+  key('KeyC', !car && !plane && bt[B.R3]);      // R3 on foot: take cover
   key('KeyE', bt[B.TRI]);                       // Triangle: get in or out; hold it to shop or rob
   key('KeyQ', bt[B.O]);                         // Circle: draw or holster your gun
-  key('KeyX', bt[B.L1]);                        // L1: next gun
+  key('Tab', bt[B.L1]);                         // L1: tap for the next gun, hold for the weapon wheel
   key('KeyH', bt[B.L3]);                        // L3: horn
   key('KeyY', bt[B.UP]); key('KeyN', bt[B.DOWN]); // D-pad up / down: take or turn down a job text
   key('KeyR', bt[B.RIGHT]);                     // D-pad right: change the radio station
@@ -114,6 +116,7 @@ const poll = (now) => {
   key('KeyM', bt[B.CREATE] || bt[B.PAD]);       // Create or the touchpad: the city map
   key('KeyP', bt[B.OPT]);                       // Options: pause
   P.fire = !!gun && P.r2 > 0.35;                // R2 with a gun out: shoot
+  P.aim = !!gun && P.l2 > 0.35;                 // L2 with a gun out: lock on
   // rumble with crashes, blasts and bites
   const sh = G.shake || 0;
   if (sh > shakeWas + 0.12 && gp.vibrationActuator && gp.vibrationActuator.playEffect) {

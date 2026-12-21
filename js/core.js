@@ -18,7 +18,7 @@ const BLOCK = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
 addEventListener('keydown', e => {
   if (!G.keys[e.code]) G.pressed[e.code] = true;
   G.keys[e.code] = true;
-  if (BLOCK.includes(e.code)) e.preventDefault();
+  if (BLOCK.includes(e.code) || (e.code === 'Tab' && G.game && G.game.started && !G.game.paused)) e.preventDefault();   // Tab: the weapon wheel
 });
 addEventListener('keyup', e => { G.keys[e.code] = false; });
 addEventListener('blur', () => { G.keys = {}; });

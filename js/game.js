@@ -777,7 +777,7 @@ const managePolice = (dt) => {
     const c = V.spawn('police', s.x, s.z, Math.atan2(px - s.x, pz - s.z), { npc: true }); c.ai = { cop: true }; c.siren = true;
   }
   // hiding: inside a building they only spot you up close; keeping still out of sight wears them down faster
-  const hidden = !p.car && [G.palace, G.boutique, G.showroom, G.bar, G.bank].some(r => r.inside(px, pz));
+  const hidden = !p.car && ([G.palace, G.boutique, G.showroom, G.bar, G.bank].some(r => r.inside(px, pz)) || (G.combat && G.combat.ducked()));   // indoors, or ducked in cover
   let seen = false, seenCuff = false, nearest = 1e9;
   for (const c of cops) {
     const d = Math.hypot(c.x - px, c.z - pz); nearest = Math.min(nearest, d);
@@ -1235,11 +1235,11 @@ const step = (dt) => {
     }
     if (c.slip > 5 && V.speed(c) > 8 && !c.d.boat && Math.random() < dt * 8) { G.audio.sfx('skid', Math.min(1, c.slip / 10)); V.fx.puff(c.x, 0.3, c.z, 0xdddddd, 0, 1, 0.6); }
     G.audio.engine(G.clamp(Math.abs(c.vf) / c.d.top, 0, 1) * 1.1 + (inp.f ? 0.1 : 0), Math.abs(inp.f), true);
-    G.weapon.update(dt);
+    if (G.combat) G.combat.step(dt); G.weapon.update(dt);
   } else {
     G.audio.engine(0, 0, false);
     if (G.palace.busy) { if (p.m.anim) A.heroAnim(p, 0, dt); /* at the punch machine: Power Punch moves the player */ }
-    else { if (game.over <= 0) A.updatePlayerFoot(p, dt); G.weapon.update(dt); }
+    else { if (game.over <= 0) A.updatePlayerFoot(p, dt); if (G.combat) G.combat.step(dt); G.weapon.update(dt); }
     const ctl = G.ctrl(), running = ctl.sprint && (ctl.f || ctl.s) && !game.tired;
     game.stamina = G.clamp(game.stamina + (running ? (p.swim ? -10 : -22) : 15 * G.body.staminaMul()) * dt, 0, 100);   // a fast crawl lasts longer than a sprint
     if (game.stamina <= 0) game.tired = true; if (game.tired && game.stamina > 35) game.tired = false;

@@ -56,6 +56,13 @@ body.cine>*:not(#view):not(#cine):not(script):not(style){visibility:hidden!impor
 #stop.mad{border-left-color:#ff3b3b}#stop.mad .who{color:#ff8a8a}#stop.mad.on .say{animation:shout .45s}
 @keyframes shout{0%,100%{transform:none}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
 #stop kbd{background:#3f7bff;color:#fff;border-radius:4px;padding:0 7px;font:800 13px Barlow,sans-serif}
+#wheel{position:fixed;inset:0;display:none;z-index:40;background:radial-gradient(circle,#05070b99 0,#05070bcc 60%);font-family:Barlow,sans-serif;color:#eef1f6;pointer-events:none}#wheel.on{display:block}
+#wheel .slot{position:absolute;transform:translate(-50%,-50%);width:130px;padding:10px 8px;border-radius:14px;background:#171a21e6;border:2px solid #2b2f38;text-align:center}
+#wheel .slot b{display:block;font-size:14px}#wheel .slot small{color:#8a93a6;font-size:11px}#wheel .slot i{position:absolute;top:4px;left:8px;font:700 11px Barlow,sans-serif;color:#8a93a6;font-style:normal}
+#wheel .slot.on{border-color:#ff6b3d;background:#2a1a14ee;transform:translate(-50%,-50%) scale(1.12)}#wheel .slot.on b{color:#ffb547}
+#wheel .name{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:900 22px Barlow,sans-serif;color:#ffb547;text-shadow:0 2px 8px #000}
+#wheel .how{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);font:700 13px Barlow,sans-serif;color:#c8cfdb}
+#chint{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);display:none;z-index:15;padding:6px 12px;border-radius:10px;background:#0f1115cc;color:#eef1f6;font:700 13px Barlow,sans-serif;pointer-events:none}
 #bolt{position:fixed;inset:0;background:#e8f0ff;opacity:0;pointer-events:none;z-index:4}
 #swap{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:45;transition:opacity .35s}#swap.on{opacity:1}
 #buzz{position:fixed;right:16px;top:212px;width:min(300px,70vw);background:#0f1115ee;border:1px solid #2b2f38;border-radius:14px;padding:10px 12px;color:#eef1f6;font-family:Barlow,sans-serif;z-index:20;transform:translateX(120%);transition:transform .35s;pointer-events:none}#buzz.on{transform:none}
@@ -346,6 +353,7 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
   <button id="buzzbtn" class="ghost">BayBuzz feed <kbd class="kk">B</kbd></button>
   <button id="gfxbtn2" class="ghost">Graphics: Auto</button>
 </div></div>
+<div id="wheel"><div class="ring"></div><div class="name"></div><div class="how"><span class="kk">Point with the mouse or press a number · let go of Tab to pick</span><span class="kp">Point with a stick · let go of L1 to pick</span></div></div><div id="chint"></div>
 <div id="swap"></div><div id="bolt"></div>
 <div id="buzz"><div class="app">BayBuzz <span>Trending</span></div><div class="head"><div class="av">K</div><div><b></b><small></small></div></div><p></p><div class="stats"><span class="lk"></span><span class="rp"></span></div></div>
 <div id="buzzfeed"><div class="phone"><div class="top"><div class="app">BayBuzz <span>Trending in Palmera Bay</span></div><button id="buzzX">Close <span class="kk">(B)</span><span class="kp">(&#9675;)</span></button></div><div id="buzzlist"></div></div></div>
@@ -437,6 +445,7 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 <script src="js/partner.js?v=57"></script>
 <script src="js/weather.js?v=57"></script>
 <script src="js/life.js?v=57"></script>
+<script src="js/combat.js?v=57"></script>
 <script src="js/pad.js?v=57"></script>
 </body>
 </html>
