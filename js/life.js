@@ -149,7 +149,7 @@ const chase = () => {
   for (let t = 0; t < 40; t++) {
     const i = Math.floor(Math.random() * W.N), j = Math.floor(Math.random() * W.N), dir = G.pick([[1, 0], [0, 1], [-1, 0], [0, -1]]);
     if (i + dir[0] < 0 || j + dir[1] < 0 || i + dir[0] >= W.N || j + dir[1] >= W.N) continue;
-    const x = i * W.CELL + dir[0] * 24 - dir[1] * 1.9, z = j * W.CELL + dir[1] * 24 + dir[0] * 1.9, d = Math.hypot(x - o.x, z - o.z);
+    const x = i * W.CELL + dir[0] * 24 - dir[1] * W.LANE, z = j * W.CELL + dir[1] * 24 + dir[0] * W.LANE, d = Math.hypot(x - o.x, z - o.z);
     if (d < 60 || d > 130) continue;
     const h = Math.atan2(dir[0], dir[1]), c = V.spawn(G.pick(['muscle', 'sedan', 'sports']), x, z, h, { npc: true });
     c.ai = A.newTrafficAI(i, j, dir); c.ai.cruise = 17; c.ai.panic = 1e9; c.keep = true; c.fleeing = true;
