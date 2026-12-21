@@ -1372,7 +1372,7 @@ const step = (dt) => {
   $('st').firstChild.style.width = game.stamina + '%'; $('st').classList.toggle('tired', !!game.tired);
   $('carl').style.display = p.car ? '' : 'none'; if (p.car) $('cb').firstChild.style.width = p.car.health + '%';
   $('nol').style.display = p.car && game.up.nitro ? '' : 'none'; $('nb').firstChild.style.width = game.nitro * 100 + '%';
-  if ((fpsN & 7) === 0) { $('clock').textContent = `${G.tod.clock()} · Day ${G.tod.day}`; $('loot').style.display = G.crime.loot ? '' : 'none'; $('loot').textContent = `Loot ${G.fmt(G.crime.loot)}: stash it at Dex's Garage`; }
+  if ((fpsN & 7) === 0) { $('clock').textContent = `${G.weather ? G.weather.icon() + ' ' : ''}${G.tod.clock()} · Day ${G.tod.day}`; $('loot').style.display = G.crime.loot ? '' : 'none'; $('loot').textContent = `Loot ${G.fmt(G.crime.loot)}: stash it at Dex's Garage`; }
   $('spd').firstChild.nodeValue = p.car ? Math.round(Math.abs(p.car.vf) * 2.237) : '';
   $('spd').lastChild.style.display = p.car ? '' : 'none';
   if (game.toastT > 0) { game.toastT -= dt; $('toast').style.opacity = Math.min(1, game.toastT * 2); }

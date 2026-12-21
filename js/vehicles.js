@@ -387,7 +387,8 @@ V.drive = (c, inp, dt) => {
   else vf -= vf * 0.5 * dt;
   vf -= vf * Math.abs(vf) * 0.0012 * dt * 10;
   if (inp.hb) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 6 * dt);
-  const grip = inp.hb ? 1.4 : d.grip * (c.health < 15 ? 0.7 : 1) * (1 + 0.15 * (up.grip || 0));
+  const wg = G.weather ? (c === G.player.car ? G.weather.grip : 1 - (1 - G.weather.grip) * 0.4) : 1;   // wet roads (js/weather.js)
+  const grip = inp.hb ? 1.4 : d.grip * (c.health < 15 ? 0.7 : 1) * (1 + 0.15 * (up.grip || 0)) * wg;
   vr -= vr * Math.min(1, grip * dt);
   c.steer = G.lerp(c.steer, inp.s, Math.min(1, dt * 8));
   const sp = Math.abs(vf), turn = d.turn * c.steer * Math.min(1, sp / 5) * (1 - Math.min(0.45, sp / top * 0.45)) * (inp.hb ? 1.35 : 1);
