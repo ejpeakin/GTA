@@ -31,6 +31,7 @@ const SNACKS = [['Water bottle', 3, 0, { thirst: 45 }], ['Chips and a soda', 6, 
   ['Coffee', 4, 0, { sleep: 12, thirst: 10 }], ['Energy drink', 7, 0, { sleep: 22, thirst: 15 }]];
 const fills = f => { const n = Math.min(100, (f.hunger || 0) + (f.thirst || 0)); return [f.booze && (f.booze > 1 ? 'strong drink' : 'alcoholic'), n && `nourishment +${n}`, f.sleep && `energy +${f.sleep}`].filter(Boolean).join(', '); };
 const eat = ([n, c, hp, f]) => ({ name: n, quiet: !!f.booze, desc: `${fills(f)}${hp ? `, health +${hp}` : ''}`, price: c, act: () => { if (pay(c)) { heal(hp); G.body.feed(f); if (f.booze) G.body.drink(f.booze); else g().toast(f.thirst > f.hunger || !f.hunger ? 'Refreshing' : 'Delicious'); } } });
+S.eat = (f) => eat(f);   // street carts (js/life.js)
 // a first aid kit: some health back, and it bandages bleeding (bones and concussions need a doctor)
 const KIT = () => ({ name: 'First aid kit', desc: 'Health +50 and stops bleeding', price: 90, act: () => { if (pay(90)) { heal(50); if (G.body.inj.bleed) { G.body.heal('bleed'); g().toast('Bandaged up'); } } } });
 
@@ -217,7 +218,7 @@ S.near = () => {
   }
   return null;
 };
-S.label = (pl) => pl.label || (pl.only ? 'buy' : ({ bank: 'rob the bank', store: 'shop or rob', clothes: 'buy clothes', cars: 'buy a car', mods: 'upgrade your ride', food: 'grab food', hospital: 'see a doctor', court: 'pay your court fine', home: G.game.owned[pl.name] ? 'sleep' : 'view the property', biz: 'view the business', guns: 'buy a gun', arcade: 'play games', bar: 'order at the bar' }[pl.type]));
+S.label = (pl) => pl.label || (pl.only ? 'buy' : ({ bank: 'rob the bank', store: 'shop or rob', clothes: 'buy clothes', cars: 'buy a car', mods: 'upgrade your ride', food: 'grab food', hospital: 'see a doctor', court: 'pay your court fine', home: G.game.owned[pl.name] ? 'sleep' : 'view the property', biz: 'view the business', guns: 'buy a gun', arcade: 'play games', bar: 'order at the bar', vendor: 'buy a snack' }[pl.type]));
 S.spawnPersonal = () => {
   const pc = g().personal; if (!pc || (S.mine && V.list.includes(S.mine))) return;
   const home = W.places.find(p => p.type === 'home' && g().owned[p.name]) || W.specials.garage;

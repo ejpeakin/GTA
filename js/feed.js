@@ -30,6 +30,8 @@ const SAY = {
   speed: { w: 0.35, t: ['Somebody just blew past me doing like 100 in {a} 🏎️💨', 'Car went by so fast in {a} my coffee spilled'] },
   passout: { w: 0.4, t: ['Some guy passed out outside the Velvet Lounge 😂 rough night', 'Velvet Lounge closing time hits different 😂 dude was asleep on the sidewalk'] },
   storm: { w: 0.5, t: ['This storm is no joke. Stay off the beach Palmera ⛈️', 'Lightning just hit something near {a} 😳⚡', 'Power flickering in {a}, wind is insane rn'] },
+  hero: { w: 0.45, t: ['Some random just took down a purse snatcher in {a} 🙌 got the lady her bag back', 'Real life hero in {a} today. Chased the thief down and everything'] },
+  assist: { w: 0.5, t: ['Somebody just rammed a getaway car to help the cops in {a} 😂 vigilante vibes', 'Police chase in {a} ended with some guy T-boning the suspect lol'] },
   newride: { w: 0.2, t: ['New whip spotted in {a} 👀', 'Who just rolled out of Sunset Motors in that?? 🔥'] },
   home: { w: 0.1, t: ['Someone just moved in on my street in {a}. Welcome, I guess 👀', 'New neighbor in {a}. Hope they\'re quiet.'] },
 };
