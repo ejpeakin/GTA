@@ -1,16 +1,17 @@
-// Great Thief Adventure — the body: hunger, thirst and sleep that run down and cost health when empty,
+// Great Thief Adventure — the body: nourishment (food and drink in one bar) and sleep that run down and cost health when empty,
 // and injuries (a broken leg, bleeding, a concussion) that stay until a doctor at Mercy General treats them.
 'use strict';
 (() => {
-const B = G.body = { hunger: 100, thirst: 100, sleep: 100, inj: {} };
+const B = G.body = { food: 100, sleep: 100, inj: {} };
 const $ = id => document.getElementById(id), g = () => G.game;
 
-// per game hour (40 real seconds); running doubles hunger and thirst, swimming makes you thirstier still
-const RATE = { hunger: 4, thirst: 6, sleep: 3.2 };
+// per game hour (40 real seconds); running and swimming burn through nourishment twice as fast
+const RATE = { food: 5, sleep: 3.2 };
 // health lost per second while a need is empty
-const EMPTY = { hunger: 0.35, thirst: 0.5, sleep: 0.25 };
-const NEED_NAME = { hunger: 'hungry', thirst: 'thirsty', sleep: 'exhausted' };
-const NEED_TIP = { hunger: 'Grab food at Taco Loco or a Quick Stop', thirst: 'Buy a drink at Taco Loco or a Quick Stop', sleep: 'Sleep at a home you own, or tap Z to nap on the street' };
+const EMPTY = { food: 0.45, sleep: 0.25 };
+const NEEDS = ['food', 'sleep'];
+const NEED_NAME = { food: 'starving and parched', sleep: 'exhausted' };
+const NEED_TIP = { food: 'Grab a bite or a drink at Taco Loco or a Quick Stop', sleep: 'Sleep at a home you own, or tap Z to nap on the street' };
 B.INJURIES = {
   leg: { name: 'Broken leg', cost: 2500, effect: 'You can only limp' },
   bleed: { name: 'Bleeding', cost: 900, effect: 'Health drains until it is bandaged' },
@@ -100,20 +101,20 @@ B.hurt = (dmg, cause, o = {}) => {
   else if (cause === 'crash') { if (o.imp > 30 || (o.imp > 24 && r < 0.4)) B.injure('head'); }
 };
 
-// eat, drink, sleep: amounts are points of each bar
-B.feed = ({ hunger = 0, thirst = 0, sleep = 0 }) => {
-  B.hunger = Math.min(100, B.hunger + hunger); B.thirst = Math.min(100, B.thirst + thirst); B.sleep = Math.min(100, B.sleep + sleep);
-  for (const k of ['hunger', 'thirst', 'sleep']) if (B[k] > 30) warned[k] = false;
+// eat, drink, sleep: amounts are points of each bar. Food and drink both fill nourishment
+B.feed = ({ food = 0, hunger = 0, thirst = 0, sleep = 0 }) => {
+  B.food = Math.min(100, B.food + food + hunger + thirst); B.sleep = Math.min(100, B.sleep + sleep);
+  for (const k of NEEDS) if (B[k] > 30) warned[k] = false;
 };
-// hours of sleep: the bar fills, and you wake a bit hungry and thirsty
+// hours of sleep: the bar fills, and you wake up a bit hungry
 B.slept = (hours, full = true) => {
-  B.hunger = Math.max(5, B.hunger - RATE.hunger * hours * 0.5); B.thirst = Math.max(5, B.thirst - RATE.thirst * hours * 0.5);
+  B.food = Math.max(5, B.food - RATE.food * hours * 0.5);
   B.sleep = full ? 100 : Math.min(100, B.sleep + hours * 11);
   warned.sleep = false;
 };
 // the bill for waking up in hospital: the stay plus whatever they had to fix
 B.hospitalBill = () => B.WASTED_BILL + B.treatCost();
-B.discharge = () => { B.inj = {}; G.player.health = 100; B.feed({ hunger: 50, thirst: 60 }); B.hunger = Math.max(B.hunger, 50); B.thirst = Math.max(B.thirst, 60); B.sleep = Math.max(B.sleep, 60); hudInj(); };
+B.discharge = () => { B.inj = {}; G.player.health = 100; B.food = Math.max(B.food, 60); B.sleep = Math.max(B.sleep, 60); hudInj(); };
 
 // napping on the street (Z): four hours, half a night's rest, and someone may go through your pockets
 B.nap = () => {
@@ -135,11 +136,10 @@ B.update = (dt) => {
   if (G2.over > 0) return;
   if (G.hit('KeyZ')) B.nap();
   const hrs = dt / 40, ctl = G.ctrl(), running = !p.car && ctl.sprint && (ctl.f || ctl.s), busy = running || p.swim ? 2 : 1;
-  B.hunger = Math.max(0, B.hunger - RATE.hunger * hrs * busy);
-  B.thirst = Math.max(0, B.thirst - RATE.thirst * hrs * busy * (p.swim ? 1.5 : 1));
+  B.food = Math.max(0, B.food - RATE.food * hrs * busy);
   B.sleep = Math.max(0, B.sleep - RATE.sleep * hrs);
   let drain = 0;
-  for (const k of ['hunger', 'thirst', 'sleep']) {
+  for (const k of NEEDS) {
     if (B[k] <= 0) drain += EMPTY[k];
     if (B[k] < 20 && !warned[k]) { warned[k] = true; G2.toast(`You're ${NEED_NAME[k]}. ${NEED_TIP[k]}`); G.audio.sfx('fail'); }
   }
@@ -174,7 +174,7 @@ B.update = (dt) => {
 
 // ---------- HUD ----------
 const hud = () => {
-  for (const [k, id] of [['hunger', 'hu'], ['thirst', 'th'], ['sleep', 'sl']]) {
+  for (const [k, id] of [['food', 'nu'], ['sleep', 'sl']]) {
     const e = $(id); if (!e) continue; e.firstChild.style.width = B[k] + '%'; e.classList.toggle('low', B[k] < 20);
   }
 };
@@ -186,9 +186,9 @@ const hudInj = () => {
 };
 
 // ---------- save ----------
-B.save = () => ({ needs: { h: Math.round(B.hunger), t: Math.round(B.thirst), s: Math.round(B.sleep) }, inj: Object.keys(B.inj), debt: { amt: B.debt, due: B.debtDue, late: B.late }, fine: { amt: B.court.debt, due: B.court.debtDue, late: B.court.late } });
+B.save = () => ({ needs: { f: Math.round(B.food), s: Math.round(B.sleep) }, inj: Object.keys(B.inj), debt: { amt: B.debt, due: B.debtDue, late: B.late }, fine: { amt: B.court.debt, due: B.court.debtDue, late: B.court.late } });
 B.load = (d) => {
-  const n = d && d.needs; B.hunger = n ? n.h : 100; B.thirst = n ? n.t : 100; B.sleep = n ? n.s : 100;
+  const n = d && d.needs; B.food = !n ? 100 : n.f != null ? n.f : Math.min(n.h, n.t); B.sleep = n ? n.s : 100;   // older saves: the emptier of hunger and thirst
   B.inj = {}; for (const k of (d && d.inj) || []) if (B.INJURIES[k]) B.inj[k] = 1;
   for (const k in warned) warned[k] = false;
   const db = d && d.debt; B.debt = db ? db.amt || 0 : 0; B.debtDue = db ? db.due || 0 : 0; B.late = !!(db && db.late); B.seen = -1;

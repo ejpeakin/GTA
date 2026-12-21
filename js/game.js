@@ -368,8 +368,12 @@ const updateXp = (dt) => {
   }
   if (xp.pop && (xp.pop.t -= dt) <= 0) { $('xpPop').classList.remove('on'); xp.pop = null; }
   if (xp.dirty >= 15) { xp.dirty = 0; save(); }
-  const L = levelOf(game.xp), a = xpFor(L), b = xpFor(L + 1);
-  $('xpl').firstChild.nodeValue = 'Lv ' + L; $('xb').firstChild.style.width = Math.min(100, (game.xp - a) / (b - a) * 100) + '%';
+};
+// your level lives on the title screen, not the HUD
+const showLevel = (x) => {
+  const L = levelOf(x), a = xpFor(L), b = xpFor(L + 1);
+  $('lvN').textContent = 'Lv ' + L; $('xb').firstChild.style.width = Math.min(100, (x - a) / (b - a) * 100) + '%';
+  $('lvX').textContent = `${G.fmt(x).replace('$', '')} XP · ${G.fmt(b - x).replace('$', '')} to level ${L + 1}`;
 };
 
 // ---------- street race: Rosa books it for an hour after her text, then her crew races you for real ----------
@@ -1341,6 +1345,7 @@ const titleMenu = () => {
     $('play').firstChild.nodeValue = 'Continue'; $('saveinfo').textContent = `${G.fmt(saved.money || 0)} · Day ${saved.day || 1} · ${saved.jobsDone || 0} jobs done`;
     $('newgame').hidden = false;
   }
+  showLevel(saved && saved.xp || 0);
   const select = (b) => { btns().forEach(x => x.classList.toggle('sel', x === b)); document.querySelectorAll('#title .panel').forEach(p => p.classList.toggle('on', !!b && p.id === b.dataset.panel)); };
   menu.addEventListener('pointerover', e => { const b = e.target.closest('button'); if (b) select(b); });
   menu.addEventListener('focusin', e => { const b = e.target.closest('button'); if (b) select(b); });
