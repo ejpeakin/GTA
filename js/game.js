@@ -173,6 +173,15 @@ const JOBS = [
   { title: 'Street Race', give: 'Beat Rosa\'s crew through every checkpoint to the finish.', kind: 'race', pay: 550 },
   // unlocked at level 3 (XP from swimming, the arcade and driving)
   { title: 'Deep Dive', give: 'Swim out past the surf for a lost crate, then get it to Dex\'s Garage. Mind the sharks.', kind: 'dive', pay: 1500, lvl: 3 },
+  { title: 'VIP Transfer', give: 'A film star is late for a premiere. Get them there on time.', kind: 'deliver', pay: 600, time: 0.95 },
+  { title: 'Muscle Order', give: 'Bring a Bandera SS to Dex\'s Garage.', kind: 'collect', pay: 1200, want: 'muscle' },
+  // the big money: level 4 and up
+  { title: 'Fragile Cargo', give: 'A case of rare wine has to cross town. Every dent breaks a bottle.', kind: 'deliver', pay: 2000, time: 1.2, fragile: 20, lvl: 4 },
+  { title: 'Long Haul', give: 'Rush a sealed package to the far side of the city. No stopping.', kind: 'deliver', pay: 2000, time: 0.85, far: [560, 950], lvl: 4 },
+  { title: 'Ghost Order', give: 'A collector wants a Ghost RS. Find one and bring it to Dex\'s Garage.', kind: 'collect', pay: 2000, want: 'super', lvl: 4 },
+  // level 6: the jobs everybody wants
+  { title: 'The Big Getaway', give: 'A bank crew needs a wheelman. Pick them up, survive a 4-star chase, drop them at Dex\'s.', kind: 'getaway', pay: 4000, heat: 4, lvl: 6 },
+  { title: 'Hot Property', give: 'Lift an Apex GP race car. It has a tracker: lose the cops before you bring it to Dex\'s Garage.', kind: 'collect', pay: 4000, want: 'formula', hot: 3, lvl: 6 },
 ];
 const TEXTS = [
   { from: "Luigi's Pizza", c: '#e63946', msg: "Big order and my driver quit. Get this pie across town before it's cold?" },
@@ -182,6 +191,13 @@ const TEXTS = [
   { from: 'Dex', c: '#1d7a6b', msg: 'Got a buyer for a Viento GT. Find one and bring it to the garage, I pay top dollar.' },
   { from: 'Rosa', c: '#ff5d8f', msg: 'Street race in an hour, winner takes the pot. Meet my crew at the start line. You in?' },
   { from: 'Marisol', c: '#0096c7', msg: "Word is you can swim now. A crate went off my boat way out past the beach. Sharks out there, so be quick. Bring it to Dex's." },
+  { from: 'Starlight Talent', c: '#c9a227', msg: 'Our client is stuck in traffic and the red carpet starts in minutes. Can you drive? Discretion appreciated.' },
+  { from: 'Dex', c: '#1d7a6b', msg: 'Buyer wants a Bandera SS, any colour. Find one, bring it in, get paid.' },
+  { from: 'Casa Vinho', c: '#7b2d43', msg: 'Twelve bottles, older than you are, $2,000 to get them across town. Drive like your grandmother is in the back.' },
+  { from: 'Palmera Couriers', c: '#3a86ff', msg: 'Sealed package, far side of the city, tight deadline. $2,000 if it makes it in time.' },
+  { from: 'Dex', c: '#1d7a6b', msg: 'Big one. A collector wants a Ghost RS. Find one and bring it to the garage. $2,000.' },
+  { from: 'Vinnie', c: '#6d597a', msg: "The big score. My best crew, a bank job, and every cop in town after you. $4,000 if you get them to Dex's." },
+  { from: 'Rosa', c: '#ff5d8f', msg: "Some rich kid keeps an Apex GP on the street. It's got a tracker, so it'll get loud. Lose the heat, bring it to Dex. $4,000." },
 ];
 game.done = {};
 // a job with a level (lvl) stays locked until the player has the XP for it
@@ -231,7 +247,7 @@ const roadPoint = (minD, maxD, fx, fz) => {
 const startJob = (k, def = JOBS[k]) => {
   const pl = G.player, px = pl.car ? pl.car.x : pl.x, pz = pl.car ? pl.car.z : pl.z;
   const job = game.job = { def, k, stage: 0, t: 0 };
-  if (def.kind === 'deliver') { const p = roadPoint(250, 520, px, pz); job.dest = mkMarker(p.x, p.z, 0x3ccf6e, 3); job.t = Math.round(Math.hypot(p.x - px, p.z - pz) / 9 * def.time + 12); }
+  if (def.kind === 'deliver') { const p = roadPoint(...(def.far || [250, 520]), px, pz); job.dmg = 0; job.dest = mkMarker(p.x, p.z, 0x3ccf6e, 3); job.t = Math.round(Math.hypot(p.x - px, p.z - pz) / 9 * def.time + 12); }
   if (def.kind === 'getaway') { const p = roadPoint(120, 260, px, pz); job.dest = mkMarker(p.x, p.z, 0x5ab0ff, 3); }
   if (def.kind === 'collect') { job.dest = mkMarker(W.specials.garage.x, W.specials.garage.z, 0x3ccf6e, 4); if (def.want) { const s = roadPoint(60, 140, px, pz); const c = V.spawn(def.want, s.x, s.z, Math.random() * 6); c.parked = true; } }
   if (def.kind === 'dive') {
@@ -287,10 +303,16 @@ const updateJob = (dt) => {
   if (j.t) { j.t -= dt; if (j.t <= 0) return endJob(false, 'Out of time.'); }
   const d = j.def;
   if (d.kind === 'deliver') {
-    objective(`Get to the <b>green marker</b>${car ? '' : ' (a car would help)'}`);
+    // fragile cargo: every bit of damage to the car you're driving breaks something
+    if (d.fragile) {
+      if (car && j.car === car) j.dmg += Math.max(0, j.carH - car.health);
+      j.car = car; j.carH = car ? car.health : 0;
+      if (j.dmg >= d.fragile) return endJob(false, 'Too many dents. The cargo is ruined.');
+    }
+    objective(`Get to the <b>green marker</b>${car ? '' : ' (a car would help)'}${d.fragile ? ` · cargo ${Math.round(100 - j.dmg / d.fragile * 100)}% intact` : ''}`);
     if (at(j.dest)) endJob(true, 'Delivered');
   } else if (d.kind === 'getaway') {
-    if (j.stage === 0) { objective('Drive to the <b>blue marker</b> to pick up the crew'); if (at(j.dest) && car) { j.stage = 1; rmMarker(j.dest); j.dest = null; setHeat(Math.max(game.heat, 2)); toast('Crew aboard: lose the cops!'); } }
+    if (j.stage === 0) { objective('Drive to the <b>blue marker</b> to pick up the crew'); if (at(j.dest) && car) { j.stage = 1; rmMarker(j.dest); j.dest = null; setHeat(Math.max(game.heat, d.heat || 2)); toast(d.heat >= 4 ? 'Crew aboard, and the whole force is coming. Lose them!' : 'Crew aboard: lose the cops!'); } }
     else if (j.stage === 1) { objective('Lose the cops'); if (game.heat === 0) { j.stage = 2; j.dest = mkMarker(W.specials.garage.x, W.specials.garage.z, 0x3ccf6e, 4); } }
     else { objective('Drop the crew at <b>Dex\'s Garage</b>'); if (at(j.dest)) endJob(true, 'Clean getaway'); }
     if (!car && j.stage > 0) endJob(false, 'You ditched the crew.');
@@ -298,9 +320,12 @@ const updateJob = (dt) => {
     const fits = car && (d.want ? car.type === d.want : !car.mine);
     // anywhere in the yard in front of the garage counts, not just the middle of the marker
     const there = car && G.d2(px, pz, j.dest.x, j.dest.z) < 9 * 9;
-    const why = there && !fits ? (d.want ? `Dex wants a <b>Viento GT</b>, not a ${car.d.name}` : 'Dex won\'t take <b>your own car</b>. Bring him a different one') : '';
-    objective(why || `Bring ${d.want ? 'a <b>Viento GT</b>' : 'any <b>car</b> (not your own)'} to Dex's Garage${fits ? ` · condition ${Math.round(car.health)}%` : ''}`);
-    if (there && fits) { endJob(true, 'Nice wheels'); car.driver = null; G.player.car = null; exitCar(car, true); V.remove(car); }
+    const nm = d.want && V.TYPES[d.want].name, an = nm && /^[AEIOU]/.test(nm) ? 'an' : 'a';
+    // a car with a tracker: the cops come as soon as you're in it, and Dex won't take it until they're gone
+    if (d.hot && fits && !j.hot) { j.hot = true; setHeat(Math.max(game.heat, d.hot)); big('Tracker!', `The ${nm} is calling the cops. Lose them before Dex's`); }
+    const why = there && !fits ? (d.want ? `Dex wants ${an} <b>${nm}</b>, not a ${car.d.name}` : 'Dex won\'t take <b>your own car</b>. Bring him a different one') : there && d.hot && game.heat > 0 ? '<b>Lose the cops</b> first. Dex won\'t open up with a tracker screaming' : '';
+    objective(why || (d.hot && fits && game.heat > 0 ? `<b>Lose the cops</b>, then take the ${nm} to Dex's Garage` : `Bring ${d.want ? `${an} <b>${nm}</b>` : 'any <b>car</b> (not your own)'} to Dex's Garage${fits ? ` · condition ${Math.round(car.health)}%` : ''}`));
+    if (there && fits && !(d.hot && game.heat > 0)) { endJob(true, 'Nice wheels'); car.driver = null; G.player.car = null; exitCar(car, true); V.remove(car); }
   } else if (d.kind === 'race') {
     updateRaceJob(j, car, at, dt);
   } else if (d.kind === 'story') {
@@ -353,7 +378,7 @@ game.addXp = (n, why) => {
   const L = levelOf(game.xp);
   if (L > was) {
     const fresh = JOBS.map((j, k) => k).filter(k => JOBS[k].lvl > was && JOBS[k].lvl <= L);
-    big('Level ' + L, fresh.length ? `New mission unlocked: ${JOBS[fresh[0]].title}` : 'Keep it up');
+    big('Level ' + L, fresh.length ? `New job${fresh.length > 1 ? 's' : ''} unlocked: ${fresh.map(k => JOBS[k].title).join(', ')}` : 'Keep it up');
     G.audio.sfx('job');
     if (fresh.length) { phone.fresh = fresh[0]; phone.wait = Math.min(phone.wait, 6); }
     save(); xp.dirty = 0;
