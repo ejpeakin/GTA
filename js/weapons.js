@@ -219,7 +219,7 @@ const fire = (gun) => {
     G.audio.sfx('thud'); V.fx.puff(hitPed.x, 1.1, hitPed.z, 0xffffff, 0, 0.5, 1);
     blame(hitPed.cop ? 'cop' : 'ped'); A.scare(hitPed.x, hitPed.z, 25);
   } else if (hitCar) {
-    V.damage(hitCar, gun.dmg);
+    V.damage(hitCar, gun.dmg); if (V.smash && !hitCar.dead && Math.random() < 0.25) V.smash(hitCar);   // bullets break windows (js/custom.js)
     if (hitCar.type === 'armored') G.crime.hitTruck(hitCar);
     if (hitCar.ai && hitCar.ai.cop) blame('cop'); else if (hitCar.ai) hitCar.ai.panic = 3;
   }

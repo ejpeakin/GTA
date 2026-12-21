@@ -1341,7 +1341,7 @@ const step = (dt) => {
   const ps = W.specials.paint;
   if (p.car && G.d2(p.car.x, p.car.z, ps.x, ps.z) < 30) {
     if (game.heat > 0) {
-      if (game.money >= 100) { addMoney(-100); setHeat(0); for (const c of V.list.filter(c => c.ai && c.ai.cop)) { c.siren = false; c.ai = A.trafficFromCar(c); } const col = G.pick(['#ff3b30', '#00b3a4', '#ffcc00', '#2a5db0', '#f2f2f2', '#8338ec']); p.car.m.bodyM.color.set(col); p.car.health = 100; big('Fresh coat', 'Heat cleared · -$100'); G.audio.sfx('job'); }
+      if (game.money >= 100) { addMoney(-100); setHeat(0); for (const c of V.list.filter(c => c.ai && c.ai.cop)) { c.siren = false; c.ai = A.trafficFromCar(c); } const col = G.pick(['#ff3b30', '#00b3a4', '#ffcc00', '#2a5db0', '#f2f2f2', '#8338ec']); if (G.custom) { G.custom.apply(p.car, { paint: Math.floor(Math.random() * G.custom.PAINT.length) }); V.fix(p.car); } else p.car.m.bodyM.color.set(col); p.car.health = 100; big('Fresh coat', 'Heat cleared · -$100'); G.audio.sfx('job'); }
       else hint = 'Paint job costs $100';
     } else hint = 'Quick Coat Paint: come back when the cops are on you';
   }

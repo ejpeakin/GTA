@@ -97,7 +97,8 @@ const items = (pl) => {
         out.push({ name: `${m.name}${max > 1 ? ` (level ${Math.min(lv + 1, max)} of ${max})` : ''}`, desc: lv >= max ? 'Fully upgraded' : m.desc, price: lv >= max ? 'Owned' : c, off: lv >= max,
           act: () => { if (lv < max && pay(c)) { G2.up[m.id] = lv + 1; g().toast(`${m.name} installed`); } } });
       });
-      out.push({ name: 'Repair', desc: `Condition ${Math.round(p.car.health)}%`, price: 60, off: p.car.health >= 100, act: () => { if (pay(60)) { p.car.health = 100; p.car.burn = 0; } } });
+      const dented = p.car.dent && (p.car.dent.f || p.car.dent.b || p.car.dent.s) || (p.car.parts && p.car.parts.glass.some(q => q.broken));
+      out.push({ name: 'Repair', desc: `Condition ${Math.round(p.car.health)}%${dented ? ', dents and broken glass' : ''}`, price: 60, off: p.car.health >= 100 && !dented, act: () => { if (pay(60)) { p.car.health = 100; p.car.burn = 0; if (V.fix) V.fix(p.car); } } });
     }
   }
   if (pl.type === 'home') {
