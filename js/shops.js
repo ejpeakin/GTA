@@ -1,7 +1,7 @@
 // Great Thief Adventure — shopping: clothes, food, stores, banks, car dealer, Dex's mods, homes, businesses
 'use strict';
 (() => {
-const S = G.shops = { open: null };
+const S = G.shops = { open: null, custom: {} };
 const W = G.world, V = G.veh, A = G.act, $ = id => document.getElementById(id);
 S.OUTFITS = [
   { name: 'Plain White', price: 0, shirt: '#f0efea', pants: '#f0efea', cap: null },   // what you start in
@@ -11,6 +11,7 @@ S.OUTFITS = [
   { name: 'Business', price: 400, shirt: '#f8f9fa', pants: '#2b2d42', cap: null },
   { name: 'Gold Rush', price: 900, shirt: '#ffd166', pants: '#3d405b', cap: '#ffd166' },
   { name: 'Sunset Tee', price: 40, shirt: '#ff5d4a', pants: '#24364a', cap: '#ffb547' },
+  { name: 'Violet Racer', price: 300, shirt: '#7b2cbf', pants: '#14141c', cap: '#14141c' },   // what Vee starts in
 ];
 const CARS = [['compact', 900], ['scrambler', 2800], ['sedan', 1600], ['chopper', 6500], ['taxi', 1800], ['van', 2400], ['bus', 3500], ['pickup', 4200], ['muscle', 5000], ['sports', 10000], ['roadster', 16000], ['super', 28000], ['formula', 75000]];
 S.CAR_PRICES = Object.fromEntries(CARS);
@@ -30,6 +31,7 @@ const SNACKS = [['Water bottle', 3, 0, { thirst: 45 }], ['Chips and a soda', 6, 
   ['Coffee', 4, 0, { sleep: 12, thirst: 10 }], ['Energy drink', 7, 0, { sleep: 22, thirst: 15 }]];
 const fills = f => { const n = Math.min(100, (f.hunger || 0) + (f.thirst || 0)); return [f.booze && (f.booze > 1 ? 'strong drink' : 'alcoholic'), n && `nourishment +${n}`, f.sleep && `energy +${f.sleep}`].filter(Boolean).join(', '); };
 const eat = ([n, c, hp, f]) => ({ name: n, quiet: !!f.booze, desc: `${fills(f)}${hp ? `, health +${hp}` : ''}`, price: c, act: () => { if (pay(c)) { heal(hp); G.body.feed(f); if (f.booze) G.body.drink(f.booze); else g().toast(f.thirst > f.hunger || !f.hunger ? 'Refreshing' : 'Delicious'); } } });
+S.eat = (f) => eat(f);   // street carts (js/life.js)
 // a first aid kit: some health back, and it bandages bleeding (bones and concussions need a doctor)
 const KIT = () => ({ name: 'First aid kit', desc: 'Health +50 and stops bleeding', price: 90, act: () => { if (pay(90)) { heal(50); if (G.body.inj.bleed) { G.body.heal('bleed'); g().toast('Bandaged up'); } } } });
 
@@ -40,6 +42,7 @@ const pay = (cost) => { if (g().money < cost) { g().toast('Insufficient funds');
 // item rows: { name, desc, price (number or label), act, danger, off }
 const items = (pl) => {
   const G2 = g(), p = G.player, out = [], night = G.tod.isNight();
+  if (S.custom[pl.type]) S.custom[pl.type](pl, out);   // place types other modules add (js/heist.js)
   if (pl.type === 'clothes') S.OUTFITS.forEach((o, i) => {
     const own = G2.outfits.includes(i);
     out.push({ name: o.name, desc: own ? (G2.outfit === i ? 'Wearing it' : 'In your closet') : 'New outfit · trying it on', price: own ? 'Wear' : o.price, off: G2.outfit === i, fit: o,
@@ -73,6 +76,7 @@ const items = (pl) => {
     }
   }
   if (pl.type === 'bank') {
+    const hr = G.heist && G.heist.vaultRow(pl); if (hr) out.push(hr); else
     out.push({ name: 'Crack the vault', desc: night ? 'After hours: slower to crack, alarm trips at the end, bigger haul' : 'Alarm goes off right away. Stay inside until it opens', price: 'Rob', danger: true, act: () => { S.close(); G.crime.start(pl); } });
   }
   if (pl.type === 'cars') CARS.filter(([t]) => !pl.only || t === pl.only).forEach(([t, c]) => {
@@ -93,7 +97,8 @@ const items = (pl) => {
         out.push({ name: `${m.name}${max > 1 ? ` (level ${Math.min(lv + 1, max)} of ${max})` : ''}`, desc: lv >= max ? 'Fully upgraded' : m.desc, price: lv >= max ? 'Owned' : c, off: lv >= max,
           act: () => { if (lv < max && pay(c)) { G2.up[m.id] = lv + 1; g().toast(`${m.name} installed`); } } });
       });
-      out.push({ name: 'Repair', desc: `Condition ${Math.round(p.car.health)}%`, price: 60, off: p.car.health >= 100, act: () => { if (pay(60)) { p.car.health = 100; p.car.burn = 0; } } });
+      const dented = p.car.dent && (p.car.dent.f || p.car.dent.b || p.car.dent.s) || (p.car.parts && p.car.parts.glass.some(q => q.broken));
+      out.push({ name: 'Repair', desc: `Condition ${Math.round(p.car.health)}%${dented ? ', dents and broken glass' : ''}`, price: 60, off: p.car.health >= 100 && !dented, act: () => { if (pay(60)) { p.car.health = 100; p.car.burn = 0; if (V.fix) V.fix(p.car); } } });
     }
   }
   if (pl.type === 'home') {
@@ -204,7 +209,7 @@ $('shopL').onmouseleave = () => { if (!S.fitting || S.checkout) return; const r 
 S.near = () => {
   const p = G.player, px = p.car ? p.car.x : p.x, pz = p.car ? p.car.z : p.z;
   for (const pl of W.places) {
-    if (pl.type === 'arcade') continue; // walk in through the door instead
+    if (pl.type === 'arcade' || pl.noNear) continue; // walk in through the door instead (noNear: a map pin only)
     const r = pl.type === 'mods' ? 6 : pl.r + 1;
     if (G.d2(px, pz, pl.x, pl.z) > r * r) continue;
     if (p.car && pl.type !== 'mods' && pl.type !== 'biz') continue;
@@ -214,7 +219,7 @@ S.near = () => {
   }
   return null;
 };
-S.label = (pl) => pl.only ? 'buy' : ({ bank: 'rob the bank', store: 'shop or rob', clothes: 'buy clothes', cars: 'buy a car', mods: 'upgrade your ride', food: 'grab food', hospital: 'see a doctor', court: 'pay your court fine', home: G.game.owned[pl.name] ? 'sleep' : 'view the property', biz: 'view the business', guns: 'buy a gun', arcade: 'play games', bar: 'order at the bar' }[pl.type]);
+S.label = (pl) => pl.label || (pl.only ? 'buy' : ({ bank: 'rob the bank', store: 'shop or rob', clothes: 'buy clothes', cars: 'buy a car', mods: 'upgrade your ride', food: 'grab food', hospital: 'see a doctor', court: 'pay your court fine', home: G.game.owned[pl.name] ? 'sleep' : 'view the property', biz: 'view the business', guns: 'buy a gun', arcade: 'play games', bar: 'order at the bar', vendor: 'buy a snack' }[pl.type]));
 S.spawnPersonal = () => {
   const pc = g().personal; if (!pc || (S.mine && V.list.includes(S.mine))) return;
   const home = W.places.find(p => p.type === 'home' && g().owned[p.name]) || W.specials.garage;

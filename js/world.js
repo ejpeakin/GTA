@@ -532,7 +532,7 @@ W.build = (scene) => {
     g.setAttribute('position', new THREE.Float32BufferAttribute([B.x0, y0, z0, B.x0, y1, z1, B.x1, y1, z1, B.x0, y0, z0, B.x1, y1, z1, B.x1, y0, z0], 3)); g.computeVertexNormals();
     const slope = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x9c8558 })); slope.receiveShadow = true; scene.add(slope); }
   // land base (asphalt) + beach
-  const land = new THREE.Mesh(new THREE.PlaneGeometry(B.x1 - B.x0, B.z1 - B.z0), new THREE.MeshLambertMaterial({ map: asphalt }));
+  const land = new THREE.Mesh(new THREE.PlaneGeometry(B.x1 - B.x0, B.z1 - B.z0), W.roadMat = new THREE.MeshPhongMaterial({ map: asphalt, specular: 0x000000, shininess: 70 }));   // wet roads shine (js/weather.js)
   land.rotation.x = -Math.PI / 2; land.position.set((B.x0 + B.x1) / 2, 0, (B.z0 + B.z1) / 2); land.receiveShadow = true; scene.add(land);
   const ground = new GeoB(), marks = new GeoB();
   // land edge walls (sides of the island)
@@ -586,7 +586,7 @@ W.build = (scene) => {
       marks.flat(x - h - 3, z + t, x - h - 0.3, z + t + 0.8, 0.02, white); marks.flat(x + h + 0.3, z + t, x + h + 3, z + t + 0.8, 0.02, white);
     }
   }
-  const gm = ground.mesh(new THREE.MeshLambertMaterial({ vertexColors: true }), false); scene.add(gm);
+  const gm = ground.mesh(W.groundMat = new THREE.MeshLambertMaterial({ vertexColors: true }), false); scene.add(gm);
   const mm = marks.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), false); mm.receiveShadow = true; scene.add(mm);
 
   // buildings

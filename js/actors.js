@@ -28,7 +28,8 @@ A.person = (o = {}) => {
 };
 A.animate = (m, speed, dt) => {
   if (m.anim) {
-    const an = m.anim, k = speed < 0.4 ? 'idle' : speed < 2.6 ? 'walk' : 'run', v = an.v(k);
+    const an = m.anim; if (an.lock > 0) { an.lock -= dt; an.mixer.update(dt); return; }   // a punch or a shot plays out first
+    const k = speed < 0.4 ? (m.armed ? 'rifleIdle' : 'idle') : speed < 2.6 ? (m.armed ? 'rifleWalk' : 'walk') : m.armed ? 'rifleRun' : 'run', v = an.v(k);   // armed: a clerk's shotgun
     an.play(k, v ? G.clamp(speed / v, 0.6, 2.3) : 1); an.mixer.update(dt); return;
   }
   m.phase += dt * (2 + speed * 2.2);
@@ -248,6 +249,16 @@ A.ride = (p, c, dt) => {
   for (const n of posed) out[n] = bones[n].quaternion.clone();
 };
 
+// bend bones on top of whatever the animation left them at (crouching in cover); bones the clip doesn't move are put
+// back first, so the bend doesn't pile up frame after frame
+A.pose = (m, list) => {
+  const bones = m.rideBones || (m.rideBones = Object.fromEntries(m.torso.skeleton.bones.map(b => [b.name, b]))), base = m.poseBase || (m.poseBase = {}), out = m.poseOut || (m.poseOut = {});
+  for (const [n] of list) { const bn = bones[n]; if (!bn) continue; if (out[n] && bn.quaternion.equals(out[n])) bn.quaternion.copy(base[n]); base[n] = bn.quaternion.clone(); }
+  for (const [n, ax, a] of list) if (bones[n]) bones[n].rotateOnAxis(AX[ax], a);
+  for (const [n] of list) if (bones[n]) out[n] = bones[n].quaternion.clone();
+};
+A.CROUCH = [['thigh_l', 'x', -1.25], ['thigh_r', 'x', -1.25], ['calf_l', 'x', 1.9], ['calf_r', 'x', 1.9], ['spine_01', 'x', 0.35]];
+
 // ---------- player on foot ----------
 A.makePlayer = (x, z) => {
   const m = A.hero({});
@@ -334,8 +345,10 @@ const syncPerson = (p, dt, speed) => {
   const sea = p.sea, SY = W().SEA_Y;
   const want = p.swim ? SY - (speed > 0.4 ? 1.02 : 1.42) : sea && !sea.land ? (sea.isle ? sea.floor : Math.min(0, sea.floor)) : 0;
   p.baseY = p.baseY == null ? want : G.lerp(p.baseY, want, Math.min(1, dt * 5));
-  p.m.root.position.y = p.baseY + (p.down > 0 ? 0.25 : 0) + (p.jy || 0) - (p.land > 0 ? Math.sin(p.land / 0.16 * Math.PI) * 0.12 : 0);
+  p.crouchK = G.lerp(p.crouchK || 0, p.crouch && p.down <= 0 ? 1 : 0, Math.min(1, dt * 12));   // ducked in cover (js/combat.js)
+  p.m.root.position.y = p.baseY + (p.down > 0 ? 0.25 : 0) + (p.jy || 0) - (p.land > 0 ? Math.sin(p.land / 0.16 * Math.PI) * 0.12 : 0) - p.crouchK * 0.34;
   if (p.m.anim) A.heroAnim(p, p.down > 0 ? 0 : speed, dt); else A.animate(p.m, p.down > 0 ? 0 : speed, dt);
+  if (p.m.anim && (p.crouchK > 0.01 || p.m.poseOut)) A.pose(p.m, A.CROUCH.map(([n, ax, a]) => [n, ax, a * p.crouchK]));
 };
 
 // ---------- pedestrians ----------
@@ -392,6 +405,8 @@ A.updatePeds = (dt) => {
       const ls = G.game.unseen > 1.5 && G.game.lastSeen, tx = ls ? ls.x : pl.car ? pl.car.x : pl.x, tz = ls ? ls.z : pl.car ? pl.car.z : pl.z, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz) || 1;
       p.h = Math.atan2(dx, dz); speed = d > 1.1 ? (ls ? 3.2 : 5.4) : 0;   // lost you: they walk over to where you were
       p.vx = dx / d * speed; p.vz = dz / d * speed; p.x += p.vx * dt; p.z += p.vz * dt; W().collide(p, 0.35);
+    } else if (p.calling > 0) {   // a witness on the phone to the police: stands still, facing you
+      p.calling -= dt; p.h = Math.atan2(cx - p.x, cz - p.z); p.vx = p.vz = 0;
     } else if (p.flee > 0) {
       p.flee -= dt;
       let dx = p.x - p.fx, dz = p.z - p.fz; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
@@ -492,7 +507,7 @@ A.drivePolice = (c, dt) => {
   } else {
     if (!ai.node || G.d2(c.x, c.z, ai.node.i * CELL, ai.node.j * CELL) < 64) {
       const gm = G.game, ls = gm.unseen > 1.5 && gm.lastSeen;
-      if (ls && ai.node && G.d2(c.x, c.z, ls.x + (ai.sx || 0), ls.z + (ai.sz || 0)) < 30 * 30) { ai.sx = (Math.random() - 0.5) * 240; ai.sz = (Math.random() - 0.5) * 240; }   // nothing here: search the streets around
+      if (ls && ai.node && G.d2(c.x, c.z, ls.x + (ai.sx || 0), ls.z + (ai.sz || 0)) < 30 * 30) { const r = (gm.searchR || 120) * 1.6; ai.sx = (Math.random() - 0.5) * r; ai.sz = (Math.random() - 0.5) * r; }   // nothing here: search the streets in the search area
       if (!ls) ai.sx = ai.sz = 0;
       const cur = ai.node || W().nearestNode(c.x, c.z), goal = ls ? W().nearestNode(ls.x + (ai.sx || 0), ls.z + (ai.sz || 0)) : W().nearestNode(tx0, tz0);
       if (ai.node) {

@@ -56,6 +56,23 @@ body.cine>*:not(#view):not(#cine):not(script):not(style){visibility:hidden!impor
 #stop.mad{border-left-color:#ff3b3b}#stop.mad .who{color:#ff8a8a}#stop.mad.on .say{animation:shout .45s}
 @keyframes shout{0%,100%{transform:none}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
 #stop kbd{background:#3f7bff;color:#fff;border-radius:4px;padding:0 7px;font:800 13px Barlow,sans-serif}
+#wheel{position:fixed;inset:0;display:none;z-index:40;background:radial-gradient(circle,#05070b99 0,#05070bcc 60%);font-family:Barlow,sans-serif;color:#eef1f6;pointer-events:none}#wheel.on{display:block}
+#wheel .slot{position:absolute;transform:translate(-50%,-50%);width:130px;padding:10px 8px;border-radius:14px;background:#171a21e6;border:2px solid #2b2f38;text-align:center}
+#wheel .slot b{display:block;font-size:14px}#wheel .slot small{color:#8a93a6;font-size:11px}#wheel .slot i{position:absolute;top:4px;left:8px;font:700 11px Barlow,sans-serif;color:#8a93a6;font-style:normal}
+#wheel .slot.on{border-color:#ff6b3d;background:#2a1a14ee;transform:translate(-50%,-50%) scale(1.12)}#wheel .slot.on b{color:#ffb547}
+#wheel .name{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:900 22px Barlow,sans-serif;color:#ffb547;text-shadow:0 2px 8px #000}
+#wheel .how{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);font:700 13px Barlow,sans-serif;color:#c8cfdb}
+#chint{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);display:none;z-index:15;padding:6px 12px;border-radius:10px;background:#0f1115cc;color:#eef1f6;font:700 13px Barlow,sans-serif;pointer-events:none}
+#bolt{position:fixed;inset:0;background:#e8f0ff;opacity:0;pointer-events:none;z-index:4}
+#swap{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:45;transition:opacity .35s}#swap.on{opacity:1}
+#buzz{position:fixed;right:16px;top:212px;width:min(300px,70vw);background:#0f1115ee;border:1px solid #2b2f38;border-radius:14px;padding:10px 12px;color:#eef1f6;font-family:Barlow,sans-serif;z-index:20;transform:translateX(120%);transition:transform .35s;pointer-events:none}#buzz.on{transform:none}
+#buzz .app,#buzzfeed .app{font:900 14px Barlow,sans-serif;color:#ff6b3d;margin-bottom:6px}#buzz .app span,#buzzfeed .app span{font:700 11px Barlow,sans-serif;color:#8a93a6;margin-left:6px}
+#buzz .head,#buzzfeed .head{display:flex;gap:8px;align-items:center}#buzz .av,#buzzfeed .av{width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center;font:900 14px Barlow,sans-serif;color:#fff}
+#buzz b,#buzzfeed b{display:block;font-size:13px}#buzz small,#buzzfeed small{color:#8a93a6;font-size:11px}#buzz p,#buzzfeed p{margin:6px 0;font-size:14px;line-height:1.3}
+#buzz .stats,#buzzfeed .stats{display:flex;gap:14px;color:#8a93a6;font-size:12px}#buzz.hot .lk,#buzzfeed .hot .lk{color:#ff4d6d;font-weight:800}#buzz.hot .lk::after,#buzzfeed .hot .lk::after{content:"  \1F525 viral"}
+#buzzfeed{position:fixed;inset:0;display:none;place-items:center;z-index:58;background:#05070bcc;font-family:Barlow,sans-serif}#buzzfeed .phone{width:min(420px,94vw);height:min(640px,86vh);display:flex;flex-direction:column;background:#0f1115;border:2px solid #2b2f38;border-radius:26px;padding:14px;color:#eef1f6}
+#buzzfeed .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}#buzzfeed .top .app{font-size:19px;margin:0}#buzzX{font:700 13px Barlow,sans-serif;padding:6px 10px;border-radius:8px;box-shadow:none}
+#buzzlist{overflow:auto;display:grid;gap:8px;align-content:start}#buzzlist .bz{background:#171a21;border-radius:12px;padding:10px}#buzzlist .bz .app{display:none}#buzzlist .none{color:#8a93a6;text-align:center;padding:40px 10px}
 #scard{position:fixed;inset:0;display:none;place-items:center;z-index:60;background:#05070bcc;font-family:Barlow,sans-serif}#scard.on{display:grid}
 #scard .phone{width:min(400px,92vw);background:#0f1115;border:2px solid #2b2f38;border-radius:26px;padding:16px 14px 14px;color:#eef1f6;box-shadow:0 24px 70px #000d}
 #scard .app{display:flex;justify-content:space-between;align-items:center;font:900 19px Barlow,sans-serif;color:#ff6b3d;letter-spacing:.02em;margin:0 4px 10px}#scard .app span{font:700 12px Barlow,sans-serif;color:#8a93a6}
@@ -333,8 +350,13 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 <div id="pause"><div class="card">
   <h2 class="bung" style="font-size:40px;margin:0">Paused</h2>
   <button id="resume">Resume</button>
+  <button id="buzzbtn" class="ghost">BayBuzz feed <kbd class="kk">B</kbd></button>
   <button id="gfxbtn2" class="ghost">Graphics: Auto</button>
 </div></div>
+<div id="wheel"><div class="ring"></div><div class="name"></div><div class="how"><span class="kk">Point with the mouse or press a number · let go of Tab to pick</span><span class="kp">Point with a stick · let go of L1 to pick</span></div></div><div id="chint"></div>
+<div id="swap"></div><div id="bolt"></div>
+<div id="buzz"><div class="app">BayBuzz <span>Trending</span></div><div class="head"><div class="av">K</div><div><b></b><small></small></div></div><p></p><div class="stats"><span class="lk"></span><span class="rp"></span></div></div>
+<div id="buzzfeed"><div class="phone"><div class="top"><div class="app">BayBuzz <span>Trending in Palmera Bay</span></div><button id="buzzX">Close <span class="kk">(B)</span><span class="kp">(&#9675;)</span></button></div><div id="buzzlist"></div></div></div>
 
 <div id="title">
   <div class="tl">
@@ -361,7 +383,13 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
       <kbd>Space</kbd><span>Jump on foot (even with a gun out) · handbrake drift in a car</span>
       <kbd>Q</kbd><span>Draw or holster your gun</span>
       <kbd>1-9, 0 / X</kbd><span>Pick a gun / next gun</span>
-      <kbd>Hold click</kbd><span>Fire on foot (on a touchscreen: the Drift button)</span>
+      <kbd>Hold click</kbd><span>Fire on foot (on a touchscreen: the Drift button) · no gun out: punch</span>
+      <kbd>Right mouse</kbd><span>Hold to lock on to the nearest target</span>
+      <kbd>Hold Tab</kbd><span>Weapon wheel (time slows) · tap: next gun</span>
+      <kbd>V</kbd><span>Punch</span>
+      <kbd>C</kbd><span>Take cover against a wall · again to leave</span>
+      <kbd>T</kbd><span>Switch to your partner Vee (and back)</span>
+      <kbd>B</kbd><span>BayBuzz, the city's social feed</span>
       <kbd>H</kbd><span>Horn</span>
       <kbd>R</kbd><span>Change radio station</span>
       <kbd>M</kbd><span>City map</span>
@@ -373,16 +401,18 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
       <kbd>Left stick</kbd><span>Move and steer</span>
       <kbd>Right stick</kbd><span>Look around</span>
       <kbd>R2</kbd><span>Gas in a car · fire with a gun out · sprint on foot</span>
-      <kbd>L2</kbd><span>Brake and reverse</span>
+      <kbd>L2</kbd><span>Brake and reverse · lock on with a gun out</span>
       <kbd>&#10005; Cross</kbd><span>Jump · handbrake in a car · pick in menus</span>
       <kbd>&#9633; Square</kbd><span>Sprint · nitro in a car</span>
       <kbd>&#9651; Triangle</kbd><span>Get in or out · hold: shop, rob</span>
-      <kbd>R1</kbd><span>Handbrake</span>
+      <kbd>R1</kbd><span>Handbrake · punch on foot</span>
+      <kbd>R3</kbd><span>Take cover</span>
       <kbd>&#9675; Circle</kbd><span>Draw or holster your gun · back in menus</span>
-      <kbd>L1</kbd><span>Next gun</span>
+      <kbd>L1</kbd><span>Tap: next gun · hold: weapon wheel</span>
       <kbd>L3</kbd><span>Horn</span>
       <kbd>D-pad &#8593; / &#8595;</kbd><span>Accept / decline job texts · move in menus</span>
       <kbd>D-pad &#8594;</kbd><span>Change radio station</span>
+      <kbd>D-pad &#8592;</kbd><span>Switch to Vee</span>
       <kbd>Create / touchpad</kbd><span>City map</span>
       <kbd>Options</kbd><span>Pause</span>
     </div>
@@ -398,26 +428,34 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/core.js?v=57"></script>
-<script src="js/citykit.js?v=57"></script><script src="js/wharf.js?v=57"></script><script src="js/plane.js?v=57"></script>
-<script src="js/palm.js?v=57"></script>
-<script src="js/world.js?v=57"></script>
-<script src="js/airport.js?v=57"></script>
-<script src="js/vehicles.js?v=57"></script>
-<script src="js/actors.js?v=57"></script>
-<script src="js/motorbikes.js?v=57"></script>
-<script src="js/racecar.js?v=57"></script><script src="js/bus.js?v=57"></script><script src="js/rusty.js?v=57"></script><script src="js/policecar.js?v=57"></script><script src="js/hero.js?v=57"></script><script src="js/heroanims.js?v=57"></script><script src="js/sharks.js?v=57"></script>
-<script src="js/time.js?v=57"></script>
-<script src="js/crime.js?v=57"></script>
-<script src="js/shops.js?v=57"></script>
-<script src="js/gps.js?v=57"></script><script src="js/arcade.js?v=57"></script>
-<script src="js/palace.js?v=57"></script><script src="js/boutique.js?v=57"></script><script src="js/barmodel.js?v=57"></script><script src="js/bar.js?v=57"></script><script src="js/showroom.js?v=57"></script><script src="js/bank.js?v=57"></script><script src="js/bren.js?v=57"></script><script src="js/weapons.js?v=57"></script>
-<script src="js/sea.js?v=57"></script>
-<script src="js/beach.js?v=57"></script><script src="js/isle.js?v=57"></script>
-<script src="js/body.js?v=57"></script>
-<script src="js/game.js?v=57"></script>
-<script src="js/flight.js?v=57"></script>
-<script src="js/campaign.js?v=57"></script>
-<script src="js/pad.js?v=57"></script>
+<script src="js/core.js?v=58"></script>
+<script src="js/citykit.js?v=58"></script><script src="js/wharf.js?v=58"></script><script src="js/plane.js?v=58"></script>
+<script src="js/palm.js?v=58"></script>
+<script src="js/world.js?v=58"></script>
+<script src="js/airport.js?v=58"></script>
+<script src="js/vehicles.js?v=58"></script>
+<script src="js/actors.js?v=58"></script>
+<script src="js/motorbikes.js?v=58"></script>
+<script src="js/racecar.js?v=58"></script><script src="js/bus.js?v=58"></script><script src="js/rusty.js?v=58"></script><script src="js/policecar.js?v=58"></script><script src="js/hero.js?v=58"></script><script src="js/heroanims.js?v=58"></script><script src="js/sharks.js?v=58"></script>
+<script src="js/time.js?v=58"></script>
+<script src="js/crime.js?v=58"></script>
+<script src="js/shops.js?v=58"></script>
+<script src="js/gps.js?v=58"></script><script src="js/arcade.js?v=58"></script>
+<script src="js/palace.js?v=58"></script><script src="js/boutique.js?v=58"></script><script src="js/barmodel.js?v=58"></script><script src="js/bar.js?v=58"></script><script src="js/showroom.js?v=58"></script><script src="js/bank.js?v=58"></script><script src="js/bren.js?v=58"></script><script src="js/weapons.js?v=58"></script>
+<script src="js/sea.js?v=58"></script>
+<script src="js/beach.js?v=58"></script><script src="js/isle.js?v=58"></script>
+<script src="js/body.js?v=58"></script>
+<script src="js/game.js?v=58"></script>
+<script src="js/flight.js?v=58"></script>
+<script src="js/campaign.js?v=58"></script>
+<script src="js/feed.js?v=58"></script>
+<script src="js/heist.js?v=58"></script>
+<script src="js/partner.js?v=58"></script>
+<script src="js/weather.js?v=58"></script>
+<script src="js/life.js?v=58"></script>
+<script src="js/combat.js?v=58"></script>
+<script src="js/custom.js?v=58"></script>
+<script src="js/holdup.js?v=58"></script>
+<script src="js/pad.js?v=58"></script>
 </body>
 </html>

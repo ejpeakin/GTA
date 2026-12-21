@@ -28,8 +28,9 @@ V.trafficMix = ['bus', 'roadster', 'compact', 'compact', 'sedan', 'sedan', 'seda
 
 const matCache = {};
 V.mat = (hex, o = {}) => { const k = hex + JSON.stringify(o); return matCache[k] || (matCache[k] = new THREE.MeshLambertMaterial({ color: hex, ...o })); };
-const glass = new THREE.MeshPhongMaterial({ color: 0x1d2b36, shininess: 90, specular: 0x9fc6e0 });
-const tyre = V.mat('#1b1b1d'), rimM = V.mat('#c9cdd2'), dark = V.mat('#26292d');
+const glass = V.glass = new THREE.MeshPhongMaterial({ color: 0x1d2b36, shininess: 90, specular: 0x9fc6e0 });
+V.rimM = null;   // set below: the stock rims (js/custom.js swaps them)
+const tyre = V.mat('#1b1b1d'), rimM = V.mat('#c9cdd2'), dark = V.mat('#26292d'); V.rimM = rimM; V.dark = dark;
 const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.28, 12); wheelGeo.rotateZ(Math.PI / 2);
 const rimGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.3, 8); rimGeo.rotateZ(Math.PI / 2);
 V.hl = V.mat('#fff9e0', { emissive: 0xfff3c4, emissiveIntensity: 0.6 });
@@ -324,7 +325,7 @@ V.model = (type, color) => {
   const base = box(Wd, bh, L, bodyM, 0, low + bh / 2, 0, body);
   base.receiveShadow = true;
   // bumpers
-  box(Wd * 0.96, 0.18, 0.12, dark, 0, low + 0.12, L / 2 + 0.04, body); box(Wd * 0.96, 0.18, 0.12, dark, 0, low + 0.12, -L / 2 - 0.04, body);
+  const bumpF = box(Wd * 0.96, 0.18, 0.12, dark, 0, low + 0.12, L / 2 + 0.04, body), bumpB = box(Wd * 0.96, 0.18, 0.12, dark, 0, low + 0.12, -L / 2 - 0.04, body);
   let cabTop = low + bh;
   if (boxy) {
     box(Wd * 0.92, 0.5, 0.06, glass, 0, low + bh - 0.35, L / 2 + 0.01, body);
@@ -339,7 +340,7 @@ V.model = (type, color) => {
   // lights
   const hl = V.hl, tl = V.tl;
   for (const s of [-1, 1]) { box(0.38, 0.14, 0.06, hl, s * (Wd / 2 - 0.3), low + bh - 0.16, L / 2 + 0.01, body); box(0.34, 0.12, 0.06, tl, s * (Wd / 2 - 0.28), low + bh - 0.16, -L / 2 - 0.01, body); }
-  const extra = {};
+  const extra = { bumpF, bumpB };
   if (type === 'armored') { box(Wd + 0.02, 0.25, L * 0.9, V.mat('#d4a017'), 0, low + bh * 0.55, 0, body); box(1.2, 0.5, 0.06, V.mat('#d4a017'), 0, low + bh * 0.6, -L / 2 - 0.02, body); }
   const beam = new THREE.Mesh(V.beamGeo, V.beamMat); beam.position.set(0, 0.06, L / 2 + 5.2); root.add(beam);
   if (type === 'taxi') { box(0.7, 0.22, 0.35, V.mat('#ffffff', { emissive: 0xffe9a8, emissiveIntensity: 0.4 }), 0, cabTop + 0.1, -0.3, body); box(Wd + 0.02, 0.12, L * 0.6, V.mat('#222222'), 0, low + bh * 0.55, 0, body); }
@@ -387,7 +388,8 @@ V.drive = (c, inp, dt) => {
   else vf -= vf * 0.5 * dt;
   vf -= vf * Math.abs(vf) * 0.0012 * dt * 10;
   if (inp.hb) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 6 * dt);
-  const grip = inp.hb ? 1.4 : d.grip * (c.health < 15 ? 0.7 : 1) * (1 + 0.15 * (up.grip || 0));
+  const wg = G.weather ? (c === G.player.car ? G.weather.grip : 1 - (1 - G.weather.grip) * 0.4) : 1;   // wet roads (js/weather.js)
+  const grip = inp.hb ? 1.4 : d.grip * (c.health < 15 ? 0.7 : 1) * (1 + 0.15 * (up.grip || 0)) * wg;
   vr -= vr * Math.min(1, grip * dt);
   c.steer = G.lerp(c.steer, inp.s, Math.min(1, dt * 8));
   const sp = Math.abs(vf), turn = d.turn * c.steer * Math.min(1, sp / 5) * (1 - Math.min(0.45, sp / top * 0.45)) * (inp.hb ? 1.35 : 1);
@@ -514,6 +516,7 @@ V.crumple = (c, dx, dz, imp) => {
   b.scale.x = 1 - 0.07 * Math.abs(D.s); b.scale.y = 1 - 0.05 * Math.max(D.f, D.b, Math.abs(D.s));
   b.position.z = (D.b - D.f) * 0.08 * L / 2;
   b.rotation.y = D.s * 0.06 + (D.f - D.b) * 0.02;
+  if (V.dented) V.dented(c, k);   // broken glass, lights and bumpers (js/custom.js)
 };
 V.wreck = c => {
   c.dead = true; c.burn = 0; c.health = 0;

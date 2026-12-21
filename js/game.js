@@ -625,6 +625,52 @@ game.crime = (kind) => {
   else if (kind === 'bump') { if (!game.heat) toast('You crashed into a police car!'); setHeat(Math.max(game.heat, 1)); }
   else if (kind === 'speed') { setHeat(Math.max(game.heat, 1)); toast('A patrol car clocked you speeding'); }
   else if (kind === 'dui') { setHeat(Math.max(game.heat, 1)); toast('A patrol car saw you weaving all over the road'); }
+  else if (kind === 'shots') { if (game.heat < 1) setHeat(1); }
+};
+// ---------- witnesses ----------
+// while you're not wanted, running someone down, gunfire and explosions only bring the police if somebody sees it.
+// A patrol car in sight reports it at once. A passer-by who saw it stops, pulls out a phone and calls it in a few
+// seconds later (a red phone over their head); if they're knocked down first the call never goes through.
+// Nobody around, nobody calls.
+const WITNESSED = { ped: 1, boom: 1, shots: 1 }, CALL_T = 4.5;
+const crimeNow = game.crime;
+game.reports = [];
+const callTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = '#e63946'; x.beginPath(); x.arc(32, 32, 28, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 4; x.stroke();
+  x.fillStyle = '#fff'; x.fillRect(24, 14, 16, 34); x.fillStyle = '#e63946'; x.fillRect(27, 18, 10, 22); x.fillStyle = '#fff'; x.fillRect(30, 43, 4, 3);
+  return new THREE.CanvasTexture(c);
+})();
+const witness = (x, z, victim) => {
+  for (const c of V.list) if (isPolice(c) && !c.dead && G.d2(c.x, c.z, x, z) < 85 * 85 && W.clearLine(c.x, c.z, x, z)) return { cop: c };
+  let best = null, bd = 48 * 48;
+  for (const q of A.peds) {
+    if (q.cop || q === victim || q.down > 0 || q.held || q.calling > 0) continue;
+    const d = G.d2(q.x, q.z, x, z); if (d < bd && W.clearLine(q.x, q.z, x, z)) { bd = d; best = q; }
+  }
+  return best ? { ped: best } : null;
+};
+game.crime = (kind, victim) => {
+  if (game.heat > 0 || !WITNESSED[kind] || game.over > 0) return crimeNow(kind, victim);
+  const p = G.player, x = p.car ? p.car.x : p.x, z = p.car ? p.car.z : p.z;
+  const open = game.reports.find(r => G.d2(r.ped.x, r.ped.z, x, z) < 70 * 70);
+  if (open) { open.kinds.push(kind); return; }   // they're already on the phone: it all goes in the same call
+  const w = witness(x, z, victim);
+  if (!w) { if (!(game.noWitT > G.time)) { game.noWitT = G.time + 20; toast('Nobody saw that'); } return; }
+  if (w.cop) return crimeNow(kind, victim);
+  const q = w.ped, icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: callTex, depthTest: false })); icon.scale.set(0.8, 0.8, 1); icon.renderOrder = 5; scene.add(icon);
+  q.calling = CALL_T; q.flee = 0;
+  game.reports.push({ ped: q, t: CALL_T, kinds: [kind], icon });
+  toast('A witness is calling the police!'); G.audio.sfx('heat');
+};
+const dropReport = r => { scene.remove(r.icon); r.icon.material.dispose(); r.ped.calling = 0; game.reports.splice(game.reports.indexOf(r), 1); };
+const updateReports = (dt) => {
+  for (const r of game.reports.slice()) {
+    const q = r.ped;
+    if (!A.peds.includes(q) || q.down > 0 || game.over > 0) { dropReport(r); if (game.over <= 0) toast('The call never went through'); continue; }
+    r.t -= dt; q.calling = Math.max(0.1, r.t); r.icon.position.set(q.x, 2.45 + Math.sin(G.time * 6) * 0.06, q.z);
+    if (r.t <= 0) { dropReport(r); for (const k of r.kinds) crimeNow(k); if (!game.heat) setHeat(1); toast('A witness called the police'); }
+  }
 };
 // cause (and o) say what hurt you, so the body can pick an injury: 'car', 'bail', 'blast', 'bite', 'crash'
 game.hurt = (dmg, cause, o) => {
@@ -718,7 +764,7 @@ const manageCars = () => {
   }
 };
 // a police car the AI drives, on patrol in traffic or in a chase
-const isPolice = c => c.type === 'police' && !!c.ai && c.driver !== 'player' && !c.story;
+const isPolice = c => c.type === 'police' && !!c.ai && c.driver !== 'player' && !c.story && !c.ai.custom;   // custom: a street-event cruiser (js/life.js)
 const managePolice = (dt) => {
   const p = G.player, px = p.car ? p.car.x : p.x, pz = p.car ? p.car.z : p.z;
   // while you're wanted, every police car nearby switches its lights on and joins the chase
@@ -731,7 +777,7 @@ const managePolice = (dt) => {
     const c = V.spawn('police', s.x, s.z, Math.atan2(px - s.x, pz - s.z), { npc: true }); c.ai = { cop: true }; c.siren = true;
   }
   // hiding: inside a building they only spot you up close; keeping still out of sight wears them down faster
-  const hidden = !p.car && [G.palace, G.boutique, G.showroom, G.bar, G.bank].some(r => r.inside(px, pz));
+  const hidden = !p.car && ([G.palace, G.boutique, G.showroom, G.bar, G.bank].some(r => r.inside(px, pz)) || (G.combat && G.combat.ducked()));   // indoors, or ducked in cover
   let seen = false, seenCuff = false, nearest = 1e9;
   for (const c of cops) {
     const d = Math.hypot(c.x - px, c.z - pz); nearest = Math.min(nearest, d);
@@ -746,11 +792,14 @@ const managePolice = (dt) => {
   }
   if (game.heat) {
     const still = (p.car ? V.speed(p.car) : Math.hypot(p.vx || 0, p.vz || 0)) < 1;
-    if (seen || game.dispatchT > 0) { game.unseen = 0; game.lastSeen = { x: px, z: pz }; } else game.unseen += dt * (hidden ? 2.5 : still ? 1.6 : 1);
+    // out of sight they search a circle round where they last saw you (bigger with more stars): slip out of it and they lose you fast
+    game.searchR = 60 + game.heat * 20;
+    const ls = game.lastSeen, outside = ls && Math.hypot(px - ls.x, pz - ls.z) > game.searchR;
+    if (seen || game.dispatchT > 0) { game.unseen = 0; game.lastSeen = { x: px, z: pz }; } else game.unseen += dt * (hidden ? 2.5 : still ? 1.6 : 1) * (outside ? 1.7 : 0.8);
     $('heat').classList.toggle('blink', game.unseen > 1);
     const loseAt = 8 + game.heat * 3, lb = $('lose');
     lb.style.display = game.unseen > 1 ? 'block' : 'none';
-    if (game.unseen > 1) { lb.firstChild.textContent = hidden ? 'Hiding · they can\'t see you' : still ? 'Lying low · out of sight' : 'Out of sight · keep hidden'; lb.lastChild.firstChild.style.width = Math.min(100, game.unseen / loseAt * 100) + '%'; }
+    if (game.unseen > 1) { lb.firstChild.textContent = outside ? 'Out of the search area · stay hidden' : hidden ? 'Hiding · they can\'t see you' : still ? 'Lying low · out of sight' : 'Out of sight · leave the search area'; lb.lastChild.firstChild.style.width = Math.min(100, game.unseen / loseAt * 100) + '%'; }
     if (game.unseen > loseAt) { setHeat(0); toast('You lost them'); if (G.audio.on) G.audio.tone(660, 0.3, 'triangle', 0.1); }
     // arrest checks (not in a plane)
     const car = p.car;
@@ -784,7 +833,7 @@ const CHARGES = {
   ped: ['Assault', 1], cop: ['Assaulting a police officer', 3], steal: ['Grand theft auto', 2], copcar: ['Theft of a police vehicle', 4],
   boom: ['Arson and criminal damage', 3], store: ['Armed robbery of a store', 3], bank: ['Bank robbery', 8], truck: ['Robbing an armored truck', 6],
   plane: ['Theft of a military aircraft', 10], heli: ['Destroying a police helicopter', 8],
-  speed: ['Reckless driving', 1], dui: ['Driving under the influence', 2], bump: ['Careless driving: hitting a police vehicle', 1], evade: ['Failure to stop for police', 2], bribe: ['Attempted bribery of a police officer', 2],
+  shots: ['Discharging a firearm in public', 1], speed: ['Reckless driving', 1], dui: ['Driving under the influence', 2], bump: ['Careless driving: hitting a police vehicle', 1], evade: ['Failure to stop for police', 2], bribe: ['Attempted bribery of a police officer', 2],
 };
 const sentence = () => {
   const r = game.rap || {}, lines = [];
@@ -931,7 +980,8 @@ const respawn = () => {
 };
 
 // ---------- save ----------
-const saveData = () => ({ ...G.body.save(), priors: game.priors || 0, story: game.story || 0, secret: game.secret || 0, money: game.money, jobsDone: game.jobsDone, xp: game.xp, up: game.up, owned: game.owned, outfits: game.outfits, outfit: game.outfit, personal: game.personal, done: game.done, arcade: game.arcade, ...G.weapon.save(), hour: G.tod.hour, day: G.tod.day });
+G.saveHooks = [];   // other modules' save data: [{ save: () => ({...}), load: d => {} }]
+const saveData = () => ({ ...G.saveHooks.reduce((o, h) => Object.assign(o, h.save()), {}), ...G.body.save(), priors: game.priors || 0, story: game.story || 0, secret: game.secret || 0, money: game.money, jobsDone: game.jobsDone, xp: game.xp, up: game.up, owned: game.owned, outfits: game.outfits, outfit: game.outfit, personal: game.personal, done: game.done, arcade: game.arcade, ...G.weapon.save(), hour: G.tod.hour, day: G.tod.day });
 const save = () => { try { localStorage.setItem('sunset-hustle', JSON.stringify(saveData())); } catch (e) {} };
 const load = (data) => {
   let d = data && data.money != null ? data : null;
@@ -939,7 +989,7 @@ const load = (data) => {
   if (d) {
     game.money = d.money || 0; game.jobsDone = d.jobsDone || 0; game.xp = d.xp || 0;
     for (const k of ['up', 'owned', 'outfits', 'personal', 'done', 'arcade']) if (d[k]) game[k] = d[k];
-    G.weapon.load(d); G.body.load(d);
+    G.weapon.load(d); G.body.load(d); for (const h of G.saveHooks) h.load(d);
     game.outfit = d.outfit || 0; game.story = d.story || 0; game.secret = d.secret || 0; game.priors = d.priors || 0; if (d.hour != null) { G.tod.hour = d.hour; G.tod.day = d.day || 1; G.tod.apply(true); }
   }
   A.dress(G.player.m, G.shops.OUTFITS[game.outfit] || G.shops.OUTFITS[0]);
@@ -1037,7 +1087,7 @@ const drawMap = (g, S, scale, rotate) => {
   for (const pk of pickups) if (pk.kind === 'cash' && pk.m.visible) dot(pk.x, pk.z, '#3ccf6e', 3);
   for (const m of markers) if (m.g.visible) dot(m.x, m.z, '#' + m.color.toString(16).padStart(6, '0'), 7);
   for (const k of ['police', 'hospital', 'paint', 'garage', 'court']) { const s = W.specials[k]; if (s) dot(s.x, s.z, { police: '#2a6bff', hospital: '#ff4d6d', paint: '#ffcf6e', garage: '#9fd4c6', court: '#c9a227' }[k], 5); }
-  const ICON = { bank: ['#e9c46a', 'B'], store: ['#e63946', 'S'], clothes: ['#ff5d8f', 'C'], cars: ['#ff7a00', 'V'], mods: ['#1d7a6b', 'D'], food: ['#2a9d8f', 'T'], home: ['#118ab2', 'H'], biz: ['#4cc9f0', 'W'], guns: ['#55606b', 'G'], arcade: ['#7b2ff7', 'A'], bar: ['#a01848', 'L'] };
+  const ICON = { vendor: ['#ff9f1c', '🌭'], partner: ['#c77dff', '⇄'], heist: ['#ffb000', '$'], gas: ['#f4a261', 'F'], bank: ['#e9c46a', 'B'], store: ['#e63946', 'S'], clothes: ['#ff5d8f', 'C'], cars: ['#ff7a00', 'V'], mods: ['#1d7a6b', 'D'], food: ['#2a9d8f', 'T'], home: ['#118ab2', 'H'], biz: ['#4cc9f0', 'W'], guns: ['#55606b', 'G'], arcade: ['#7b2ff7', 'A'], bar: ['#a01848', 'L'] };
   g.font = `bold ${10 / scale}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const pl of W.places) { if (pl.noMap) continue; const [c, l] = ICON[pl.type], x = (pl.x - T.ox) * T.sc, y = (pl.z - T.oz) * T.sc; dot(pl.x, pl.z, c, 7);
     g.save(); g.translate(x, y); if (rotate) g.rotate(-((p.car ? p.car.h : p.h) - Math.PI)); g.fillStyle = '#fff'; g.fillText(l, 0, 0.5 / scale);
@@ -1045,6 +1095,7 @@ const drawMap = (g, S, scale, rotate) => {
     g.restore(); }
   if (G.crime.truck) { const c = G.crime.truck; dot(c.x, c.z, '#ffd23f', 6); }
   if (G.shops.mine && V.list.includes(G.shops.mine)) dot(G.shops.mine.x, G.shops.mine.z, '#7fd1ff', 4.5);
+  if (game.heat && game.unseen > 1 && game.lastSeen) { const ls = game.lastSeen; g.fillStyle = '#ff2a2a2e'; g.strokeStyle = Math.sin(G.time * 6) > 0 ? '#ff4a4acc' : '#4a7affcc'; g.lineWidth = 2.5 / scale; g.beginPath(); g.arc((ls.x - T.ox) * T.sc, (ls.z - T.oz) * T.sc, game.searchR * T.sc, 0, 7); g.fill(); g.stroke(); }   // the search area
   for (const c of V.list) if (c.ai && c.ai.cop) dot(c.x, c.z, Math.sin(G.time * 10) > 0 ? '#ff2a2a' : '#2a6bff', 4.5);
   for (const c of V.list) if (c.ai && c.ai.racer) dot(c.x, c.z, '#ff5d8f', 4.5);
   if (G.flight && G.flight.heli) dot(G.flight.heli.x, G.flight.heli.z, Math.sin(G.time * 10) > 0 ? '#2a6bff' : '#ff2a2a', 6);
@@ -1073,7 +1124,7 @@ const drawBig = () => {
   for (const pk of pickups) if (pk.kind === 'cash' && pk.m.visible) dot(pk.x, pk.z, '#3ccf6e', 4);
   for (const m of markers) if (m.g.visible) dot(m.x, m.z, '#' + m.color.toString(16).padStart(6, '0'), 8);
   const SPEC = { police: ['#2a6bff', 'Police station'], hospital: ['#ff4d6d', 'Hospital'], paint: ['#ffcf6e', 'Quick Coat Paint'], garage: ['#9fd4c6', ''], court: ['#c9a227', 'Courthouse'] };
-  const ICON = { bank: ['#e9c46a', 'B'], store: ['#e63946', 'S'], clothes: ['#ff5d8f', 'C'], cars: ['#ff7a00', 'V'], mods: ['#1d7a6b', 'D'], food: ['#2a9d8f', 'T'], home: ['#118ab2', 'H'], biz: ['#4cc9f0', 'W'], guns: ['#55606b', 'G'], arcade: ['#7b2ff7', 'A'], bar: ['#a01848', 'L'] };
+  const ICON = { vendor: ['#ff9f1c', '🌭'], partner: ['#c77dff', '⇄'], heist: ['#ffb000', '$'], gas: ['#f4a261', 'F'], bank: ['#e9c46a', 'B'], store: ['#e63946', 'S'], clothes: ['#ff5d8f', 'C'], cars: ['#ff7a00', 'V'], mods: ['#1d7a6b', 'D'], food: ['#2a9d8f', 'T'], home: ['#118ab2', 'H'], biz: ['#4cc9f0', 'W'], guns: ['#55606b', 'G'], arcade: ['#7b2ff7', 'A'], bar: ['#a01848', 'L'] };
   const pins = [];
   for (const [kk, [c, name]] of Object.entries(SPEC)) { const sp = W.specials[kk]; if (sp) pins.push({ x: sp.x, z: sp.z, c, l: '+', name }); }
   for (const pl of W.places) if (!pl.noMap) { const [c, l] = ICON[pl.type]; pins.push({ x: pl.x, z: pl.z, c, l, name: pl.name }); }
@@ -1096,6 +1147,7 @@ const drawBig = () => {
   if (G.gps.way) { const [x, y] = P(G.gps.way.x, G.gps.way.z); g.fillStyle = '#b46bff'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 10, 0, 7); g.fill(); g.stroke(); }
   if (G.crime.truck) { const c = G.crime.truck; dot(c.x, c.z, '#ffd23f', 7); }
   if (G.shops.mine && V.list.includes(G.shops.mine)) dot(G.shops.mine.x, G.shops.mine.z, '#7fd1ff', 6);
+  if (game.heat && game.unseen > 1 && game.lastSeen) { const [sx, sy] = P(game.lastSeen.x, game.lastSeen.z); g.fillStyle = '#ff2a2a2e'; g.strokeStyle = '#ff4a4acc'; g.lineWidth = 3; g.beginPath(); g.arc(sx, sy, game.searchR * k, 0, 7); g.fill(); g.stroke(); }
   for (const c of V.list) if (c.ai && c.ai.cop) dot(c.x, c.z, Math.sin(G.time * 10) > 0 ? '#ff2a2a' : '#2a6bff', 6);
   if (G.flight && G.flight.heli) dot(G.flight.heli.x, G.flight.heli.z, Math.sin(G.time * 10) > 0 ? '#2a6bff' : '#ff2a2a', 8);
   // you: a white arrow in a soft halo
@@ -1133,6 +1185,7 @@ const step = (dt) => {
   G.tod.update(dt); if ((fpsN & 3) === 0) G.tod.apply();
   // input actions
   if (G.hit('KeyM')) { const on = $('bigmap').style.display !== 'grid'; $('bigmap').style.display = on ? 'grid' : 'none'; if (on && document.pointerLockElement) document.exitPointerLock(); }
+  if (G.hit('KeyT') && G.partner) G.partner.swap();   // switch character (js/partner.js)
   if (G.hit('KeyR')) { G.radio.set((G.radio.idx + 1) % G.radio.stations.length); showRadio(); }
   if (G.hit('KeyH') && p.car) { G.audio.sfx('horn'); A.scare(p.car.x, p.car.z, 14); for (const c of V.list) if (c.ai && !c.ai.cop && G.d2(c.x, c.z, p.car.x, p.car.z) < 400) c.ai.panic = 1.5; }
   if (game.over > 0) { game.over -= dt; if (game.over <= 0) respawn(); }
@@ -1182,11 +1235,11 @@ const step = (dt) => {
     }
     if (c.slip > 5 && V.speed(c) > 8 && !c.d.boat && Math.random() < dt * 8) { G.audio.sfx('skid', Math.min(1, c.slip / 10)); V.fx.puff(c.x, 0.3, c.z, 0xdddddd, 0, 1, 0.6); }
     G.audio.engine(G.clamp(Math.abs(c.vf) / c.d.top, 0, 1) * 1.1 + (inp.f ? 0.1 : 0), Math.abs(inp.f), true);
-    G.weapon.update(dt);
+    if (G.combat) G.combat.step(dt); G.weapon.update(dt);
   } else {
     G.audio.engine(0, 0, false);
     if (G.palace.busy) { if (p.m.anim) A.heroAnim(p, 0, dt); /* at the punch machine: Power Punch moves the player */ }
-    else { if (game.over <= 0) A.updatePlayerFoot(p, dt); G.weapon.update(dt); }
+    else { if (game.over <= 0) A.updatePlayerFoot(p, dt); if (G.combat) G.combat.step(dt); G.weapon.update(dt); }
     const ctl = G.ctrl(), running = ctl.sprint && (ctl.f || ctl.s) && !game.tired;
     game.stamina = G.clamp(game.stamina + (running ? (p.swim ? -10 : -22) : 15 * G.body.staminaMul()) * dt, 0, 100);   // a fast crawl lasts longer than a sprint
     if (game.stamina <= 0) game.tired = true; if (game.tired && game.stamina > 35) game.tired = false;
@@ -1204,7 +1257,7 @@ const step = (dt) => {
     if (c === p.car) continue;
     if (c.dead || !c.ai) { V.drive(c, { f: 0, s: 0, hb: true }, dt); continue; }
     const ca = G.story && G.story.cineAt; if (ca && !c.ai.cop && G.d2(c.x, c.z, ca.x, ca.z) < 55 * 55) { V.drive(c, { f: 0, s: 0, hb: true }, dt); continue; }   // traffic waits while the finale plays
-    if (c.ai.cop) A.drivePolice(c, dt); else if (c.ai.racer) driveRacer(c, dt); else A.driveTraffic(c, dt);
+    if (c.ai.custom) c.ai.custom(c, dt); else if (c.ai.cop) A.drivePolice(c, dt); else if (c.ai.racer) driveRacer(c, dt); else A.driveTraffic(c, dt);
   }
   // collisions
   // off the bike: a hard enough knock sends you flying over the bars
@@ -1288,7 +1341,7 @@ const step = (dt) => {
   const ps = W.specials.paint;
   if (p.car && G.d2(p.car.x, p.car.z, ps.x, ps.z) < 30) {
     if (game.heat > 0) {
-      if (game.money >= 100) { addMoney(-100); setHeat(0); for (const c of V.list.filter(c => c.ai && c.ai.cop)) { c.siren = false; c.ai = A.trafficFromCar(c); } const col = G.pick(['#ff3b30', '#00b3a4', '#ffcc00', '#2a5db0', '#f2f2f2', '#8338ec']); p.car.m.bodyM.color.set(col); p.car.health = 100; big('Fresh coat', 'Heat cleared · -$100'); G.audio.sfx('job'); }
+      if (game.money >= 100) { addMoney(-100); setHeat(0); for (const c of V.list.filter(c => c.ai && c.ai.cop)) { c.siren = false; c.ai = A.trafficFromCar(c); } const col = G.pick(['#ff3b30', '#00b3a4', '#ffcc00', '#2a5db0', '#f2f2f2', '#8338ec']); if (G.custom) { G.custom.apply(p.car, { paint: Math.floor(Math.random() * G.custom.PAINT.length) }); V.fix(p.car); } else p.car.m.bodyM.color.set(col); p.car.health = 100; big('Fresh coat', 'Heat cleared · -$100'); G.audio.sfx('job'); }
       else hint = 'Paint job costs $100';
     } else hint = 'Quick Coat Paint: come back when the cops are on you';
   }
@@ -1305,7 +1358,7 @@ const step = (dt) => {
   updateJob(dt);
   { const sh = G.story ? G.story.tick() : ''; if (sh && !hint) { $('hint').innerHTML = sh; $('hint').style.display = 'block'; } }
   if (!game.job && !game.race) $('obj').style.display = 'none';
-  managePolice(dt);
+  managePolice(dt); updateReports(dt);
   G.flight.update(dt);
   if ((fpsN & 15) === 0) manageCars();
   updateCamera(dt);
@@ -1319,7 +1372,7 @@ const step = (dt) => {
   $('st').firstChild.style.width = game.stamina + '%'; $('st').classList.toggle('tired', !!game.tired);
   $('carl').style.display = p.car ? '' : 'none'; if (p.car) $('cb').firstChild.style.width = p.car.health + '%';
   $('nol').style.display = p.car && game.up.nitro ? '' : 'none'; $('nb').firstChild.style.width = game.nitro * 100 + '%';
-  if ((fpsN & 7) === 0) { $('clock').textContent = `${G.tod.clock()} · Day ${G.tod.day}`; $('loot').style.display = G.crime.loot ? '' : 'none'; $('loot').textContent = `Loot ${G.fmt(G.crime.loot)}: stash it at Dex's Garage`; }
+  if ((fpsN & 7) === 0) { $('clock').textContent = `${G.weather ? G.weather.icon() + ' ' : ''}${G.tod.clock()} · Day ${G.tod.day}`; $('loot').style.display = G.crime.loot ? '' : 'none'; $('loot').textContent = `Loot ${G.fmt(G.crime.loot)}: stash it at Dex's Garage`; }
   $('spd').firstChild.nodeValue = p.car ? Math.round(Math.abs(p.car.vf) * 2.237) : '';
   $('spd').lastChild.style.display = p.car ? '' : 'none';
   if (game.toastT > 0) { game.toastT -= dt; $('toast').style.opacity = Math.min(1, game.toastT * 2); }
@@ -1348,8 +1401,10 @@ const frame = (now) => {
   else if (G.shops.open) { if (G.hit('Escape', 'KeyE', 'KeyP')) G.shops.back(); for (const k in G.pressed) if (G.pressed[k]) G.shops.key(k); }
   else if (G.story && G.story.cine && !game.paused) { if (G.hit('Space', 'Enter', 'Escape')) G.story.skip(); else if (G.hit('KeyP')) togglePause(); G.keys = {}; G.pressed = {}; }
   else if (G.story && G.story.talking && !game.paused) { if (G.hit('Space', 'Enter', 'KeyE', 'KeyF')) G.story.next(); else if (G.hit('KeyP', 'Escape')) togglePause(); G.keys = {}; G.pressed = {}; }
+  else if (G.feed && G.feed.isOpen()) { if (G.hit('Escape', 'KeyB', 'KeyP')) G.feed.close(); G.keys = {}; }
   else if (game.modal) { G.keys = {}; }
   else if (G.hit('KeyP', 'Escape') && game.started) togglePause();
+  else if (G.hit('KeyB') && game.started && !game.paused && game.over <= 0 && G.feed) G.feed.open(true);   // BayBuzz (js/feed.js)
   if (!game.paused) {
     // fixed sub-steps for stable physics
     const n = dt > 0.025 ? 2 : 1; for (let i = 0; i < n; i++) step(dt / n * game.slow);
