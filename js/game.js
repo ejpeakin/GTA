@@ -625,6 +625,52 @@ game.crime = (kind) => {
   else if (kind === 'bump') { if (!game.heat) toast('You crashed into a police car!'); setHeat(Math.max(game.heat, 1)); }
   else if (kind === 'speed') { setHeat(Math.max(game.heat, 1)); toast('A patrol car clocked you speeding'); }
   else if (kind === 'dui') { setHeat(Math.max(game.heat, 1)); toast('A patrol car saw you weaving all over the road'); }
+  else if (kind === 'shots') { if (game.heat < 1) setHeat(1); }
+};
+// ---------- witnesses ----------
+// while you're not wanted, running someone down, gunfire and explosions only bring the police if somebody sees it.
+// A patrol car in sight reports it at once. A passer-by who saw it stops, pulls out a phone and calls it in a few
+// seconds later (a red phone over their head); if they're knocked down first the call never goes through.
+// Nobody around, nobody calls.
+const WITNESSED = { ped: 1, boom: 1, shots: 1 }, CALL_T = 4.5;
+const crimeNow = game.crime;
+game.reports = [];
+const callTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = '#e63946'; x.beginPath(); x.arc(32, 32, 28, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 4; x.stroke();
+  x.fillStyle = '#fff'; x.fillRect(24, 14, 16, 34); x.fillStyle = '#e63946'; x.fillRect(27, 18, 10, 22); x.fillStyle = '#fff'; x.fillRect(30, 43, 4, 3);
+  return new THREE.CanvasTexture(c);
+})();
+const witness = (x, z, victim) => {
+  for (const c of V.list) if (isPolice(c) && !c.dead && G.d2(c.x, c.z, x, z) < 85 * 85 && W.clearLine(c.x, c.z, x, z)) return { cop: c };
+  let best = null, bd = 48 * 48;
+  for (const q of A.peds) {
+    if (q.cop || q === victim || q.down > 0 || q.held || q.calling > 0) continue;
+    const d = G.d2(q.x, q.z, x, z); if (d < bd && W.clearLine(q.x, q.z, x, z)) { bd = d; best = q; }
+  }
+  return best ? { ped: best } : null;
+};
+game.crime = (kind, victim) => {
+  if (game.heat > 0 || !WITNESSED[kind] || game.over > 0) return crimeNow(kind, victim);
+  const p = G.player, x = p.car ? p.car.x : p.x, z = p.car ? p.car.z : p.z;
+  const open = game.reports.find(r => G.d2(r.ped.x, r.ped.z, x, z) < 70 * 70);
+  if (open) { open.kinds.push(kind); return; }   // they're already on the phone: it all goes in the same call
+  const w = witness(x, z, victim);
+  if (!w) { if (!(game.noWitT > G.time)) { game.noWitT = G.time + 20; toast('Nobody saw that'); } return; }
+  if (w.cop) return crimeNow(kind, victim);
+  const q = w.ped, icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: callTex, depthTest: false })); icon.scale.set(0.8, 0.8, 1); icon.renderOrder = 5; scene.add(icon);
+  q.calling = CALL_T; q.flee = 0;
+  game.reports.push({ ped: q, t: CALL_T, kinds: [kind], icon });
+  toast('A witness is calling the police!'); G.audio.sfx('heat');
+};
+const dropReport = r => { scene.remove(r.icon); r.icon.material.dispose(); r.ped.calling = 0; game.reports.splice(game.reports.indexOf(r), 1); };
+const updateReports = (dt) => {
+  for (const r of game.reports.slice()) {
+    const q = r.ped;
+    if (!A.peds.includes(q) || q.down > 0 || game.over > 0) { dropReport(r); if (game.over <= 0) toast('The call never went through'); continue; }
+    r.t -= dt; q.calling = Math.max(0.1, r.t); r.icon.position.set(q.x, 2.45 + Math.sin(G.time * 6) * 0.06, q.z);
+    if (r.t <= 0) { dropReport(r); for (const k of r.kinds) crimeNow(k); if (!game.heat) setHeat(1); toast('A witness called the police'); }
+  }
 };
 // cause (and o) say what hurt you, so the body can pick an injury: 'car', 'bail', 'blast', 'bite', 'crash'
 game.hurt = (dmg, cause, o) => {
@@ -746,11 +792,14 @@ const managePolice = (dt) => {
   }
   if (game.heat) {
     const still = (p.car ? V.speed(p.car) : Math.hypot(p.vx || 0, p.vz || 0)) < 1;
-    if (seen || game.dispatchT > 0) { game.unseen = 0; game.lastSeen = { x: px, z: pz }; } else game.unseen += dt * (hidden ? 2.5 : still ? 1.6 : 1);
+    // out of sight they search a circle round where they last saw you (bigger with more stars): slip out of it and they lose you fast
+    game.searchR = 60 + game.heat * 20;
+    const ls = game.lastSeen, outside = ls && Math.hypot(px - ls.x, pz - ls.z) > game.searchR;
+    if (seen || game.dispatchT > 0) { game.unseen = 0; game.lastSeen = { x: px, z: pz }; } else game.unseen += dt * (hidden ? 2.5 : still ? 1.6 : 1) * (outside ? 1.7 : 0.8);
     $('heat').classList.toggle('blink', game.unseen > 1);
     const loseAt = 8 + game.heat * 3, lb = $('lose');
     lb.style.display = game.unseen > 1 ? 'block' : 'none';
-    if (game.unseen > 1) { lb.firstChild.textContent = hidden ? 'Hiding · they can\'t see you' : still ? 'Lying low · out of sight' : 'Out of sight · keep hidden'; lb.lastChild.firstChild.style.width = Math.min(100, game.unseen / loseAt * 100) + '%'; }
+    if (game.unseen > 1) { lb.firstChild.textContent = outside ? 'Out of the search area · stay hidden' : hidden ? 'Hiding · they can\'t see you' : still ? 'Lying low · out of sight' : 'Out of sight · leave the search area'; lb.lastChild.firstChild.style.width = Math.min(100, game.unseen / loseAt * 100) + '%'; }
     if (game.unseen > loseAt) { setHeat(0); toast('You lost them'); if (G.audio.on) G.audio.tone(660, 0.3, 'triangle', 0.1); }
     // arrest checks (not in a plane)
     const car = p.car;
@@ -784,7 +833,7 @@ const CHARGES = {
   ped: ['Assault', 1], cop: ['Assaulting a police officer', 3], steal: ['Grand theft auto', 2], copcar: ['Theft of a police vehicle', 4],
   boom: ['Arson and criminal damage', 3], store: ['Armed robbery of a store', 3], bank: ['Bank robbery', 8], truck: ['Robbing an armored truck', 6],
   plane: ['Theft of a military aircraft', 10], heli: ['Destroying a police helicopter', 8],
-  speed: ['Reckless driving', 1], dui: ['Driving under the influence', 2], bump: ['Careless driving: hitting a police vehicle', 1], evade: ['Failure to stop for police', 2], bribe: ['Attempted bribery of a police officer', 2],
+  shots: ['Discharging a firearm in public', 1], speed: ['Reckless driving', 1], dui: ['Driving under the influence', 2], bump: ['Careless driving: hitting a police vehicle', 1], evade: ['Failure to stop for police', 2], bribe: ['Attempted bribery of a police officer', 2],
 };
 const sentence = () => {
   const r = game.rap || {}, lines = [];
@@ -1045,6 +1094,7 @@ const drawMap = (g, S, scale, rotate) => {
     g.restore(); }
   if (G.crime.truck) { const c = G.crime.truck; dot(c.x, c.z, '#ffd23f', 6); }
   if (G.shops.mine && V.list.includes(G.shops.mine)) dot(G.shops.mine.x, G.shops.mine.z, '#7fd1ff', 4.5);
+  if (game.heat && game.unseen > 1 && game.lastSeen) { const ls = game.lastSeen; g.fillStyle = '#ff2a2a2e'; g.strokeStyle = Math.sin(G.time * 6) > 0 ? '#ff4a4acc' : '#4a7affcc'; g.lineWidth = 2.5 / scale; g.beginPath(); g.arc((ls.x - T.ox) * T.sc, (ls.z - T.oz) * T.sc, game.searchR * T.sc, 0, 7); g.fill(); g.stroke(); }   // the search area
   for (const c of V.list) if (c.ai && c.ai.cop) dot(c.x, c.z, Math.sin(G.time * 10) > 0 ? '#ff2a2a' : '#2a6bff', 4.5);
   for (const c of V.list) if (c.ai && c.ai.racer) dot(c.x, c.z, '#ff5d8f', 4.5);
   if (G.flight && G.flight.heli) dot(G.flight.heli.x, G.flight.heli.z, Math.sin(G.time * 10) > 0 ? '#2a6bff' : '#ff2a2a', 6);
@@ -1096,6 +1146,7 @@ const drawBig = () => {
   if (G.gps.way) { const [x, y] = P(G.gps.way.x, G.gps.way.z); g.fillStyle = '#b46bff'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 10, 0, 7); g.fill(); g.stroke(); }
   if (G.crime.truck) { const c = G.crime.truck; dot(c.x, c.z, '#ffd23f', 7); }
   if (G.shops.mine && V.list.includes(G.shops.mine)) dot(G.shops.mine.x, G.shops.mine.z, '#7fd1ff', 6);
+  if (game.heat && game.unseen > 1 && game.lastSeen) { const [sx, sy] = P(game.lastSeen.x, game.lastSeen.z); g.fillStyle = '#ff2a2a2e'; g.strokeStyle = '#ff4a4acc'; g.lineWidth = 3; g.beginPath(); g.arc(sx, sy, game.searchR * k, 0, 7); g.fill(); g.stroke(); }
   for (const c of V.list) if (c.ai && c.ai.cop) dot(c.x, c.z, Math.sin(G.time * 10) > 0 ? '#ff2a2a' : '#2a6bff', 6);
   if (G.flight && G.flight.heli) dot(G.flight.heli.x, G.flight.heli.z, Math.sin(G.time * 10) > 0 ? '#2a6bff' : '#ff2a2a', 8);
   // you: a white arrow in a soft halo
@@ -1305,7 +1356,7 @@ const step = (dt) => {
   updateJob(dt);
   { const sh = G.story ? G.story.tick() : ''; if (sh && !hint) { $('hint').innerHTML = sh; $('hint').style.display = 'block'; } }
   if (!game.job && !game.race) $('obj').style.display = 'none';
-  managePolice(dt);
+  managePolice(dt); updateReports(dt);
   G.flight.update(dt);
   if ((fpsN & 15) === 0) manageCars();
   updateCamera(dt);

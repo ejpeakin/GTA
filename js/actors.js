@@ -392,6 +392,8 @@ A.updatePeds = (dt) => {
       const ls = G.game.unseen > 1.5 && G.game.lastSeen, tx = ls ? ls.x : pl.car ? pl.car.x : pl.x, tz = ls ? ls.z : pl.car ? pl.car.z : pl.z, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz) || 1;
       p.h = Math.atan2(dx, dz); speed = d > 1.1 ? (ls ? 3.2 : 5.4) : 0;   // lost you: they walk over to where you were
       p.vx = dx / d * speed; p.vz = dz / d * speed; p.x += p.vx * dt; p.z += p.vz * dt; W().collide(p, 0.35);
+    } else if (p.calling > 0) {   // a witness on the phone to the police: stands still, facing you
+      p.calling -= dt; p.h = Math.atan2(cx - p.x, cz - p.z); p.vx = p.vz = 0;
     } else if (p.flee > 0) {
       p.flee -= dt;
       let dx = p.x - p.fx, dz = p.z - p.fz; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
@@ -492,7 +494,7 @@ A.drivePolice = (c, dt) => {
   } else {
     if (!ai.node || G.d2(c.x, c.z, ai.node.i * CELL, ai.node.j * CELL) < 64) {
       const gm = G.game, ls = gm.unseen > 1.5 && gm.lastSeen;
-      if (ls && ai.node && G.d2(c.x, c.z, ls.x + (ai.sx || 0), ls.z + (ai.sz || 0)) < 30 * 30) { ai.sx = (Math.random() - 0.5) * 240; ai.sz = (Math.random() - 0.5) * 240; }   // nothing here: search the streets around
+      if (ls && ai.node && G.d2(c.x, c.z, ls.x + (ai.sx || 0), ls.z + (ai.sz || 0)) < 30 * 30) { const r = (gm.searchR || 120) * 1.6; ai.sx = (Math.random() - 0.5) * r; ai.sz = (Math.random() - 0.5) * r; }   // nothing here: search the streets in the search area
       if (!ls) ai.sx = ai.sz = 0;
       const cur = ai.node || W().nearestNode(c.x, c.z), goal = ls ? W().nearestNode(ls.x + (ai.sx || 0), ls.z + (ai.sz || 0)) : W().nearestNode(tx0, tz0);
       if (ai.node) {

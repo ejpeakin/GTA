@@ -226,7 +226,7 @@ const fire = (gun) => {
   if (gun.quiet) return;
   A.scare(p.x, p.z, 30);
   const near = (x, z) => G.d2(x, z, p.x, p.z) < 900;
-  if (g.heat < 1 && (A.peds.some(q => !q.cop && q.down <= 0 && near(q.x, q.z)) || V.list.some(c => c.ai && !c.ai.cop && !c.dead && near(c.x, c.z)))) g.setHeat(1);
+  if (g.heat < 1 && (A.peds.some(q => !q.cop && q.down <= 0 && near(q.x, q.z)) || V.list.some(c => c.ai && !c.ai.cop && !c.dead && near(c.x, c.z)))) g.crime('shots');   // someone has to see it and call (js/game.js)
 };
 
 // ---------- owning, ammo, switching ----------
