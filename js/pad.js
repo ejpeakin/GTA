@@ -110,6 +110,7 @@ const poll = (now) => {
   key('KeyH', bt[B.L3]);                        // L3: horn
   key('KeyY', bt[B.UP]); key('KeyN', bt[B.DOWN]); // D-pad up / down: take or turn down a job text
   key('KeyR', bt[B.RIGHT]);                     // D-pad right: change the radio station
+  key('KeyT', bt[B.LEFT]);                      // D-pad left: switch character (js/partner.js)
   key('KeyM', bt[B.CREATE] || bt[B.PAD]);       // Create or the touchpad: the city map
   key('KeyP', bt[B.OPT]);                       // Options: pause
   P.fire = !!gun && P.r2 > 0.35;                // R2 with a gun out: shoot

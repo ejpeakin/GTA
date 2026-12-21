@@ -11,6 +11,7 @@ S.OUTFITS = [
   { name: 'Business', price: 400, shirt: '#f8f9fa', pants: '#2b2d42', cap: null },
   { name: 'Gold Rush', price: 900, shirt: '#ffd166', pants: '#3d405b', cap: '#ffd166' },
   { name: 'Sunset Tee', price: 40, shirt: '#ff5d4a', pants: '#24364a', cap: '#ffb547' },
+  { name: 'Violet Racer', price: 300, shirt: '#7b2cbf', pants: '#14141c', cap: '#14141c' },   // what Vee starts in
 ];
 const CARS = [['compact', 900], ['scrambler', 2800], ['sedan', 1600], ['chopper', 6500], ['taxi', 1800], ['van', 2400], ['bus', 3500], ['pickup', 4200], ['muscle', 5000], ['sports', 10000], ['roadster', 16000], ['super', 28000], ['formula', 75000]];
 S.CAR_PRICES = Object.fromEntries(CARS);
@@ -206,7 +207,7 @@ $('shopL').onmouseleave = () => { if (!S.fitting || S.checkout) return; const r 
 S.near = () => {
   const p = G.player, px = p.car ? p.car.x : p.x, pz = p.car ? p.car.z : p.z;
   for (const pl of W.places) {
-    if (pl.type === 'arcade') continue; // walk in through the door instead
+    if (pl.type === 'arcade' || pl.noNear) continue; // walk in through the door instead (noNear: a map pin only)
     const r = pl.type === 'mods' ? 6 : pl.r + 1;
     if (G.d2(px, pz, pl.x, pl.z) > r * r) continue;
     if (p.car && pl.type !== 'mods' && pl.type !== 'biz') continue;
