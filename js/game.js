@@ -65,7 +65,7 @@ const viewCheck = () => {
       if (hit && (r.style.display === 'none' || r.style.visibility === 'hidden' || r.style.opacity === '0')) src.push('rule "' + r.cssText.slice(0, 90) + '" from ' + where);
     }
   }
-  const addedScripts = [...document.querySelectorAll('script, style, link[rel=stylesheet]')].filter(el => !startEls.has(el) && !(el.tagName === 'STYLE' && el.textContent.startsWith('#punchUI')));
+  const addedScripts = [...document.querySelectorAll('script, style, link[rel=stylesheet]')].filter(el => !startEls.has(el) && !(el.tagName === 'STYLE' && el.textContent.startsWith('#punchUI')) && !(el.dataset && el.dataset.game));   // data-game: our own lazy-loaded models
   if (addedScripts.length) src.push('added to the page after it loaded: ' + addedScripts.slice(0, 4).map(el => el.tagName.toLowerCase() + (el.src || el.href ? ' ' + (el.src || el.href).slice(0, 70) : '')).join(', '));
   if (src.length) why.push('SOURCE: ' + src.join(' | '));
   if (why.length) {
@@ -173,6 +173,15 @@ const JOBS = [
   { title: 'Street Race', give: 'Beat Rosa\'s crew through every checkpoint to the finish.', kind: 'race', pay: 550 },
   // unlocked at level 3 (XP from swimming, the arcade and driving)
   { title: 'Deep Dive', give: 'Swim out past the surf for a lost crate, then get it to Dex\'s Garage. Mind the sharks.', kind: 'dive', pay: 1500, lvl: 3 },
+  { title: 'VIP Transfer', give: 'A film star is late for a premiere. Get them there on time.', kind: 'deliver', pay: 600, time: 0.95 },
+  { title: 'Muscle Order', give: 'Bring a Bandera SS to Dex\'s Garage.', kind: 'collect', pay: 1200, want: 'muscle' },
+  // the big money: level 4 and up
+  { title: 'Fragile Cargo', give: 'A case of rare wine has to cross town. Every dent breaks a bottle.', kind: 'deliver', pay: 2000, time: 1.2, fragile: 20, lvl: 4 },
+  { title: 'Long Haul', give: 'Rush a sealed package to the far side of the city. No stopping.', kind: 'deliver', pay: 2000, time: 0.85, far: [560, 950], lvl: 4 },
+  { title: 'Ghost Order', give: 'A collector wants a Ghost RS. Find one and bring it to Dex\'s Garage.', kind: 'collect', pay: 2000, want: 'super', lvl: 4 },
+  // level 6: the jobs everybody wants
+  { title: 'The Big Getaway', give: 'A bank crew needs a wheelman. Pick them up, survive a 4-star chase, drop them at Dex\'s.', kind: 'getaway', pay: 4000, heat: 4, lvl: 6 },
+  { title: 'Hot Property', give: 'Lift an Apex GP race car. It has a tracker: lose the cops before you bring it to Dex\'s Garage.', kind: 'collect', pay: 4000, want: 'formula', hot: 3, lvl: 6 },
 ];
 const TEXTS = [
   { from: "Luigi's Pizza", c: '#e63946', msg: "Big order and my driver quit. Get this pie across town before it's cold?" },
@@ -182,6 +191,13 @@ const TEXTS = [
   { from: 'Dex', c: '#1d7a6b', msg: 'Got a buyer for a Viento GT. Find one and bring it to the garage, I pay top dollar.' },
   { from: 'Rosa', c: '#ff5d8f', msg: 'Street race in an hour, winner takes the pot. Meet my crew at the start line. You in?' },
   { from: 'Marisol', c: '#0096c7', msg: "Word is you can swim now. A crate went off my boat way out past the beach. Sharks out there, so be quick. Bring it to Dex's." },
+  { from: 'Starlight Talent', c: '#c9a227', msg: 'Our client is stuck in traffic and the red carpet starts in minutes. Can you drive? Discretion appreciated.' },
+  { from: 'Dex', c: '#1d7a6b', msg: 'Buyer wants a Bandera SS, any colour. Find one, bring it in, get paid.' },
+  { from: 'Casa Vinho', c: '#7b2d43', msg: 'Twelve bottles, older than you are, $2,000 to get them across town. Drive like your grandmother is in the back.' },
+  { from: 'Palmera Couriers', c: '#3a86ff', msg: 'Sealed package, far side of the city, tight deadline. $2,000 if it makes it in time.' },
+  { from: 'Dex', c: '#1d7a6b', msg: 'Big one. A collector wants a Ghost RS. Find one and bring it to the garage. $2,000.' },
+  { from: 'Vinnie', c: '#6d597a', msg: "The big score. My best crew, a bank job, and every cop in town after you. $4,000 if you get them to Dex's." },
+  { from: 'Rosa', c: '#ff5d8f', msg: "Some rich kid keeps an Apex GP on the street. It's got a tracker, so it'll get loud. Lose the heat, bring it to Dex. $4,000." },
 ];
 game.done = {};
 // a job with a level (lvl) stays locked until the player has the XP for it
@@ -231,7 +247,7 @@ const roadPoint = (minD, maxD, fx, fz) => {
 const startJob = (k, def = JOBS[k]) => {
   const pl = G.player, px = pl.car ? pl.car.x : pl.x, pz = pl.car ? pl.car.z : pl.z;
   const job = game.job = { def, k, stage: 0, t: 0 };
-  if (def.kind === 'deliver') { const p = roadPoint(250, 520, px, pz); job.dest = mkMarker(p.x, p.z, 0x3ccf6e, 3); job.t = Math.round(Math.hypot(p.x - px, p.z - pz) / 9 * def.time + 12); }
+  if (def.kind === 'deliver') { const p = roadPoint(...(def.far || [250, 520]), px, pz); job.dmg = 0; job.dest = mkMarker(p.x, p.z, 0x3ccf6e, 3); job.t = Math.round(Math.hypot(p.x - px, p.z - pz) / 9 * def.time + 12); }
   if (def.kind === 'getaway') { const p = roadPoint(120, 260, px, pz); job.dest = mkMarker(p.x, p.z, 0x5ab0ff, 3); }
   if (def.kind === 'collect') { job.dest = mkMarker(W.specials.garage.x, W.specials.garage.z, 0x3ccf6e, 4); if (def.want) { const s = roadPoint(60, 140, px, pz); const c = V.spawn(def.want, s.x, s.z, Math.random() * 6); c.parked = true; } }
   if (def.kind === 'dive') {
@@ -287,10 +303,16 @@ const updateJob = (dt) => {
   if (j.t) { j.t -= dt; if (j.t <= 0) return endJob(false, 'Out of time.'); }
   const d = j.def;
   if (d.kind === 'deliver') {
-    objective(`Get to the <b>green marker</b>${car ? '' : ' (a car would help)'}`);
+    // fragile cargo: every bit of damage to the car you're driving breaks something
+    if (d.fragile) {
+      if (car && j.car === car) j.dmg += Math.max(0, j.carH - car.health);
+      j.car = car; j.carH = car ? car.health : 0;
+      if (j.dmg >= d.fragile) return endJob(false, 'Too many dents. The cargo is ruined.');
+    }
+    objective(`Get to the <b>green marker</b>${car ? '' : ' (a car would help)'}${d.fragile ? ` · cargo ${Math.round(100 - j.dmg / d.fragile * 100)}% intact` : ''}`);
     if (at(j.dest)) endJob(true, 'Delivered');
   } else if (d.kind === 'getaway') {
-    if (j.stage === 0) { objective('Drive to the <b>blue marker</b> to pick up the crew'); if (at(j.dest) && car) { j.stage = 1; rmMarker(j.dest); j.dest = null; setHeat(Math.max(game.heat, 2)); toast('Crew aboard: lose the cops!'); } }
+    if (j.stage === 0) { objective('Drive to the <b>blue marker</b> to pick up the crew'); if (at(j.dest) && car) { j.stage = 1; rmMarker(j.dest); j.dest = null; setHeat(Math.max(game.heat, d.heat || 2)); toast(d.heat >= 4 ? 'Crew aboard, and the whole force is coming. Lose them!' : 'Crew aboard: lose the cops!'); } }
     else if (j.stage === 1) { objective('Lose the cops'); if (game.heat === 0) { j.stage = 2; j.dest = mkMarker(W.specials.garage.x, W.specials.garage.z, 0x3ccf6e, 4); } }
     else { objective('Drop the crew at <b>Dex\'s Garage</b>'); if (at(j.dest)) endJob(true, 'Clean getaway'); }
     if (!car && j.stage > 0) endJob(false, 'You ditched the crew.');
@@ -298,9 +320,12 @@ const updateJob = (dt) => {
     const fits = car && (d.want ? car.type === d.want : !car.mine);
     // anywhere in the yard in front of the garage counts, not just the middle of the marker
     const there = car && G.d2(px, pz, j.dest.x, j.dest.z) < 9 * 9;
-    const why = there && !fits ? (d.want ? `Dex wants a <b>Viento GT</b>, not a ${car.d.name}` : 'Dex won\'t take <b>your own car</b>. Bring him a different one') : '';
-    objective(why || `Bring ${d.want ? 'a <b>Viento GT</b>' : 'any <b>car</b> (not your own)'} to Dex's Garage${fits ? ` · condition ${Math.round(car.health)}%` : ''}`);
-    if (there && fits) { endJob(true, 'Nice wheels'); car.driver = null; G.player.car = null; exitCar(car, true); V.remove(car); }
+    const nm = d.want && V.TYPES[d.want].name, an = nm && /^[AEIOU]/.test(nm) ? 'an' : 'a';
+    // a car with a tracker: the cops come as soon as you're in it, and Dex won't take it until they're gone
+    if (d.hot && fits && !j.hot) { j.hot = true; setHeat(Math.max(game.heat, d.hot)); big('Tracker!', `The ${nm} is calling the cops. Lose them before Dex's`); }
+    const why = there && !fits ? (d.want ? `Dex wants ${an} <b>${nm}</b>, not a ${car.d.name}` : 'Dex won\'t take <b>your own car</b>. Bring him a different one') : there && d.hot && game.heat > 0 ? '<b>Lose the cops</b> first. Dex won\'t open up with a tracker screaming' : '';
+    objective(why || (d.hot && fits && game.heat > 0 ? `<b>Lose the cops</b>, then take the ${nm} to Dex's Garage` : `Bring ${d.want ? `${an} <b>${nm}</b>` : 'any <b>car</b> (not your own)'} to Dex's Garage${fits ? ` · condition ${Math.round(car.health)}%` : ''}`));
+    if (there && fits && !(d.hot && game.heat > 0)) { endJob(true, 'Nice wheels'); car.driver = null; G.player.car = null; exitCar(car, true); V.remove(car); }
   } else if (d.kind === 'race') {
     updateRaceJob(j, car, at, dt);
   } else if (d.kind === 'story') {
@@ -353,7 +378,7 @@ game.addXp = (n, why) => {
   const L = levelOf(game.xp);
   if (L > was) {
     const fresh = JOBS.map((j, k) => k).filter(k => JOBS[k].lvl > was && JOBS[k].lvl <= L);
-    big('Level ' + L, fresh.length ? `New mission unlocked: ${JOBS[fresh[0]].title}` : 'Keep it up');
+    big('Level ' + L, fresh.length ? `New job${fresh.length > 1 ? 's' : ''} unlocked: ${fresh.map(k => JOBS[k].title).join(', ')}` : 'Keep it up');
     G.audio.sfx('job');
     if (fresh.length) { phone.fresh = fresh[0]; phone.wait = Math.min(phone.wait, 6); }
     save(); xp.dirty = 0;
@@ -368,8 +393,12 @@ const updateXp = (dt) => {
   }
   if (xp.pop && (xp.pop.t -= dt) <= 0) { $('xpPop').classList.remove('on'); xp.pop = null; }
   if (xp.dirty >= 15) { xp.dirty = 0; save(); }
-  const L = levelOf(game.xp), a = xpFor(L), b = xpFor(L + 1);
-  $('xpl').firstChild.nodeValue = 'Lv ' + L; $('xb').firstChild.style.width = Math.min(100, (game.xp - a) / (b - a) * 100) + '%';
+};
+// your level lives on the title screen, not the HUD
+const showLevel = (x) => {
+  const L = levelOf(x), a = xpFor(L), b = xpFor(L + 1);
+  $('lvN').textContent = 'Lv ' + L; $('xb').firstChild.style.width = Math.min(100, (x - a) / (b - a) * 100) + '%';
+  $('lvX').textContent = `${G.fmt(x).replace('$', '')} XP · ${G.fmt(b - x).replace('$', '')} to level ${L + 1}`;
 };
 
 // ---------- street race: Rosa books it for an hour after her text, then her crew races you for real ----------
@@ -567,7 +596,7 @@ const setHeat = h => {
   h = G.clamp(h, 0, 5);
   if (h > game.heat) G.audio.sfx('heat');
   if (h > 0 && game.heat === 0) game.dispatchT = h >= 3 ? 1.5 : 3 + Math.random() * 2; // time for the call to go out before a unit shows up
-  if (h === 0 && game.heat > 0) game.rap = {};   // lost them: the slate's clean
+  if (h === 0 && game.heat > 0) { game.rap = {}; game.copPts = 0; }   // lost them: the slate's clean
   if (h > 0) game.rap.maxHeat = Math.max(game.rap.maxHeat || 0, h);
   if (h === 1 && game.heat === 0 && minorRap() && !G.flight.on) game.stop = { near: 0, hold: 0, warn: false }; else if (h !== 1) game.stop = null;   // small stuff: they pull you over for a word
   game.heat = h; game.unseen = 0;
@@ -579,18 +608,26 @@ const MINOR = { ped: 1, steal: 1, speed: 1, bump: 1, maxHeat: 1 };
 const minorRap = () => Object.keys(game.rap).every(k => MINOR[k]);
 game.rap = {};
 game.charge = (kind) => { if (game.over > 0) return; game.rap[kind] = (game.rap[kind] || 0) + 1; };
+// fighting the police: the first hit makes it a real chase (2 stars). After that the stars climb slowly: a few more
+// offences for each star (3 for the 3rd, 5 for the 4th, 8 for the 5th) and never more than one star every 25 seconds
+const COP_PTS = { 2: 3, 3: 5, 4: 8 };
+const climb = (n) => {
+  game.copPts = (game.copPts || 0) + n; const need = COP_PTS[game.heat];
+  if (need && game.copPts >= need && !(game.upT > G.time)) { game.copPts = 0; game.upT = G.time + 25; setHeat(game.heat + 1); }
+};
 game.crime = (kind) => {
   game.charge(kind);
   if (kind === 'ped') { game.crimePts = (game.crimePts || 0) + 1; if ((game.heat < 1 && game.crimePts >= 2) || (game.heat >= 1 && game.crimePts % 4 === 0)) setHeat(game.heat + 1); }
-  else if (kind === 'cop') setHeat(Math.max(game.heat + 1, 2));
+  else if (kind === 'cop') { if (game.heat < 2) { setHeat(2); game.copPts = 0; game.upT = G.time + 25; } else climb(1); }
   else if (kind === 'steal') setHeat(Math.max(game.heat, 1));   // reported: a patrol comes to pull you over
   else if (kind === 'copcar') setHeat(Math.max(game.heat, 3));
-  else if (kind === 'boom') setHeat(game.heat + 1);
+  else if (kind === 'boom') { if (game.heat < 2) setHeat(game.heat + 1); else climb(2); }
   else if (kind === 'bump') { if (!game.heat) toast('You crashed into a police car!'); setHeat(Math.max(game.heat, 1)); }
   else if (kind === 'speed') { setHeat(Math.max(game.heat, 1)); toast('A patrol car clocked you speeding'); }
 };
 // cause (and o) say what hurt you, so the body can pick an injury: 'car', 'bail', 'blast', 'bite', 'crash'
 game.hurt = (dmg, cause, o) => {
+  if (dmg < 999) dmg *= 0.75;   // you're a bit tougher than you used to be
   const p = G.player; p.health = Math.max(0, p.health - dmg);
   if (p.health <= 0 && game.over <= 0) gameOver('Wasted', 'Hospital bill: ' + G.fmt(G.body.hospitalBill()) + (game.money < G.body.hospitalBill() ? ' (the rest on credit, plus 50%)' : ''), 'hospital');
   else if (cause) G.body.hurt(dmg, cause, o || {});
@@ -611,7 +648,7 @@ G.player = A.makePlayer(spawnAt.x, spawnAt.z + 8); G.player.h = 0;
 const carAlarm = (c) => { let n = 0; const t = setInterval(() => { if (++n > 6 || c.dead) return clearInterval(t); if (!game.paused) G.audio.sfx('horn'); }, 380); };
 const enterCar = () => {
   const p = G.player; let best = null, bd = 30;
-  for (const c of V.list) { const d = G.d2(c.x, c.z, p.x, p.z); if (d < bd && !c.dead) { bd = d; best = c; } }
+  for (const c of V.list) { const d = G.d2(c.x, c.z, p.x, p.z) - (c.d.boat ? 14 : 0); if (d < bd && !c.dead) { bd = d; best = c; } }   // a boat is long: climb in anywhere along it
   if (!best) return;
   const c = best;
   if (c.npc) { // pull the driver out
@@ -632,7 +669,7 @@ const enterCar = () => {
 const exitCar = (c, silent) => {
   const p = G.player;
   p.x = c.x + Math.cos(c.h) * 2.2; p.z = c.z - Math.sin(c.h) * 2.2; p.h = c.h; p.vx = p.vz = 0;
-  W.collide(p, 0.4);
+  W.collide(p, 0.4, !!c.d.boat);   // off a boat you step into the water
   p.car = null; c.driver = null; c.parked = true; p.m.root.visible = true; p.m.root.rotation.set(0, p.h, 0);
   if (!silent) G.audio.sfx('door');
 };
@@ -891,7 +928,7 @@ const respawn = () => {
 };
 
 // ---------- save ----------
-const saveData = () => ({ ...G.body.save(), priors: game.priors || 0, story: game.story || 0, money: game.money, jobsDone: game.jobsDone, xp: game.xp, up: game.up, owned: game.owned, outfits: game.outfits, outfit: game.outfit, personal: game.personal, done: game.done, arcade: game.arcade, ...G.weapon.save(), hour: G.tod.hour, day: G.tod.day });
+const saveData = () => ({ ...G.body.save(), priors: game.priors || 0, story: game.story || 0, secret: game.secret || 0, money: game.money, jobsDone: game.jobsDone, xp: game.xp, up: game.up, owned: game.owned, outfits: game.outfits, outfit: game.outfit, personal: game.personal, done: game.done, arcade: game.arcade, ...G.weapon.save(), hour: G.tod.hour, day: G.tod.day });
 const save = () => { try { localStorage.setItem('sunset-hustle', JSON.stringify(saveData())); } catch (e) {} };
 const load = (data) => {
   let d = data && data.money != null ? data : null;
@@ -900,7 +937,7 @@ const load = (data) => {
     game.money = d.money || 0; game.jobsDone = d.jobsDone || 0; game.xp = d.xp || 0;
     for (const k of ['up', 'owned', 'outfits', 'personal', 'done', 'arcade']) if (d[k]) game[k] = d[k];
     G.weapon.load(d); G.body.load(d);
-    game.outfit = d.outfit || 0; game.story = d.story || 0; game.priors = d.priors || 0; if (d.hour != null) { G.tod.hour = d.hour; G.tod.day = d.day || 1; G.tod.apply(true); }
+    game.outfit = d.outfit || 0; game.story = d.story || 0; game.secret = d.secret || 0; game.priors = d.priors || 0; if (d.hour != null) { G.tod.hour = d.hour; G.tod.day = d.day || 1; G.tod.apply(true); }
   }
   A.dress(G.player.m, G.shops.OUTFITS[game.outfit] || G.shops.OUTFITS[0]);
   showJobs();
@@ -1134,7 +1171,7 @@ const step = (dt) => {
       const pc = V.list.find(q => isPolice(q) && !q.ai.cop && !q.dead && G.d2(q.x, q.z, c.x, c.z) < 45 * 45 && W.clearLine(q.x, q.z, c.x, c.z));
       if (pc) { game.speedT = G.time + 25; game.crime('speed'); }
     }
-    if (c.slip > 5 && V.speed(c) > 8 && Math.random() < dt * 8) { G.audio.sfx('skid', Math.min(1, c.slip / 10)); V.fx.puff(c.x, 0.3, c.z, 0xdddddd, 0, 1, 0.6); }
+    if (c.slip > 5 && V.speed(c) > 8 && !c.d.boat && Math.random() < dt * 8) { G.audio.sfx('skid', Math.min(1, c.slip / 10)); V.fx.puff(c.x, 0.3, c.z, 0xdddddd, 0, 1, 0.6); }
     G.audio.engine(G.clamp(Math.abs(c.vf) / c.d.top, 0, 1) * 1.1 + (inp.f ? 0.1 : 0), Math.abs(inp.f), true);
     G.weapon.update(dt);
   } else {
@@ -1172,14 +1209,14 @@ const step = (dt) => {
   for (const c of V.list) V.collideStatic(c, onWall);
   const pairHit = (a, b, imp, nx, nz, hx, hz) => {
     // the player's car is tougher than the cars it hits; a big enough hit sets a car on fire
-    const mine0 = a.driver === 'player' || b.driver === 'player';
+    const mine0 = a.driver === 'player' || b.driver === 'player', rammed = isPolice(a) || isPolice(b);   // a cruiser ramming you hurts your car a bit less
     for (const c of [a, b]) {
-      V.damage(c, (imp - 2.5) * (c.driver === 'player' ? 1.25 : c.racer ? 1 : c.story ? 1.6 : 3.2));
+      V.damage(c, (imp - 2.5) * (c.driver === 'player' ? (rammed ? 1.0 : 1.25) : c.racer ? 1 : c.story ? 1.6 : 3.2));
       if (c.driver !== 'player' && imp > 26 && !(c.racer && !mine0) && !c.story && c.type !== 'armored' && !c.dead) { c.health = 0; if (!c.burn) c.burn = 0.001; }
     }
     if (nx != null) { V.crumple(a, nx, nz, imp); V.crumple(b, -nx, -nz, imp); if (imp > 6) crashFx(hx, hz, a.driver === 'player' ? b : a, imp); }
     const mine = a.driver === 'player' ? b : b.driver === 'player' ? a : null;
-    if (mine && imp > 24) G.body.hurt(0, 'crash', { imp });
+    if (mine && imp > (rammed ? 27 : 24)) G.body.hurt(0, 'crash', { imp });
     const myBike = a.driver === 'player' ? a : b.driver === 'player' ? b : null; if (myBike) throwOff(myBike, imp);   // a big smash can leave you concussed
     if (mine) { G.audio.sfx('crash', imp / 4); G.shake = Math.min(1, imp / 25); if (mine.type === 'armored') G.crime.hitTruck(mine); if (isPolice(mine)) { if (!(mine.hitT > G.time)) game.crime(!game.heat || (game.stop && imp < 12) ? 'bump' : 'cop'); mine.hitT = G.time + 2; } else if (mine.ai) mine.ai.panic = 2; }
   };
@@ -1204,6 +1241,7 @@ const step = (dt) => {
   if (W.beachTick) W.beachTick(dt);
   A.updatePeds(dt);
   G.sea.update(dt);
+  G.isle.tick(dt);
   if (W.airportTick) W.airportTick(dt);
   V.fx.update(dt);
   // pickups
@@ -1340,6 +1378,7 @@ const titleMenu = () => {
     $('play').firstChild.nodeValue = 'Continue'; $('saveinfo').textContent = `${G.fmt(saved.money || 0)} · Day ${saved.day || 1} · ${saved.jobsDone || 0} jobs done`;
     $('newgame').hidden = false;
   }
+  showLevel(saved && saved.xp || 0);
   const select = (b) => { btns().forEach(x => x.classList.toggle('sel', x === b)); document.querySelectorAll('#title .panel').forEach(p => p.classList.toggle('on', !!b && p.id === b.dataset.panel)); };
   menu.addEventListener('pointerover', e => { const b = e.target.closest('button'); if (b) select(b); });
   menu.addEventListener('focusin', e => { const b = e.target.closest('button'); if (b) select(b); });

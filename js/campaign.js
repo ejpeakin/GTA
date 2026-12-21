@@ -115,6 +115,78 @@ const CH = [
 ];
 ST.chapters = CH;
 
+// ---------- the secret mission: unlocked at 15,000 XP. An explosion far out at sea, a post that goes viral, a text from Dex ----------
+const SECRET_XP = 15000, I = G.isle;
+const shore = () => ({ x: W.SIZE / 2, z: W.bounds.z1 - 4 });          // where the purple marker waits, on the sand
+const mooring = () => ({ x: W.SIZE / 2, z: W.bounds.z1 + 12 });       // Dex's boat, tied up where the water gets deep
+const SECRET = { title: 'Smoke Over the Water', who: 'Dex', where: 'the beach', at: shore, pay: 20000, xp: 400, secret: true, wreck: 'The boat is wrecked.', steps: [
+  { t: 'do', fn: () => { const m = mooring(), b = S.target = storyCar('boat', null, { x: m.x, z: m.z, h: 0 }, 0); b.storyName = "Dex's <b>boat</b>"; } },
+  { t: 'talk', lines: [
+    ['Dex', "(phone) You at the beach? Good. See the smoke out there? That's no barbecue."],
+    ['Dex', "(phone) Nobody lives on that island. Nobody's supposed to go near it. And somebody just blew something up on it."],
+    ['You', "And you want me to go poke around."],
+    ['Dex', "(phone) I want to know who's making noise in our bay. My boat's tied up past the waves, keys in it. Bring her back in one piece."] ] },
+  { t: 'enter', text: "Wade out and climb into <b>Dex's boat</b>" },
+  { t: 'sail', at: I.landing, r: 10, need: 'target', raider: true, sea: true, text: 'Head for the <b>smoke</b> on the island' },
+  { t: 'goto', at: I.site, y: I.siteY, r: 2.2, need: 'foot', text: 'Search the <b>smoking wreckage</b>' },
+  { t: 'note' },
+  { t: 'talk', lines: [
+    ['You', "(phone) Dex. There was a note in the wreckage. Somebody wanted me to find it."],
+    ['Dex', "(phone) Read it to me."],
+    ['You', "(phone) It says Crane was never the top of the ladder. He took orders from somebody in Palmera Bay. Somebody with a clean name."],
+    ['Dex', "(phone) ...And that boat that tore out of there when you showed up. I've seen it before, down at the wharf. At night."],
+    ['Dex', "(phone) Bring my boat back. And not a word of this to anybody. Not even Rosa."] ] },
+  { t: 'sail', at: mooring, r: 8, need: 'target', drop: true, sea: true, text: "Take Dex's boat back to the <b>beach</b>" },
+  { t: 'talk', lines: [
+    ['Dex', "(phone) Leave her there, I'll send somebody for her. And keep that note somewhere safe."],
+    ['Dex', "(phone) Whoever wrote it knows who you are. That makes two of us who are worried."],
+    ['You', "Three. Somebody blew up an island to say hello."] ] } ] };
+// a full-screen card the game pauses for (#scard): the post that went viral, and the note. Space / Enter / E or the button closes it
+const card = (html, onDone) => {
+  const el = $('scard');   // in index.html, styled there
+  el.innerHTML = html; el.classList.add('on');
+  game.paused = true; game.modal = true; try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
+  const done = () => {
+    if (!el.classList.contains('on')) return;
+    el.classList.remove('on'); removeEventListener('keydown', key);
+    game.paused = false; game.modal = false; game.resume && game.resume(); game.snapCam();
+    if (onDone) onDone();
+  };
+  const key = e => { if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); done(); } };
+  setTimeout(() => addEventListener('keydown', key), 350);   // the key you were holding doesn't close it straight away
+  el.querySelector('button').onclick = done;
+  if (G.audio.on) { G.audio.tone(1320, 0.06, 'sine', 0.07); G.audio.tone(1760, 0.08, 'sine', 0.06, 0, 0.09); }
+};
+const POST = () => `<div class="phone"><div class="app">BayBuzz <span>Trending in Palmera Bay</span></div>
+  <div class="post"><div class="head"><div class="av">K</div><div><b>Kai Mendes</b><small>@surfer_kai · just now</small></div></div>
+  <p>Did anyone else just hear that?? HUGE explosion way out past the beach, like way past where the sharks are. The whole sky went orange. Smoke's still going up from that little island. <i>#PalmeraBay</i> <i>#whatwasthat</i></p>
+  <canvas width="480" height="250"></canvas>
+  <div class="stats"><span>&#9829; 12.4K</span><span>&#8635; 3,812 reposts</span><span>1,097 replies</span></div></div>
+  <div class="sms"><div class="from">Dex · text message</div><div class="bub">You seeing this? That blast was way out past the reef. Nobody blows stuff up out there by accident. My boat's tied up at the beach, keys in it. Go take a look. Quietly.</div></div>
+  <button>Head to the beach (purple marker) <kbd>Space</kbd></button></div>`;
+// the photo in the post: dusk over the water, a tiny island, a fireball and its smoke
+const drawPost = () => {
+  const cv = $('scard').querySelector('canvas'); if (!cv) return; const g = cv.getContext('2d'), w = cv.width, h = cv.height, hz = h * 0.62;
+  let gr = g.createLinearGradient(0, 0, 0, hz); gr.addColorStop(0, '#2d2a5a'); gr.addColorStop(0.6, '#c8577a'); gr.addColorStop(1, '#ffae6b'); g.fillStyle = gr; g.fillRect(0, 0, w, hz);
+  gr = g.createLinearGradient(0, hz, 0, h); gr.addColorStop(0, '#3f6f8a'); gr.addColorStop(1, '#173445'); g.fillStyle = gr; g.fillRect(0, hz, w, h - hz);
+  const ix = w * 0.62;
+  g.fillStyle = '#1f2a22'; g.beginPath(); g.ellipse(ix, hz + 1, 34, 7, 0, Math.PI, 0); g.fill();
+  g.strokeStyle = '#1f2a22'; g.lineWidth = 2; for (const [dx, t] of [[-14, 14], [6, 18], [16, 12]]) { g.beginPath(); g.moveTo(ix + dx, hz - 4); g.quadraticCurveTo(ix + dx + 2, hz - t / 2, ix + dx + 4, hz - t); g.stroke(); }
+  for (let k = 0; k < 9; k++) { const y = hz - 20 - k * 17, r = 10 + k * 4.5; g.fillStyle = `rgba(${60 - k * 3},${55 - k * 3},${55 - k * 3},${0.85 - k * 0.07})`; g.beginPath(); g.arc(ix - 4 + k * k * 0.9, y, r, 0, Math.PI * 2); g.fill(); }
+  gr = g.createRadialGradient(ix - 4, hz - 10, 2, ix - 4, hz - 10, 46); gr.addColorStop(0, 'rgba(255,250,210,1)'); gr.addColorStop(0.3, 'rgba(255,170,60,.9)'); gr.addColorStop(1, 'rgba(255,90,30,0)');
+  g.fillStyle = gr; g.beginPath(); g.arc(ix - 4, hz - 10, 46, 0, Math.PI * 2); g.fill();
+  g.fillStyle = 'rgba(255,170,90,.35)'; g.fillRect(ix - 40, hz + 3, 72, 3); g.fillRect(ix - 24, hz + 9, 40, 2);
+  g.fillStyle = 'rgba(255,255,255,.7)'; g.font = '700 13px Barlow, sans-serif'; g.fillText('0:14', 12, h - 12);   // a video, of course
+};
+const NOTE = `<div class="paper"><h3>To whoever comes looking</h3>
+  <p>If you're reading this, you came. Good. I hoped it would be you.</p>
+  <p>That blast was meant for me. I was off this rock before it went up. Let them think I'm at the bottom of the bay.</p>
+  <p>Victor Crane was never the top of the ladder. He took his orders from someone in Palmera Bay: a clean name, a big smile, and friends in every office downtown. I can't write the name here.</p>
+  <p>They know who you are now. Watch the badges, watch the money, and don't trust anyone who's too happy to help.</p>
+  <p class="sig">When it's time, I'll find you.<br>— an old friend</p>
+  <button>Pocket the note <kbd>Space</kbd></button></div>`;
+ST.SECRET_XP = SECRET_XP; ST.secret = SECRET;
+
 // ---------- the dialogue box ----------
 const talk = { lines: null, i: 0 };
 const showLine = () => {
@@ -133,7 +205,7 @@ $('talk').onclick = () => ST.next();
 // ---------- the chapter being played ----------
 let S = null;          // { k, ch, i, s (step state), target, runner, objs }
 let contact = null, contactK = -1, lockNote = -1, armed = false;   // armed: you've stepped away from the marker since the last chapter (or since you spawned)
-const mark = (x, z, color, r) => { if (S.m) game.rmMarker(S.m); S.m = game.mkMarker(x, z, color, r); if (game.job) { game.job.dest = S.m; game.job.name = CH[S.k].title; } return S.m; };
+const mark = (x, z, color, r) => { if (S.m) game.rmMarker(S.m); S.m = game.mkMarker(x, z, color, r); if (game.job) { game.job.dest = S.m; game.job.name = S.ch.title; } return S.m; };
 const unmark = () => { if (S.m) game.rmMarker(S.m); S.m = null; if (game.job) game.job.dest = null; };
 const follow = (o) => { if (!S.m) return; S.m.x = o.x; S.m.z = o.z; S.m.g.position.set(o.x, 0.2, o.z); };
 const lanePoint = (minD, maxD) => {
@@ -161,15 +233,15 @@ const xz = (o) => ({ x: o.x, z: o.z });
 const STEPS = {
   talk: {
     start: (s) => { unmark(); openTalk(s.lines); },
-    update: () => { game.objective(`<b>${CH[S.k].title}</b>`); return !ST.talking; },
+    update: () => { game.objective(`<b>${S.ch.title}</b>`); return !ST.talking; },
   },
   do: { start: (s) => s.fn(), update: () => true },
   car: { start: unmark, update: (s, p) => { game.objective('Get a <b>car</b>'); return !!p.car; } },
   goto: {
-    start: (s) => { const a = s.at(); s.pt = xz(a); mark(a.x, a.z, s.need === 'foot' ? 0x5ab0ff : 0x3ccf6e, s.r || 4); },
+    start: (s) => { const a = s.at(); s.pt = xz(a); mark(a.x, a.z, s.need === 'foot' ? 0x5ab0ff : 0x3ccf6e, s.r || 4); if (s.y) S.m.g.position.y = s.y(); else if (s.sea) S.m.g.position.y = W.SEA_Y; },
     update: (s, p) => {
       const t = S.target, in_t = s.need !== 'target' || p.car === t;
-      if (s.need === 'target' && (!t || t.dead || !V.list.includes(t))) { fail('The car is wrecked.'); return false; }
+      if (s.need === 'target' && (!t || t.dead || !V.list.includes(t))) { fail(S.ch.wreck || 'The car is wrecked.'); return false; }
       if (!in_t) { game.objective('Get back in ' + t.storyName); return false; }
       if (s.need === 'foot' && p.car) { game.objective(s.text + ' · get out of the car'); }
       else if (s.noHeat && game.heat > 0) game.objective('Lose the cops first');
@@ -184,7 +256,7 @@ const STEPS = {
   steal: {
     start: (s) => { const lp = lanePoint(...s.near) || lanePoint(40, 400); const c = S.target = storyCar(s.type, s.color, lp, 0); c.storyName = s.name; mark(c.x, c.z, 0xff3b3b, 3.4); },
     update: (s, p) => {
-      const c = S.target; if (c.dead || !V.list.includes(c)) { fail('The car is wrecked.'); return false; }
+      const c = S.target; if (c.dead || !V.list.includes(c)) { fail(S.ch.wreck || 'The car is wrecked.'); return false; }
       game.objective('Steal ' + s.name); follow(c); return p.car === c;
     },
   },
@@ -211,7 +283,7 @@ const STEPS = {
   enter: {
     start: () => { const c = S.target; mark(c.x, c.z, 0x3ccf6e, 3.4); },
     update: (s, p) => {
-      const c = S.target; if (c.dead || !V.list.includes(c)) { fail('The car is wrecked.'); return false; }
+      const c = S.target; if (c.dead || !V.list.includes(c)) { fail(S.ch.wreck || 'The car is wrecked.'); return false; }
       game.objective(s.text); follow(c); return p.car === c;
     },
   },
@@ -273,6 +345,22 @@ const STEPS = {
       game.toast('Snap! Got Hollis taking the cash');
       return true;
     },
+  },
+  // goto, by boat. On the way out, the dark boat moored off the island guns it and is gone
+  sail: {
+    start: (s, j) => { STEPS.goto.start(s, j); if (s.raider) { const m = I.stageRaider(); if (m) S.objs.push({ raider: true }); } },
+    update: (s, p, j, dt) => {
+      if (s.raider && !s.seen && I.raider && G.d2(p.x, p.z, I.x, I.z) < 170 * 170) {
+        s.seen = true; I.raiderGo(); G.audio.sfx('horn');
+        game.big('Someone is leaving in a hurry', 'A dark boat tears away from the island'); setTimeout(() => game.toast('Dex (phone): "You see that? Somebody doesn\'t want to be seen. Let them go, check the island."'), 2600);
+      }
+      return STEPS.goto.update(s, p, j, dt);
+    },
+  },
+  // the note in the wreckage: read it, take it
+  note: {
+    start: (s) => { unmark(); s.done = false; card(NOTE, () => { s.done = true; I.showNote(false); G.audio.sfx('cash'); game.toast('You pocket the note'); }); },
+    update: (s) => { game.objective('Read the <b>note</b>'); return s.done; },
   },
   catch: {
     start: (s, j) => { const r = S.runner; mark(r.x, r.z, 0xff3b3b, 1.6); j.t = s.time; },
@@ -390,12 +478,14 @@ const shot = (s, cam) => {
 
 // ---------- starting, running and ending a chapter ----------
 const begin = (k) => {
-  const ch = CH[k];
+  const ch = k === 'secret' ? SECRET : CH[k];
   if (contact) { game.rmMarker(contact); contact = null; contactK = -1; }
+  if (secretM) { game.rmMarker(secretM); secretM = null; }
   S = { k, ch, i: -1, s: null, objs: [], m: null, target: null, runner: null, delay: 2.2 };
-  game.job = { def: { title: ch.title, kind: 'story', story: true, pay: ch.pay }, k: -10 - k, stage: 0, t: 0, name: ch.title };
+  if (ch.secret) I.showNote(true);   // a fresh try: the note is back where you found it
+  game.job = { def: { title: ch.title, kind: 'story', story: true, pay: ch.pay }, k: ch.secret ? -99 : -10 - k, stage: 0, t: 0, name: ch.title };
   game.hidePhone(30);
-  game.big(`Chapter ${k + 1}: ${ch.title}`, `with ${ch.who}`); G.audio.sfx('job');
+  game.big(ch.secret ? `Secret mission: ${ch.title}` : `Chapter ${k + 1}: ${ch.title}`, `with ${ch.who}`); G.audio.sfx('job');
   S.i = 0; S.s = Object.assign({}, ch.steps[0]);   // the first step (a conversation) starts after the title
 };
 const nextStep = () => {
@@ -415,22 +505,48 @@ ST.end = (ok, msg, title) => {
   if (!S) return;
   const pc = G.player.car;
   for (const o of S.objs) {
-    if (A.peds.includes(o)) A.removePed(o);
+    if (o.raider) I.clearRaider();
+    else if (A.peds.includes(o)) A.removePed(o);
     else if (o.isObject3D) G.scene.remove(o);
     else if (V.list.includes(o)) { if (o === pc) { o.story = false; o.keep = false; } else V.remove(o); }
   }
   if (S.m) game.rmMarker(S.m);
   ST.talking = false; $('talk').classList.remove('on'); cineOff();
   const k = S.k, ch = S.ch; S = null; armed = false;
-  if (ok) {
+  if (ok && ch.secret) {
+    game.secret = 2; game.addMoney(ch.pay); game.addXp(ch.xp, 'secret mission');
+    game.big('Secret mission complete', `${ch.title} · +${G.fmt(ch.pay)} · to be continued...`); G.audio.sfx('job'); game.save();
+  } else if (!ok && ch.secret) { game.big('Mission failed', `${msg && msg !== 'The job fell through.' ? msg + ' ' : ''}Go back to the purple marker on the beach to try again.`); G.audio.sfx('fail'); }
+  else if (ok) {
     game.story = k + 1; game.addMoney(ch.pay); game.addXp(ch.xp, 'story');
     if (k === CH.length - 1) { game.big('Palmera Bay is free', `Story complete · +${G.fmt(ch.pay)}`); setTimeout(() => game.toast('Thanks for playing! The city is yours.'), 3200); }
     else { const nx = CH[k + 1]; game.big('Chapter complete', `${ch.title} · +${G.fmt(ch.pay)}${nx.lvl && game.level() < nx.lvl ? ` · next chapter at level ${nx.lvl}` : ''}`); }
     G.audio.sfx('job');
   } else { game.big('Mission failed', `${msg && msg !== 'The job fell through.' ? msg + ' ' : ''}Go back to the gold marker to try again.`); G.audio.sfx('fail'); }
 };
+// the secret mission: at 15,000 XP the post goes up and Dex texts; then a purple marker on the beach
+let secretM = null, secretArmed = false, postDue = 0;
+const secretTick = () => {
+  if (!game.secret && game.xp >= SECRET_XP && game.over <= 0) {
+    game.secret = 1; game.save(); I.need(); postDue = G.time + 2.5;
+    game.big('Secret mission unlocked', '15,000 XP · something just happened out at sea'); G.audio.sfx('job');
+  }
+  if (game.secret >= 1 && !I.ready) I.need();
+  if (postDue && G.time > postDue && !game.modal && !game.paused && !ST.talking && !ST.cine && game.over <= 0) { postDue = 0; card(POST(), null); drawPost(); }
+  const free = game.secret === 1 && I.ready && !postDue && !game.job && !game.race && game.over <= 0 && game.phoneOn();
+  if (!free) { if (secretM && !game.job) { game.rmMarker(secretM); secretM = null; } return ''; }
+  const a = shore();
+  if (!secretM) { secretM = game.mkMarker(a.x, a.z, 0x9b5de5, 3); secretArmed = false; }
+  const p = pos(), d2 = G.d2(p.x, p.z, a.x, a.z);
+  if (!secretArmed) { if (d2 > 14 * 14) secretArmed = true; return ''; }
+  if (d2 > 5 * 5) return '';
+  if (game.heat > 0) return 'Lose the cops before you head out to sea';
+  if (G.crime.job || G.shops.open) return '';
+  begin('secret'); return '';
+};
 // the gold marker for the next chapter, when nothing else is going on
 ST.tick = () => {
+  const sh = secretTick(); if (sh || S) return sh;
   const k = game.story || 0, ch = CH[k];
   const free = ch && !game.job && !game.race && game.over <= 0 && game.phoneOn() && !(ch.lvl && game.level() < ch.lvl);
   if (!free) {
@@ -452,7 +568,7 @@ ST.tick = () => {
   if (G.crime.job || G.shops.open) return '';
   begin(k); return '';
 };
-ST.contact = () => contact && { dest: contact, name: `Story: ${CH[game.story || 0].who}` };
+ST.contact = () => (contact && { dest: contact, name: `Story: ${CH[game.story || 0].who}` }) || (secretM && { dest: secretM, name: 'Secret: the smoke at sea' });
 
 ST.debug = () => S;   // for testing
 })();

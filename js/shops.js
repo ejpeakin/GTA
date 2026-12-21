@@ -20,14 +20,14 @@ const MODS = [
   { id: 'grip', name: 'Racing tires', cost: [800, 1800], desc: 'Better grip in corners' },
   { id: 'nitro', name: 'Nitro kit', cost: [4000], desc: 'Hold Shift while driving for a boost' },
 ];
-// name, price, health, and how much it fills hunger / thirst / sleep
+// name, price, health, and how much it fills: food and drink both go into nourishment, sleep into energy
 const FOOD = [['Taco', 8, 10, { hunger: 25 }], ['Burrito Grande', 25, 25, { hunger: 55 }], ['Family Feast', 60, 40, { hunger: 100, thirst: 30 }],
   ['Agua fresca', 4, 0, { thirst: 40 }], ['Horchata', 5, 0, { thirst: 45, hunger: 5 }]];
 // the Velvet Lounge's menu: drinks and bar food (the pool tables are on the floor, $5 a rack)
 const BAR = [['Fountain soda', 4, 0, { thirst: 40 }], ['Root beer on tap', 6, 0, { thirst: 55 }], ['Sunset punch', 12, 0, { thirst: 80, sleep: 10 }], ['Basket of wings', 14, 0, { hunger: 45 }], ['Loaded nachos', 18, 0, { hunger: 60, thirst: 10 }]];
 const SNACKS = [['Water bottle', 3, 0, { thirst: 45 }], ['Chips and a soda', 6, 5, { hunger: 15, thirst: 25 }], ['Deli sandwich', 9, 5, { hunger: 40 }],
   ['Coffee', 4, 0, { sleep: 12, thirst: 10 }], ['Energy drink', 7, 0, { sleep: 22, thirst: 15 }]];
-const fills = f => Object.entries(f).map(([k, v]) => `${k === 'sleep' ? 'energy' : k} +${v}`).join(', ');
+const fills = f => { const n = Math.min(100, (f.hunger || 0) + (f.thirst || 0)); return [n && `nourishment +${n}`, f.sleep && `energy +${f.sleep}`].filter(Boolean).join(', '); };
 const eat = ([n, c, hp, f]) => ({ name: n, desc: `${fills(f)}${hp ? `, health +${hp}` : ''}`, price: c, act: () => { if (pay(c)) { heal(hp); G.body.feed(f); g().toast(f.thirst > f.hunger || !f.hunger ? 'Refreshing' : 'Delicious'); } } });
 // a first aid kit: some health back, and it bandages bleeding (bones and concussions need a doctor)
 const KIT = () => ({ name: 'First aid kit', desc: 'Health +50 and stops bleeding', price: 90, act: () => { if (pay(90)) { heal(50); if (G.body.inj.bleed) { G.body.heal('bleed'); g().toast('Bandaged up'); } } } });
@@ -117,7 +117,7 @@ const items = (pl) => {
     out.push({ name: 'Overnight stay', desc: 'Full health, fed and rested, out at 7 AM (lose the cops first)', price: 1800, credit: true, act: () => {
       if (g().heat) { g().toast('Lose the cops first'); return; }
       if (!charge(1800)) return; const hrs = (7 - G.tod.hour + 24) % 24 || 24; G.tod.set(7); heal(100); Bd.slept(hrs); Bd.feed({ hunger: 100, thirst: 100 }); S.close(); g().big('Discharged', G.tod.clock()); } });
-    out.push({ name: 'Hospital cafeteria', desc: 'hunger +50, thirst +50', price: 35, credit: true, act: () => { if (charge(35)) Bd.feed({ hunger: 50, thirst: 50 }); } });
+    out.push({ name: 'Hospital cafeteria', desc: 'nourishment +100', price: 35, credit: true, act: () => { if (charge(35)) Bd.feed({ hunger: 50, thirst: 50 }); } });
   }
   if (pl.type === 'biz') {
     bizRow(pl, out);

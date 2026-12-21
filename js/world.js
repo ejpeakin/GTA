@@ -474,6 +474,7 @@ W.collide = (p, r, swim) => {
   }
   // swimmers can go off the edge into the sea, out to a limit
   if (swim) {
+    const ih = G.isle && G.isle.collide(p, r); if (ih) hit = ih;
     const L = W.SEA_OUT, x = G.clamp(p.x, B.x0 - L, B.x1 + L), z = G.clamp(p.z, B.z0 - L, B.z1 + L);
     if (x !== p.x || z !== p.z) { const nx = Math.sign(x - p.x), nz = Math.sign(z - p.z); p.x = x; p.z = z; hit = { nx, nz, pen: 0.1, edge: true }; }
     return hit;
@@ -500,6 +501,8 @@ W.SEA_Y = -1.2; W.SEA_OUT = 420; W.FLOOR = -14;
 W.seaAt = (x, z) => {
   const dx = Math.max(B.x0 - x, 0, x - B.x1), dz = Math.max(B.z0 - z, 0, z - B.z1), d = Math.hypot(dx, dz);
   if (d <= 0) return { d: 0, floor: 0, land: true };
+  const isle = G.isle && G.isle.groundAt(x, z);   // the secret mission's island, way out past the beach
+  if (isle != null) return { d: 0, floor: isle, land: false, depth: W.SEA_Y - isle, isle: true };
   const beach = z > B.z1 && x > B.x0 && x < B.x1;
   const floor = Math.max(W.FLOOR, beach ? 0.13 - (z - B.z1) * 0.25 : W.SEA_Y - 3 - d * 0.25);
   return { d, floor, land: false, depth: W.SEA_Y - floor };

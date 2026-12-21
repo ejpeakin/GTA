@@ -20,6 +20,8 @@ V.TYPES = {
   chopper: { name: 'Night Rider', len: 2.15, wid: 0.8, hgt: 1.2, top: 56, acc: 15, grip: 8, turn: 2.6, mass: 280, bike: true, seat: [0.66, -0.3], colors: ['#ffffff'] },
   // the race car (js/racecar.js): the fastest thing on four wheels, and the priciest
   formula: { name: 'Apex GP', len: 4.6, wid: 2.03, hgt: 1.41, top: 78, acc: 25, grip: 11.5, turn: 2.85, mass: 850, colors: ['#c1121f', '#2b2b2b', '#f2f2f2', '#1f6feb', '#ffb703'] },
+  // Dex's fishing boat (js/boats.js, loaded with the secret mission's island): it only goes where the water is deep enough
+  boat: { name: "Dex's Trawler", len: 9, wid: 3.5, hgt: 2, top: 22, acc: 7, grip: 2.2, turn: 1.15, mass: 3000, boat: true, colors: ['#d5c1aa'] },
   police: { name: 'Patrol Interceptor', len: 4.7, wid: 1.95, hgt: 1.45, top: 46, acc: 11, grip: 8.5, turn: 2.45, mass: 1500, colors: ['#f5f7fa'] },
 };
 V.trafficMix = ['bus', 'roadster', 'compact', 'compact', 'sedan', 'sedan', 'sedan', 'taxi', 'van', 'pickup', 'pickup', 'muscle', 'sports'];
@@ -310,6 +312,11 @@ V.model = (type, color) => {
     const beam = new THREE.Mesh(V.beamGeo, V.beamMat); beam.position.set(0, 0.06, d.len / 2 + 5.2); root.add(beam);
     return { root, body, wheels, extra: {}, bodyM: paint };
   }
+  if (type === 'boat' && G.boatModels) {
+    // 'Ship Low-poly' by GerberArt (CC BY 4.0): flat-coloured, the water line at y=0 (V.sync floats it on the sea)
+    const m = G.isle.mesh(G.boatModels.ship.parts, true); body.add(m);
+    return { root, body, wheels: [], extra: {}, bodyM: m.children[0].material };
+  }
   if (type === 'pickup') return pickupModel(root, body, d, color);
   const L = d.len, Wd = d.wid, bodyM = V.mat(color);
   const sporty = type === 'sports' || type === 'super', boxy = type === 'van' || type === 'armored';
@@ -398,6 +405,21 @@ V.drive = (c, inp, dt) => {
 
 V.collideStatic = (c, onHit) => {
   const fx = Math.sin(c.h), fz = Math.cos(c.h);
+  if (c.d.boat) {
+    // a boat runs aground where the water gets shallow (the beach, the island) and bumps off rocks: back to where it last floated
+    let ground = false;
+    for (const o of c.offs) {
+      const p = { x: c.x + fx * o, z: c.z + fz * o }, s = W().seaAt(p.x, p.z);
+      if (s.land || s.depth < 0.7) ground = true;
+      if (G.isle && G.isle.collide(p, c.r * 0.8)) ground = true;
+    }
+    if (ground && c.flX != null) {
+      const imp = V.speed(c); c.x = c.flX; c.z = c.flZ; c.vx *= -0.25; c.vz *= -0.25; c.av = 0;
+      if (imp > 4) onHit && onHit(c, 3 + imp * 0.4, null);
+    } else { c.flX = c.x; c.flZ = c.z; }
+    const p = { x: c.x, z: c.z }; if (W().collide(p, c.r, true)) { c.x = p.x; c.z = p.z; c.vx *= 0.5; c.vz *= 0.5; }   // the edge of the map
+    return;
+  }
   for (const o of c.offs) {
     const ox = fx * o, oz = fz * o, p = { x: c.x + ox, z: c.z + oz };
     const hit = W().collide(p, c.r);
@@ -451,6 +473,17 @@ V.sync = (c, dt) => {
   if (c.d.bike) {
     const sp = V.speed(c), want = c.driver ? -c.steer * G.clamp(sp / 10, 0, 1) * 0.5 : c.dead ? 1.35 : 0.13;
     c.lean = G.lerp(c.lean || 0, want, Math.min(1, dt * (c.driver ? 5 : 3))); c.mesh.rotation.z = c.lean; c.m.body.rotation.z = 0;
+  }
+  if (c.d.boat) {
+    // it floats: a slow bob and roll, the bow lifts with speed, and white water off the hull
+    const sp = V.speed(c), t = G.time + c.id % 7;
+    c.y = W().SEA_Y + Math.sin(t * 1.3) * 0.07 + Math.min(0.2, sp * 0.01); c.mesh.position.y = c.y;
+    c.m.body.rotation.x = -Math.min(0.07, sp * 0.004) + Math.sin(t * 1.1) * 0.012; c.m.body.rotation.z = c.tilt * 2 + Math.sin(t * 0.9) * 0.02;
+    if (sp > 2 && Math.random() < dt * Math.min(24, sp * 1.5)) {
+      const fx = Math.sin(c.h), fz = Math.cos(c.h), side = Math.random() < 0.5 ? -1 : 1, back = Math.random() < 0.5;
+      const x = back ? c.x - fx * 4.8 : c.x + fx * 3 + fz * side * 1.6, z = back ? c.z - fz * 4.8 : c.z + fz * 3 - fx * side * 1.6;
+      V.fx.puff(x, W().SEA_Y + 0.2, z, 0xffffff, 0, back ? 1.8 : 1.1, 0.7);
+    }
   }
   for (const w of c.m.wheels) { w.w.rotation.x = c.spin; if (w.front) w.piv.rotation.y = c.steer * 0.45; }
   if (c.m.extra.red) {

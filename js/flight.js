@@ -208,8 +208,8 @@ const heliShoot = (H) => {
   if (G.audio.on) { G.audio.burst(0.12, 900, 0.18, 1.5); G.audio.tone(140, 0.12, 'square', 0.05, -60); }
   if (!hit) { V.fx.puff(tx + ox, 0.3, tz + oz, 0xcfc6b8, 0, 0.5, 0.8); return; }
   if (FL.on) { F.hp = (F.hp || 100) - 3; if (F.hp <= 0) { F.hp = 100; crash('The chopper shot you down'); } }
-  else if (car) { V.damage(car, 4); V.fx.puff(tx, 1.2, tz, 0xffcf70, 0, 0.4, 0.5); }
-  else { g().hurt(7, 'shot'); G.shake = Math.max(G.shake, 0.3); V.fx.puff(tx, 1.2, tz, 0x9e0f22, 0, 0.4, 0.6); }
+  else if (car) { V.damage(car, 3.2); V.fx.puff(tx, 1.2, tz, 0xffcf70, 0, 0.4, 0.5); }
+  else { g().hurt(5.5, 'shot'); G.shake = Math.max(G.shake, 0.3); V.fx.puff(tx, 1.2, tz, 0x9e0f22, 0, 0.4, 0.6); }
 };
 const updateHeli = (dt) => {
   const p = G.player, gm = g(), M = heliMesh;

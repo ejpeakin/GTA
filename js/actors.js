@@ -285,7 +285,10 @@ A.updatePlayerFoot = (p, dt) => {
   W().collide(p, 0.4, true);
   if (p.swim && Math.hypot(p.vx, p.vz) > 1 && Math.random() < dt * 6) V().fx.puff(p.x - Math.sin(p.h) * 0.8, W().SEA_Y + 0.1, p.z - Math.cos(p.h) * 0.8, 0xffffff, 0, 0.7, 0.5);
   const hit = p.jy > 1 ? null : carPush(p, 0.4);
-  if (hit) { p.down = 1.6; p.vx = hit.nx * hit.rel * 0.8; p.vz = hit.nz * hit.rel * 0.8; G.game.hurt(hit.rel * 2.5, 'car', { rel: hit.rel }); G.audio.sfx('thud'); }
+  if (hit) {   // a cruiser knocking you down is trying to stop you, not kill you: a bit less damage, a few less broken bones
+    const cop = hit.c.ai && hit.c.ai.cop, k = cop ? 0.8 : 1;
+    p.down = 1.6; p.vx = hit.nx * hit.rel * 0.8; p.vz = hit.nz * hit.rel * 0.8; G.game.hurt(hit.rel * 2.5 * k, 'car', { rel: hit.rel * (cop ? 0.9 : 1) }); G.audio.sfx('thud');
+  }
   syncPerson(p, dt, Math.hypot(p.vx, p.vz));
 };
 const syncPerson = (p, dt, speed) => {
@@ -293,7 +296,7 @@ const syncPerson = (p, dt, speed) => {
   p.m.root.rotation.x = G.lerp(p.m.root.rotation.x, p.down > 0 ? -Math.PI / 2 : 0, Math.min(1, dt * 10));
   // the player's height: on the ground, down the beach into the water, or floating with the head out (lower when stroking)
   const sea = p.sea, SY = W().SEA_Y;
-  const want = p.swim ? SY - (speed > 0.4 ? 1.02 : 1.42) : sea && !sea.land ? Math.min(0, sea.floor) : 0;
+  const want = p.swim ? SY - (speed > 0.4 ? 1.02 : 1.42) : sea && !sea.land ? (sea.isle ? sea.floor : Math.min(0, sea.floor)) : 0;
   p.baseY = p.baseY == null ? want : G.lerp(p.baseY, want, Math.min(1, dt * 5));
   p.m.root.position.y = p.baseY + (p.down > 0 ? 0.25 : 0) + (p.jy || 0) - (p.land > 0 ? Math.sin(p.land / 0.16 * Math.PI) * 0.12 : 0);
   if (p.m.anim) A.heroAnim(p, p.down > 0 ? 0 : speed, dt); else A.animate(p.m, p.down > 0 ? 0 : speed, dt);

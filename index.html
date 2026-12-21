@@ -27,7 +27,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--deep);color:var(
 .bars label{display:flex;align-items:center;gap:6px;font:700 12px Barlow,sans-serif;color:#fff8ee}
 .bars span{width:clamp(100px,16vw,150px);height:9px;border-radius:5px;background:#0008;overflow:hidden;border:2px solid #0009}
 .bars i{display:block;height:100%;width:100%;transition:width .15s}
-#xb i{background:linear-gradient(90deg,#3a86ff,#ff5fa2,#ff9a2e)}#xpPop{font:700 13px Barlow,sans-serif;color:#ffd6f0;text-shadow:0 1px 2px #000;opacity:0;transition:opacity .3s;min-height:16px}#xpPop.on{opacity:1}#hu i{background:#ff9f43}#th i{background:#48cae4}#sl i{background:#b388ff}.bars span.low{animation:lowbar 1s infinite}@keyframes lowbar{50%{border-color:#ff3b30}}#inj{font:800 13px Barlow,sans-serif;color:#fff;background:#c1121fcc;border-radius:6px;padding:3px 8px;margin-top:3px;text-align:right}#hp i{background:#ff4d4d}#st i{background:#ffd23f}#st.tired i{background:#a08a3a}#cb i{background:#7fd1ff}#nb i{background:#3aa0ff}
+#xb i{background:linear-gradient(90deg,#3a86ff,#ff5fa2,#ff9a2e)}#xpPop{font:700 13px Barlow,sans-serif;color:#ffd6f0;text-shadow:0 1px 2px #000;opacity:0;transition:opacity .3s;min-height:16px}#xpPop.on{opacity:1}#nu i{background:linear-gradient(90deg,#ff9f43,#48cae4)}#sl i{background:#b388ff}.bars span.low{animation:lowbar 1s infinite}@keyframes lowbar{50%{border-color:#ff3b30}}#inj{font:800 13px Barlow,sans-serif;color:#fff;background:#c1121fcc;border-radius:6px;padding:3px 8px;margin-top:3px;text-align:right}#hp i{background:#ff4d4d}#st i{background:#ffd23f}#st.tired i{background:#a08a3a}#cb i{background:#7fd1ff}#nb i{background:#3aa0ff}
 #clock{font:700 clamp(13px,2vw,16px) Barlow,sans-serif;color:#fff8ee}
 #loot{top:clamp(150px,20vh,190px);right:16px;background:#3a2a00d9;color:#ffd166;padding:6px 12px;border-radius:8px;font-weight:700;text-shadow:none;max-width:60vw}
 #prog{bottom:clamp(160px,24vh,210px);left:50%;transform:translateX(-50%);display:none;width:min(320px,70vw);text-align:center;font-weight:700;text-shadow:0 2px 0 #000}
@@ -56,6 +56,20 @@ body.cine>*:not(#view):not(#cine):not(script):not(style){visibility:hidden!impor
 #stop.mad{border-left-color:#ff3b3b}#stop.mad .who{color:#ff8a8a}#stop.mad.on .say{animation:shout .45s}
 @keyframes shout{0%,100%{transform:none}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
 #stop kbd{background:#3f7bff;color:#fff;border-radius:4px;padding:0 7px;font:800 13px Barlow,sans-serif}
+#scard{position:fixed;inset:0;display:none;place-items:center;z-index:60;background:#05070bcc;font-family:Barlow,sans-serif}#scard.on{display:grid}
+#scard .phone{width:min(400px,92vw);background:#0f1115;border:2px solid #2b2f38;border-radius:26px;padding:16px 14px 14px;color:#eef1f6;box-shadow:0 24px 70px #000d}
+#scard .app{display:flex;justify-content:space-between;align-items:center;font:900 19px Barlow,sans-serif;color:#ff6b3d;letter-spacing:.02em;margin:0 4px 10px}#scard .app span{font:700 12px Barlow,sans-serif;color:#8a93a6}
+#scard .post{background:#171a21;border-radius:14px;padding:12px}#scard .head{display:flex;gap:10px;align-items:center}
+#scard .av{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#3ab7e8,#2bb673);display:grid;place-items:center;font:900 17px Barlow,sans-serif;color:#fff}
+#scard .head b{display:block;font-size:15px}#scard .head small{color:#8a93a6;font-size:13px}#scard .post p{margin:10px 0;font-size:15px;line-height:1.35}#scard .post p i{color:#5ab0ff;font-style:normal}
+#scard canvas{width:100%;border-radius:10px;display:block}#scard .stats{display:flex;gap:16px;color:#8a93a6;font-size:13px;margin-top:8px}
+#scard .sms{margin-top:12px;background:#171a21;border-radius:14px;padding:10px 12px}#scard .sms .from{font:800 12px Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#3fbfa8;margin-bottom:6px}
+#scard .bub{background:#2a2f3a;border-radius:14px 14px 14px 4px;padding:9px 12px;font-size:15px;line-height:1.35}
+#scard button{margin-top:12px;width:100%;padding:11px;border:0;border-radius:10px;background:#9b5de5;color:#fff;font:800 16px Barlow,sans-serif;cursor:pointer}#scard kbd{background:#0006;border-radius:4px;padding:0 6px;margin-left:6px}
+#scard .paper{width:min(480px,92vw);background:radial-gradient(ellipse at 30% 20%,#fbf3dc,#e9dbb4 70%,#cdb98a);color:#2b2118;padding:26px 30px 22px;box-shadow:0 24px 70px #000d;transform:rotate(-1.2deg);
+  clip-path:polygon(0 3%,4% 0,12% 2%,22% 0,35% 1%,48% 0,60% 2%,74% 0,86% 1%,96% 0,100% 4%,99% 20%,100% 38%,98% 55%,100% 72%,99% 88%,100% 97%,92% 100%,78% 98%,64% 100%,50% 99%,36% 100%,22% 98%,8% 100%,0 96%,1% 80%,0 62%,2% 44%,0 26%)}
+#scard .paper h3{margin:0 0 10px;font:italic 800 15px Georgia,serif;letter-spacing:.08em;color:#7a2e1a;text-transform:uppercase}
+#scard .paper p{margin:0 0 10px;font:17px/1.45 Georgia,'Times New Roman',serif}#scard .paper .sig{text-align:right;font-style:italic}#scard .paper button{background:#3b2a1c}
 #court{position:fixed;inset:0;display:none;place-items:center;z-index:60;background:radial-gradient(ellipse at center,#2a1a0ecc,#0d0805f2)}#court.on{display:grid}
 #court .cbox{width:min(560px,92vw);background:linear-gradient(#5a3a22,#432a17);border:3px solid #c9a227;border-radius:12px;padding:22px 28px;color:#f4ead6;font-family:Barlow,sans-serif;box-shadow:0 20px 60px #000c;text-align:center}
 #court .cseal{font-size:46px;color:#e8c766;line-height:1}#court h2{margin:6px 0 0;font:900 26px Barlow,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#f2d57a}
@@ -142,7 +156,7 @@ body.intitle #phone{display:none}
 #phone kbd{font:800 12px Barlow,sans-serif;background:#0003;border-radius:4px;padding:1px 6px;margin-right:4px}
 #phone .tm{height:3px;background:#ffffff1a;border-radius:2px;overflow:hidden}#phone .tm i{display:block;height:100%;background:var(--sun);width:100%}
 #needs{left:calc(clamp(120px,22vw,190px) + 30px);bottom:16px;justify-items:start;background:#0007;padding:7px 10px;border-radius:10px;text-shadow:none}
-#needs label{display:grid;grid-template-columns:50px auto;gap:6px}
+#needs label{display:grid;grid-template-columns:78px auto;gap:6px}
 #needs span{width:clamp(80px,12vw,130px)}
 #debt{font:700 12px Barlow,sans-serif;color:#ffd166;max-width:220px;margin-top:2px}#debt .late{color:#ff6b6b;animation:lowbar 1s infinite}
 #mini{left:16px;bottom:16px;width:clamp(120px,22vw,190px);aspect-ratio:1;border-radius:50%;border:4px solid #0009;box-shadow:0 4px 14px #0007;background:#0d4f5c}
@@ -172,6 +186,9 @@ body.intitle .hud,body.intitle #touch{visibility:hidden}
 #title h1 span,#title h1 em{display:block;padding:.12em 0 .06em;margin:-.12em 0 -.06em;background:linear-gradient(180deg,#2f8cff 18%,#ff4fa3 52%,#ff9a1f 86%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 5px 16px #0009)}
 #title h1 em{font-style:normal;font-size:.62em;letter-spacing:.06em}
 #title .tag{margin:0;max-width:440px;font:500 clamp(15px,1.7vw,18px)/1.45 Barlow,sans-serif;color:#d9d3c8;animation:rise 1s .5s both}
+#lvcard{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 12px;width:min(340px,80vw);padding:10px 14px;margin-left:22px;background:#0008;border:1px solid #ffffff22;border-radius:10px;animation:rise 1s .8s both}
+#lvcard b{font:900 22px Barlow,sans-serif;color:#fff}#lvcard span{display:block;height:9px;border-radius:5px;background:#ffffff22;overflow:hidden}#lvcard span i{display:block;height:100%;width:0}
+#lvcard small{grid-column:1/-1;font:600 13px Barlow,sans-serif;color:#cfc8bc;letter-spacing:.04em}
 #title nav{display:grid;gap:2px;justify-items:start;animation:rise 1s .65s both}
 #title nav button{all:unset;box-sizing:border-box;position:relative;cursor:pointer;padding:6px 18px 6px 22px;min-height:42px;font:700 clamp(17px,2vw,21px) Barlow,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#cfc8bc;transition:color .2s,transform .25s,letter-spacing .25s}
 #title nav button::before{content:"";position:absolute;left:0;top:50%;width:4px;height:0;background:linear-gradient(#ffd27a,#ff5d4a);transform:translateY(-50%);transition:height .25s}
@@ -229,7 +246,6 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
   <div class="bars">
     <label>Health<span id="hp"><i></i></span></label>
     <label>Stamina<span id="st"><i></i></span></label>
-    <label id="xpl">Lv 1<span id="xb"><i></i></span></label>
     <label id="carl">Car<span id="cb"><i></i></span></label>
     <label id="nol">Nitro<span id="nb"><i></i></span></label>
   </div>
@@ -244,6 +260,7 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 <div id="lowhp"></div><div id="wasted"></div>
 <div id="cine"><div class="bar t"></div><div class="ttl"><h1>The End</h1><p>Great Thief Adventure</p></div><div class="fade"></div><div class="bar b"><p class="sub"></p></div><div class="skip">SPACE · SKIP</div></div>
 <div id="stop"><b class="who"><i></i><span></span></b><p class="say"></p><p class="res"></p><div class="opts"></div></div>
+<div id="scard"></div>
 <div id="court"><div class="cbox">
   <div class="cseal">&#9878;</div>
   <h2>Palmera County Courthouse</h2>
@@ -265,8 +282,7 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 <div class="hud" id="flyhud" style="display:none"></div>
 <canvas class="hud" id="mini" width="380" height="380"></canvas>
 <div class="hud bars" id="needs">
-  <label>Hunger<span id="hu"><i></i></span></label>
-  <label>Thirst<span id="th"><i></i></span></label>
+  <label>Nourishment<span id="nu"><i></i></span></label>
   <label>Energy<span id="sl"><i></i></span></label>
   <div id="debt" style="display:none"></div>
 </div>
@@ -325,6 +341,7 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
       <button data-panel="pCredits">Credits</button>
       <button id="gfxbtn">Graphics: Auto</button>
     </nav>
+    <div id="lvcard"><b id="lvN">Lv 1</b><span id="xb"><i></i></span><small id="lvX">0 / 100 XP</small></div>
   </div>
   <div class="panel" id="pControls">
     <h3>Controls</h3>
@@ -348,7 +365,7 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
   </div>
   <div class="panel" id="pCredits">
     <h3>Credits</h3>
-    <p class="credits">3D models from Sketchfab:<br><b>PS1 Police Car</b> by zufari4 (CC BY 4.0)<br><b>Old Rusty Car</b> by Renafox (CC BY-NC 4.0)<br><b>CCity Building Set 1</b> by Neberkenezer (CC BY 4.0)<br><b>the wharf – Lake Sea</b> by adventurer (CC BY 4.0)<br><b>Low-Poly Bren Gun</b> by TastyTony (CC BY 4.0)<br><b>Guns Low poly</b> by Satendra Saraswat (CC BY 4.0)<br><b>C17 Plane Game-Ready</b> by HaVe (CC BY 4.0)<br><b>Blue stick-figure like humanoid</b> by zerckmod (CC BY 4.0)<br><b>Great White Shark</b> by LostBoyz2078 (CC BY-NC 4.0)<br><b>PS1/Low Poly Great White Shark</b> by Jellypack (CC BY-NC 4.0)<br><b>Motorcycle low poly</b> by Thehakan (CC BY 4.0)<br><b>Low Poly Motorcycle 001</b> by tedpermana (CC BY 4.0)<br><b>Race Car Low Poly</b> by Francisco (CC BY 4.0)<br><b>Bar</b> by Vladyslav Holhanov (CC BY 4.0)</p>
+    <p class="credits">3D models from Sketchfab:<br><b>PS1 Police Car</b> by zufari4 (CC BY 4.0)<br><b>Old Rusty Car</b> by Renafox (CC BY-NC 4.0)<br><b>CCity Building Set 1</b> by Neberkenezer (CC BY 4.0)<br><b>the wharf – Lake Sea</b> by adventurer (CC BY 4.0)<br><b>Low-Poly Bren Gun</b> by TastyTony (CC BY 4.0)<br><b>Guns Low poly</b> by Satendra Saraswat (CC BY 4.0)<br><b>C17 Plane Game-Ready</b> by HaVe (CC BY 4.0)<br><b>Blue stick-figure like humanoid</b> by zerckmod (CC BY 4.0)<br><b>Great White Shark</b> by LostBoyz2078 (CC BY-NC 4.0)<br><b>PS1/Low Poly Great White Shark</b> by Jellypack (CC BY-NC 4.0)<br><b>Motorcycle low poly</b> by Thehakan (CC BY 4.0)<br><b>Low Poly Motorcycle 001</b> by tedpermana (CC BY 4.0)<br><b>Race Car Low Poly</b> by Francisco (CC BY 4.0)<br><b>Bar</b> by Vladyslav Holhanov (CC BY 4.0)<br><b>Low Poly Island</b> by EdwinRC (CC BY 4.0)<br><b>Ship Low-poly</b> by GerberArt (CC BY 4.0)<br><b>Fast Assault Boat (Low Poly)</b> by michael-dg (CC BY 4.0)</p>
   </div>
   <div class="foot">
     <span class="press"><kbd>Enter</kbd>Press to play</span>
@@ -357,25 +374,25 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/core.js?v=50"></script>
-<script src="js/citykit.js?v=50"></script><script src="js/wharf.js?v=50"></script><script src="js/plane.js?v=50"></script>
-<script src="js/palm.js?v=50"></script>
-<script src="js/world.js?v=50"></script>
-<script src="js/airport.js?v=50"></script>
-<script src="js/vehicles.js?v=50"></script>
-<script src="js/actors.js?v=50"></script>
-<script src="js/motorbikes.js?v=50"></script>
-<script src="js/racecar.js?v=50"></script><script src="js/bus.js?v=50"></script><script src="js/rusty.js?v=50"></script><script src="js/policecar.js?v=50"></script><script src="js/hero.js?v=50"></script><script src="js/heroanims.js?v=50"></script><script src="js/sharks.js?v=50"></script>
-<script src="js/time.js?v=50"></script>
-<script src="js/crime.js?v=50"></script>
-<script src="js/shops.js?v=50"></script>
-<script src="js/gps.js?v=50"></script><script src="js/arcade.js?v=50"></script>
-<script src="js/palace.js?v=50"></script><script src="js/boutique.js?v=50"></script><script src="js/barmodel.js?v=50"></script><script src="js/bar.js?v=50"></script><script src="js/showroom.js?v=50"></script><script src="js/bank.js?v=50"></script><script src="js/bren.js?v=50"></script><script src="js/weapons.js?v=50"></script>
-<script src="js/sea.js?v=50"></script>
-<script src="js/beach.js?v=50"></script>
-<script src="js/body.js?v=50"></script>
-<script src="js/game.js?v=50"></script>
-<script src="js/flight.js?v=50"></script>
-<script src="js/campaign.js?v=50"></script>
+<script src="js/core.js?v=51"></script>
+<script src="js/citykit.js?v=51"></script><script src="js/wharf.js?v=51"></script><script src="js/plane.js?v=51"></script>
+<script src="js/palm.js?v=51"></script>
+<script src="js/world.js?v=51"></script>
+<script src="js/airport.js?v=51"></script>
+<script src="js/vehicles.js?v=51"></script>
+<script src="js/actors.js?v=51"></script>
+<script src="js/motorbikes.js?v=51"></script>
+<script src="js/racecar.js?v=51"></script><script src="js/bus.js?v=51"></script><script src="js/rusty.js?v=51"></script><script src="js/policecar.js?v=51"></script><script src="js/hero.js?v=51"></script><script src="js/heroanims.js?v=51"></script><script src="js/sharks.js?v=51"></script>
+<script src="js/time.js?v=51"></script>
+<script src="js/crime.js?v=51"></script>
+<script src="js/shops.js?v=51"></script>
+<script src="js/gps.js?v=51"></script><script src="js/arcade.js?v=51"></script>
+<script src="js/palace.js?v=51"></script><script src="js/boutique.js?v=51"></script><script src="js/barmodel.js?v=51"></script><script src="js/bar.js?v=51"></script><script src="js/showroom.js?v=51"></script><script src="js/bank.js?v=51"></script><script src="js/bren.js?v=51"></script><script src="js/weapons.js?v=51"></script>
+<script src="js/sea.js?v=51"></script>
+<script src="js/beach.js?v=51"></script><script src="js/isle.js?v=51"></script>
+<script src="js/body.js?v=51"></script>
+<script src="js/game.js?v=51"></script>
+<script src="js/flight.js?v=51"></script>
+<script src="js/campaign.js?v=51"></script>
 </body>
 </html>
