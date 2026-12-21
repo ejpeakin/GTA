@@ -574,10 +574,10 @@ const updateRaceJob = (j, car, at, dt) => {
 };
 
 // ---------- HUD helpers ----------
-const objective = html => { $('obj').style.display = 'block'; if ($('objtxt').innerHTML !== html) $('objtxt').innerHTML = html; $('timer').textContent = game.job && game.job.t ? Math.ceil(game.job.t) + 's' : ''; };
+const objective = html => { if (G.padText) html = G.padText(html); $('obj').style.display = 'block'; if ($('objtxt').innerHTML !== html) $('objtxt').innerHTML = html; $('timer').textContent = game.job && game.job.t ? Math.ceil(game.job.t) + 's' : ''; };
 const toast = t => { $('toast').textContent = G.padText ? G.padText(t) : t; game.toastT = 2.5; };
 const AREA_SUB = { 'Palmera Bay Airport': 'runway, control tower and a parked C-17', 'The Hood': 'brick walk-ups, pawn shops and ball courts', 'Downtown': 'glass towers and big money', 'Midtown': 'offices, traffic and Dex\'s Garage', 'The Docks': 'warehouses on the bay', 'Market District': 'shops, offices and busy sidewalks', 'Ocean Drive': 'condos by the sand', 'Palm Heights': 'quiet streets out of town', 'Palmera Lake': 'docks and still water', 'Sunset Beach': 'sand, surf and tacos', 'Bayside Promenade': 'palms along the bay', 'Harbor Line': 'the edge of the bay' };
-const big = (t, sub = '') => { const b = $('big'); b.textContent = t; if (sub) { const s = document.createElement('small'); s.textContent = sub; b.appendChild(s); } b.style.opacity = 1; game.msgT = 3; };
+const big = (t, sub = '') => { const b = $('big'), pt = G.padText || (x => x); b.textContent = pt(t); if (sub) { const s = document.createElement('small'); s.textContent = pt(sub); b.appendChild(s); } b.style.opacity = 1; game.msgT = 3; };
 const addMoney = v => { game.money = Math.max(0, game.money + v); };
 const bagGeo = new THREE.BoxGeometry(0.8, 0.8, 0.8), bagMat = new THREE.MeshLambertMaterial({ color: 0xd9b26a, emissive: 0x3a2a08 });
 game.dropCash = (x, z, v, loot) => { const m = new THREE.Mesh(bagGeo, bagMat); bagGeo.computeBoundingBox(); m.position.set(x, 0.2 - bagGeo.boundingBox.min.y, z); m.rotation.y = Math.random() * 6.28; m.castShadow = true; scene.add(m); pickups.push({ kind: 'cash', m, x, z, v, temp: true, loot }); };
@@ -604,7 +604,7 @@ const setHeat = h => {
 };
 // your rap sheet for this chase: what the judge reads out if you're busted (wiped when you lose the cops)
 // minor misdemeanours only (speeding, a scuffle, a car that might be hot): a patrol pulls you over instead of a chase
-const MINOR = { ped: 1, steal: 1, speed: 1, bump: 1, maxHeat: 1 };
+const MINOR = { ped: 1, steal: 1, speed: 1, bump: 1, dui: 1, maxHeat: 1 };
 const minorRap = () => Object.keys(game.rap).every(k => MINOR[k]);
 game.rap = {};
 game.charge = (kind) => { if (game.over > 0) return; game.rap[kind] = (game.rap[kind] || 0) + 1; };
@@ -624,6 +624,7 @@ game.crime = (kind) => {
   else if (kind === 'boom') { if (game.heat < 2) setHeat(game.heat + 1); else climb(2); }
   else if (kind === 'bump') { if (!game.heat) toast('You crashed into a police car!'); setHeat(Math.max(game.heat, 1)); }
   else if (kind === 'speed') { setHeat(Math.max(game.heat, 1)); toast('A patrol car clocked you speeding'); }
+  else if (kind === 'dui') { setHeat(Math.max(game.heat, 1)); toast('A patrol car saw you weaving all over the road'); }
 };
 // cause (and o) say what hurt you, so the body can pick an injury: 'car', 'bail', 'blast', 'bite', 'crash'
 game.hurt = (dmg, cause, o) => {
@@ -783,7 +784,7 @@ const CHARGES = {
   ped: ['Assault', 1], cop: ['Assaulting a police officer', 3], steal: ['Grand theft auto', 2], copcar: ['Theft of a police vehicle', 4],
   boom: ['Arson and criminal damage', 3], store: ['Armed robbery of a store', 3], bank: ['Bank robbery', 8], truck: ['Robbing an armored truck', 6],
   plane: ['Theft of a military aircraft', 10], heli: ['Destroying a police helicopter', 8],
-  speed: ['Reckless driving', 1], bump: ['Careless driving: hitting a police vehicle', 1], evade: ['Failure to stop for police', 2], bribe: ['Attempted bribery of a police officer', 2],
+  speed: ['Reckless driving', 1], dui: ['Driving under the influence', 2], bump: ['Careless driving: hitting a police vehicle', 1], evade: ['Failure to stop for police', 2], bribe: ['Attempted bribery of a police officer', 2],
 };
 const sentence = () => {
   const r = game.rap || {}, lines = [];
@@ -825,7 +826,7 @@ const courtroom = (v) => {
 // ---------- the traffic stop: an officer walks up for a word. Be polite, talk your way out, slip them cash or run ----------
 const OFFICERS = ['Ruiz', 'Daniels', 'Okafor', 'Brennan', 'Castillo', 'Park', 'Whitaker'];
 const pullOver = () => {
-  const p = G.player, car = p.car, r = game.rap, why = r.steal && car ? 'steal' : r.bump ? 'bump' : r.ped ? 'ped' : r.speed ? 'speed' : 'ped';
+  const p = G.player, car = p.car, r = game.rap, why = r.dui && car ? 'dui' : r.steal && car ? 'steal' : r.bump ? 'bump' : r.ped ? 'ped' : r.speed ? 'speed' : 'ped';
   game.stop = null; game.cuff = 0; game.paused = true; game.modal = true;
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
   if (car) { car.vx = car.vz = 0; car.vf = 0; }
@@ -838,35 +839,37 @@ const pullOver = () => {
     ped: G.pick(['You think you can just shove people around in MY city?! Hands where I can see them!', 'I just watched you knock somebody flat! What the hell is wrong with you?!']),
     steal: G.pick(['Don\'t even THINK about lying to me. This car is stolen and we both know it!', 'Stolen plates?! In broad daylight?! You\'ve got some nerve!']),
     bump: G.pick(['You SMASHED my cruiser! Do you have any idea what you just did?!', 'Are you BLIND?! You just rammed a police car! Hands on the wheel, now!']),
+    dui: G.pick(['I can SMELL it from here! You were all over the road! You could have killed somebody!', 'Are you DRUNK?! You nearly put that car through a storefront! Out. Of. The. Car.']),
   }[why] : {
     speed: G.pick(['License and registration. Know how fast you were going back there?', 'You were flying through my street. Where\'s the fire?']),
     ped: car ? 'Somebody matching your description got rough with a pedestrian a few blocks back. That you?' : G.pick(['Hold it. Got a call about someone shoving people around. You fit the description.', 'Hands where I can see them. Witnesses say you started a fight back there.']),
     steal: 'Plates on this car came back flagged. Want to tell me how you came by it?',
     bump: G.pick(['You just put a dent in a police cruiser. License and registration.', 'You hit my car. Were you even looking at the road?']),
+    dui: G.pick(['You were weaving across two lanes back there. Have you been drinking tonight?', 'I can smell it on your breath. How many have you had?']),
   }[why];
-  const excuse = { speed: G.pick(['My wife\'s having a baby!', 'I\'m late for my shift at the hospital.']), ped: 'He swung first, I swear.', steal: 'It\'s my cousin\'s. He lent it to me.', bump: 'The brakes gave out, I swear!' }[why];
-  const fine = { speed: 150, ped: 300, steal: 400, bump: 250 }[why], bribe = 250;
-  const letP = { speed: 0.5, ped: 0.4, steal: 0.25, bump: 0.35 }[why] - priors * 0.05 - (mad ? 0.2 : 0);   // a record (or a temper) makes them less forgiving
+  const excuse = { speed: G.pick(['My wife\'s having a baby!', 'I\'m late for my shift at the hospital.']), ped: 'He swung first, I swear.', steal: 'It\'s my cousin\'s. He lent it to me.', bump: 'The brakes gave out, I swear!', dui: G.pick(['I only had one, officer!', 'It\'s just mouthwash, I swear!']) }[why];
+  const fine = { speed: 150, ped: 300, steal: 400, bump: 250, dui: 500 }[why], bribe = 250;
+  const letP = { speed: 0.5, ped: 0.4, steal: 0.25, bump: 0.35, dui: 0.15 }[why] - priors * 0.05 - (mad ? 0.2 : 0);   // a record (or a temper) makes them less forgiving
   // outcomes: 'go' let off with a warning, 'ticket' a fine, 'tow' car impounded plus a fine, 'cuff' arrested (BUSTED)
-  const ticket = why === 'steal' ? 'tow' : 'ticket';
+  const ticket = why === 'steal' || why === 'dui' ? 'tow' : 'ticket';   // a stolen car or a drunk driver: the car gets towed
   const choose = (k) => {
     const x = Math.random(); let out, line;
     if (k === 'sorry') { out = x < letP + 0.1 ? 'go' : ticket; }
-    else if (k === 'excuse') { out = x < letP + 0.15 ? 'go' : x < 0.8 ? ticket : why === 'steal' ? 'cuff' : 'ticket2'; }
+    else if (k === 'excuse') { out = x < letP + 0.15 ? 'go' : x < 0.8 ? ticket : why === 'steal' || why === 'dui' ? 'cuff' : 'ticket2'; }
     else if (k === 'bribe') { out = x < (mad ? 0.3 : 0.55) ? 'paid' : 'cuff'; if (out === 'cuff') game.charge('bribe'); }
     else { close(); game.charge('evade'); setHeat(2); big('Failure to stop', car ? 'Floor it!' : 'Run!'); return; }
     line = mad ? {
       go: G.pick(['...Fine. Get out of my sight before I change my mind.', 'Ugh. GO. And if I see you again today, you\'re done.']),
       ticket: why === 'speed' ? 'You\'re getting a ticket, and you\'re LUCKY that\'s all you\'re getting! Slow. Down.' : why === 'bump' ? 'You\'re paying for that dent, pal! Here\'s your ticket. Now get that piece of junk off my road!' : 'Here\'s your fine. Now get out of here before I find a reason to haul you in!',
       ticket2: 'Do I LOOK stupid to you?! Maximum fine. Keep talking and I\'ll double it again!',
-      tow: 'Stolen car, stolen time! This thing\'s getting towed and YOU\'RE walking. Out!',
+      tow: why === 'dui' ? 'You\'re not driving ANYWHERE tonight! This car\'s getting towed. Walk it off!' : 'Stolen car, stolen time! This thing\'s getting towed and YOU\'RE walking. Out!',
       paid: '...Hmph. I didn\'t see anything. Now get lost before I change my mind.',
       cuff: k === 'bribe' ? 'You\'re trying to BRIBE me?! That\'s it, hands behind your back! You\'re under arrest!' : 'That\'s IT! Out of the vehicle, NOW! You\'re under arrest!',
     }[out] : {
       go: G.pick(car ? ['Alright. I\'ll let you off with a warning this time. Drive safe.', 'Today\'s your lucky day. Go on, get out of here.'] : ['Fine. Keep your hands to yourself and we won\'t have a problem.', 'Go on. I don\'t want to see you again today.']),
       ticket: why === 'speed' ? 'Uh-huh. I\'m writing you a ticket. Slow it down.' : why === 'bump' ? 'You\'re getting a ticket for careless driving. And watch where you\'re going.' : 'I\'m writing you up for disorderly conduct. Pay the fine and stay out of trouble.',
       ticket2: 'You think I was born yesterday? That\'s the maximum fine.',
-      tow: 'This car is going to the impound lot, and you\'re paying the fine. Out you get.',
+      tow: why === 'dui' ? 'You\'re over the limit. I\'m taking the keys and the car gets towed. You can walk home.' : 'This car is going to the impound lot, and you\'re paying the fine. Out you get.',
       paid: 'I didn\'t see anything. Neither did you. Move along.',
       cuff: k === 'bribe' ? 'Bribing an officer? Hands behind your back. You\'re under arrest.' : 'Nice try. Step out of the vehicle. You\'re under arrest.',
     }[out];
@@ -879,8 +882,8 @@ const pullOver = () => {
     if (out === 'cuff') { setHeat(Math.max(game.heat, 1)); gameOver('BUSTED', 'Off to the courthouse to face the judge', 'court'); return; }
     const pay = { ticket: fine, ticket2: fine * 2, tow: fine, paid: bribe }[out] || 0;
     if (pay) addMoney(-Math.min(game.money, pay));
-    if (out === 'tow' && car && !car.mine) { exitCar(car, true); V.remove(car); }
-    setHeat(0); game.crimePts = 0; toast(out === 'go' ? 'Let off with a warning' : out === 'tow' ? 'Your ride is on its way to the impound lot' : out === 'paid' ? 'The officer pockets the cash' : 'Ticket paid'); save();
+    if (out === 'tow' && car && (!car.mine || why === 'dui')) { exitCar(car, true); if (!car.mine) V.remove(car); }   // your own car stays parked where they stopped you
+    setHeat(0); game.crimePts = 0; toast(out === 'go' ? 'Let off with a warning' : out === 'tow' ? (car && car.mine ? 'Your car stays parked here. Walk it off' : 'Your ride is on its way to the impound lot') : out === 'paid' ? 'The officer pockets the cash' : 'Ticket paid'); save();
   };
   const keys = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
   let bind = [];
@@ -1172,6 +1175,10 @@ const step = (dt) => {
     if (!game.heat && game.over <= 0 && V.speed(c) > 27 && !(game.speedT > G.time)) {   // ~60 mph past a patrol car that can see you
       const pc = V.list.find(q => isPolice(q) && !q.ai.cop && !q.dead && G.d2(q.x, q.z, c.x, c.z) < 45 * 45 && W.clearLine(q.x, q.z, c.x, c.z));
       if (pc) { game.speedT = G.time + 25; game.crime('speed'); }
+    }
+    if (!game.heat && game.over <= 0 && G.body.booze >= G.body.TIPSY && V.speed(c) > 5 && !c.d.boat && !(game.duiT > G.time)) {   // driving after a few drinks, in sight of a patrol
+      const pc = V.list.find(q => isPolice(q) && !q.ai.cop && !q.dead && G.d2(q.x, q.z, c.x, c.z) < 40 * 40 && W.clearLine(q.x, q.z, c.x, c.z));
+      if (pc) { game.duiT = G.time + 30; game.crime('dui'); }
     }
     if (c.slip > 5 && V.speed(c) > 8 && !c.d.boat && Math.random() < dt * 8) { G.audio.sfx('skid', Math.min(1, c.slip / 10)); V.fx.puff(c.x, 0.3, c.z, 0xdddddd, 0, 1, 0.6); }
     G.audio.engine(G.clamp(Math.abs(c.vf) / c.d.top, 0, 1) * 1.1 + (inp.f ? 0.1 : 0), Math.abs(inp.f), true);

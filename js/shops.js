@@ -23,12 +23,13 @@ const MODS = [
 // name, price, health, and how much it fills: food and drink both go into nourishment, sleep into energy
 const FOOD = [['Taco', 8, 10, { hunger: 25 }], ['Burrito Grande', 25, 25, { hunger: 55 }], ['Family Feast', 60, 40, { hunger: 100, thirst: 30 }],
   ['Agua fresca', 4, 0, { thirst: 40 }], ['Horchata', 5, 0, { thirst: 45, hunger: 5 }]];
-// the Velvet Lounge's menu: drinks and bar food (the pool tables are on the floor, $5 a rack)
-const BAR = [['Fountain soda', 4, 0, { thirst: 40 }], ['Root beer on tap', 6, 0, { thirst: 55 }], ['Sunset punch', 12, 0, { thirst: 80, sleep: 10 }], ['Basket of wings', 14, 0, { hunger: 45 }], ['Loaded nachos', 18, 0, { hunger: 60, thirst: 10 }]];
+// the Velvet Lounge's menu: drinks and bar food (the pool tables are on the floor, $5 a rack). booze: how many drinks' worth of alcohol
+const BAR = [['Draft beer', 8, 0, { thirst: 20, booze: 1 }], ['Glass of red wine', 12, 0, { thirst: 15, booze: 1 }], ['House margarita', 14, 0, { thirst: 25, booze: 2 }], ['Whiskey on the rocks', 18, 0, { thirst: 10, booze: 2 }],
+  ['Fountain soda', 4, 0, { thirst: 40 }], ['Root beer on tap', 6, 0, { thirst: 55 }], ['Sunset punch', 12, 0, { thirst: 80, sleep: 10 }], ['Basket of wings', 14, 0, { hunger: 45 }], ['Loaded nachos', 18, 0, { hunger: 60, thirst: 10 }]];
 const SNACKS = [['Water bottle', 3, 0, { thirst: 45 }], ['Chips and a soda', 6, 5, { hunger: 15, thirst: 25 }], ['Deli sandwich', 9, 5, { hunger: 40 }],
   ['Coffee', 4, 0, { sleep: 12, thirst: 10 }], ['Energy drink', 7, 0, { sleep: 22, thirst: 15 }]];
-const fills = f => { const n = Math.min(100, (f.hunger || 0) + (f.thirst || 0)); return [n && `nourishment +${n}`, f.sleep && `energy +${f.sleep}`].filter(Boolean).join(', '); };
-const eat = ([n, c, hp, f]) => ({ name: n, desc: `${fills(f)}${hp ? `, health +${hp}` : ''}`, price: c, act: () => { if (pay(c)) { heal(hp); G.body.feed(f); g().toast(f.thirst > f.hunger || !f.hunger ? 'Refreshing' : 'Delicious'); } } });
+const fills = f => { const n = Math.min(100, (f.hunger || 0) + (f.thirst || 0)); return [f.booze && (f.booze > 1 ? 'strong drink' : 'alcoholic'), n && `nourishment +${n}`, f.sleep && `energy +${f.sleep}`].filter(Boolean).join(', '); };
+const eat = ([n, c, hp, f]) => ({ name: n, quiet: !!f.booze, desc: `${fills(f)}${hp ? `, health +${hp}` : ''}`, price: c, act: () => { if (pay(c)) { heal(hp); G.body.feed(f); if (f.booze) G.body.drink(f.booze); else g().toast(f.thirst > f.hunger || !f.hunger ? 'Refreshing' : 'Delicious'); } } });
 // a first aid kit: some health back, and it bandages bleeding (bones and concussions need a doctor)
 const KIT = () => ({ name: 'First aid kit', desc: 'Health +50 and stops bleeding', price: 90, act: () => { if (pay(90)) { heal(50); if (G.body.inj.bleed) { G.body.heal('bleed'); g().toast('Bandaged up'); } } } });
 
@@ -138,14 +139,14 @@ const buy = () => {
   const r = S.checkout; if (!r) return;
   if (g().money < r.price && !(r.credit && G.body.canCredit())) { g().toast(r.credit ? 'Pay your overdue hospital bill first' : 'Insufficient funds'); G.audio.sfx('fail'); return; }
   S.checkout = null; const before = g().money; r.act();
-  if (g().money < before) g().toast(`Purchased: ${r.name}`);
+  if (g().money < before && !r.quiet) g().toast(`Purchased: ${r.name}`);   // drinks say their own piece
   if (S.open) { render(); focusFirst(); } g().save();
 };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const renderCheckout = (r) => {
   const list = $('shopL'), cash = g().money, short = r.price - cash;
   const box = el('div', 'checkout');
-  box.append(el('h3', null, 'Checkout'), el('div', 'co-name', r.name), el('small', null, r.desc));
+  box.append(el('h3', null, 'Checkout'), el('div', 'co-name', r.name), el('small', null, G.padText(r.desc)));
   const line = (a, b, cls) => { const d = el('div', 'co-line' + (cls ? ' ' + cls : '')); d.append(el('span', null, a), el('b', null, b)); return d; };
   box.append(line('Price', G.fmt(r.price)), line('Your cash', G.fmt(cash)));
   const credit = short > 0 && r.credit && G.body.canCredit(), Bd = G.body, due = Bd.debt > 0 ? Bd.debtDue : G.tod.day + 1;
@@ -167,7 +168,7 @@ const render = () => {
   if (S.fitting) tryOn(S.OUTFITS[g().outfit] || S.OUTFITS[0]);   // back to what you're wearing until you point at another
   rows.forEach((r, i) => {
     const b = document.createElement('button'); b.className = 'item' + (r.danger ? ' danger' : ''); b.disabled = !!r.off;
-    const t = document.createElement('span'); t.textContent = `${i + 1}. ${r.name}`; const sm = document.createElement('small'); sm.textContent = r.desc; t.appendChild(sm);
+    const t = document.createElement('span'); t.textContent = `${i + 1}. ${r.name}`; const sm = document.createElement('small'); sm.textContent = G.padText(r.desc); t.appendChild(sm);
     const pr = document.createElement('b'); pr.textContent = typeof r.price === 'number' ? G.fmt(r.price) : r.price;
     b.append(t, pr); b.onclick = () => pick(r);
     if (r.fit) { b.onfocus = () => { if (!S.quiet) tryOn(r.fit); }; b.onmouseenter = () => tryOn(r.fit); }

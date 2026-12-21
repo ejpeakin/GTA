@@ -99,9 +99,10 @@ const poll = (now) => {
     return;
   }
   // ---------- playing ----------
-  const car = G.player && G.player.car;
-  key('ShiftLeft', bt[B.X]);                    // Cross: sprint on foot, nitro in a car (dive in the plane)
-  key('Space', bt[B.SQ] || bt[B.R1]);           // Square: jump; R1 (or Square) in a car: handbrake (climb in the plane)
+  const car = G.player && G.player.car, plane = G.flight && G.flight.on, gun = !car && !plane && G.weapon && G.weapon.out;
+  // R2: the gas in a car (analog, in G.ctrl), the trigger with a gun out, otherwise sprint. Square: sprint too, nitro in a car (dive in the plane)
+  key('ShiftLeft', bt[B.SQ] || (!car && !plane && !gun && P.r2 > 0.35));
+  key('Space', bt[B.X] || bt[B.R1]);            // Cross: jump; Cross or R1 in a car: handbrake (climb in the plane)
   key('KeyE', bt[B.TRI]);                       // Triangle: get in or out; hold it to shop or rob
   key('KeyQ', bt[B.O]);                         // Circle: draw or holster your gun
   key('KeyX', bt[B.L1]);                        // L1: next gun
@@ -110,7 +111,7 @@ const poll = (now) => {
   key('KeyR', bt[B.RIGHT]);                     // D-pad right: change the radio station
   key('KeyM', bt[B.CREATE] || bt[B.PAD]);       // Create or the touchpad: the city map
   key('KeyP', bt[B.OPT]);                       // Options: pause
-  P.fire = !car && P.r2 > 0.35;                 // R2 on foot: shoot (in a car it's the gas)
+  P.fire = !!gun && P.r2 > 0.35;                // R2 with a gun out: shoot
   // rumble with crashes, blasts and bites
   const sh = G.shake || 0;
   if (sh > shakeWas + 0.12 && gp.vibrationActuator && gp.vibrationActuator.playEffect) {
@@ -118,9 +119,23 @@ const poll = (now) => {
   }
   shakeWas = sh;
 };
-// on-screen prompts name the controller's buttons while you're using one
-G.padText = t => !P.on || !P.active || !t ? t : t.replace(/<b>E<\/b>/g, '<b>△</b>').replace(/<kbd>E<\/kbd>/g, '<kbd>△</kbd>').replace(/<kbd>Space<\/kbd>/g, '<kbd>□</kbd>')
-  .replace(/\b(Tap|Hold|hold|tap|Press|press) E\b/g, '$1 △').replace(/\bE to\b/g, '△ to');
+// on-screen prompts name the controller's buttons while you're using one (whole phrases first, then single keys)
+const SAY = [
+  ['W/S throttle · A/D turn · Space climb · Shift dive', 'R2 / L2 throttle · left stick turn · ✕ climb · □ dive'],
+  ['Q to draw it · 1-9 or X to switch guns · click the game, then hold the mouse button to fire', '○ to draw it · L1 to switch guns · R2 to fire'],
+  ['(hold S)', '(hold L2)'], ['Hold Shift while driving', 'Hold □ while driving'],
+  ['Arrows / WASD to steer · swipe on touch', 'Left stick or D-pad to steer'], ['Arrows / A D to move', 'Left stick to move'], [' · drag on touch', ''],
+  ['Aim: mouse or ← → · Shoot: hold click or Space, let go', 'Aim: left stick · Shoot: hold ✕, let go'],
+  ['Space or tap to launch', '✕ to launch'], ['Enter or tap: play again', '✕: play again'],
+  ['Press <kbd>Space</kbd>, <kbd>E</kbd> or click', 'Press <kbd>✕</kbd>'],
+];
+G.padText = t => {
+  if (!P.on || !P.active || !t || typeof t !== 'string') return t;
+  for (const [a, b] of SAY) if (t.includes(a)) t = t.split(a).join(b);
+  return t.replace(/<(b|kbd)>E<\/\1>/g, '<$1>△</$1>').replace(/<kbd>(Space|Enter)<\/kbd>/g, '<kbd>✕</kbd>')
+    .replace(/\b(Tap|Hold|hold|tap|Press|press) E\b/g, '$1 △').replace(/\bE to\b/g, '△ to')
+    .replace(/\bSpace\b/g, '✕').replace(/\bShift\b/g, '□').replace(/\(Esc\)/g, '(○)').replace(/\bEsc:/g, '○:');
+};
 addEventListener('gamepadconnected', () => { P.on = false; });   // say hello on the next poll
 requestAnimationFrame(poll);
 })();

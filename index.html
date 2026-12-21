@@ -201,7 +201,9 @@ body.intitle .hud,body.intitle #touch{visibility:hidden}
 #title .panel.on{opacity:1;visibility:visible;translate:0 0}
 #title .panel h3{margin:0 0 14px;font:700 13px Barlow,sans-serif;letter-spacing:.32em;text-transform:uppercase;color:#ffb547}
 .padsel{outline:3px solid #ffcc00!important;outline-offset:2px;box-shadow:0 0 0 6px #ffcc0040!important}
-body.pad #lookhint{display:none!important}body.pad button kbd{display:none}
+body.pad #lookhint{display:none!important}body.pad button kbd:not(.kp){display:none}
+body.pad button.padsel::after{content:"\2715";flex:none;margin-left:auto;padding:0 7px;border-radius:4px;background:#ffcc00;color:#111;font:800 13px Barlow,sans-serif}   /* Cross presses the highlighted button */
+body.pad #shop button.item.padsel>b{margin-left:auto}body.pad #shop button.item.padsel::after{margin-left:10px}
 .kp{display:none}body.pad .kp{display:inline}body.pad .kk{display:none}
 #title .keys{display:grid;grid-template-columns:auto 1fr;gap:9px 16px;align-items:center;font:500 15px Barlow,sans-serif;color:#e4ddd2}
 #title .keys kbd{justify-self:end;font:700 12px Barlow,sans-serif;letter-spacing:.06em;color:#f4efe6;background:#ffffff14;border:1px solid #ffffff38;border-bottom-width:3px;border-radius:5px;padding:3px 8px;white-space:nowrap}
@@ -300,7 +302,7 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 <div id="phone"><div class="top"><span>Messages</span><span>now</span></div>
   <div class="row"><div class="av"></div><div><div class="who"></div><div class="bub"></div></div></div>
   <div class="pay"></div>
-  <div class="btns"><button id="phY"><kbd>Y</kbd> Accept</button><button id="phN"><kbd>N</kbd> Decline</button></div>
+  <div class="btns"><button id="phY"><kbd>Y</kbd><kbd class="kp">&#8593;</kbd> Accept</button><button id="phN"><kbd>N</kbd><kbd class="kp">&#8595;</kbd> Decline</button></div>
   <div class="tm"><i></i></div>
 </div>
 
@@ -316,14 +318,14 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 <div id="shop"><div class="card">
   <h2 id="shopT" class="bung"></h2><p id="shopS"></p>
   <div id="shopL"></div>
-  <button id="shopX">Close (Esc)</button>
+  <button id="shopX">Close <span class="kk">(Esc)</span><span class="kp">(&#9675;)</span></button>
 </div></div>
 
 <div id="arcade"><div class="cab">
   <div class="marq">PIXEL PALACE</div>
   <div class="arch"><b id="arcT"></b><span id="arcH"></span></div>
   <canvas id="arcC" width="480" height="600"></canvas>
-  <div class="arcbar"><span id="arcS">Score 0</span><span id="arcB">Best 0</span><button id="arcX">Leave (Esc)</button></div>
+  <div class="arcbar"><span id="arcS">Score 0</span><span id="arcB">Best 0</span><button id="arcX">Leave <span class="kk">(Esc)</span><span class="kp">(&#9675;)</span></button></div>
 </div></div>
 
 <div id="errbox"><b>Something went wrong</b><p></p><small></small><button onclick="this.parentNode.style.display='none'">Close</button></div>
@@ -370,10 +372,11 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
     <div class="keys">
       <kbd>Left stick</kbd><span>Move and steer</span>
       <kbd>Right stick</kbd><span>Look around</span>
-      <kbd>R2 / L2</kbd><span>Gas / brake and reverse · R2 on foot: shoot</span>
+      <kbd>R2</kbd><span>Gas in a car · fire with a gun out · sprint on foot</span>
+      <kbd>L2</kbd><span>Brake and reverse</span>
+      <kbd>&#10005; Cross</kbd><span>Jump · handbrake in a car · pick in menus</span>
+      <kbd>&#9633; Square</kbd><span>Sprint · nitro in a car</span>
       <kbd>&#9651; Triangle</kbd><span>Get in or out · hold: shop, rob</span>
-      <kbd>&#10005; Cross</kbd><span>Sprint, or nitro in a car · pick in menus</span>
-      <kbd>&#9633; Square</kbd><span>Jump · handbrake in a car</span>
       <kbd>R1</kbd><span>Handbrake</span>
       <kbd>&#9675; Circle</kbd><span>Draw or holster your gun · back in menus</span>
       <kbd>L1</kbd><span>Next gun</span>
@@ -389,32 +392,32 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
     <p class="credits">3D models from Sketchfab:<br><b>PS1 Police Car</b> by zufari4 (CC BY 4.0)<br><b>Old Rusty Car</b> by Renafox (CC BY-NC 4.0)<br><b>CCity Building Set 1</b> by Neberkenezer (CC BY 4.0)<br><b>the wharf – Lake Sea</b> by adventurer (CC BY 4.0)<br><b>Low-Poly Bren Gun</b> by TastyTony (CC BY 4.0)<br><b>Guns Low poly</b> by Satendra Saraswat (CC BY 4.0)<br><b>C17 Plane Game-Ready</b> by HaVe (CC BY 4.0)<br><b>Blue stick-figure like humanoid</b> by zerckmod (CC BY 4.0)<br><b>Great White Shark</b> by LostBoyz2078 (CC BY-NC 4.0)<br><b>PS1/Low Poly Great White Shark</b> by Jellypack (CC BY-NC 4.0)<br><b>Motorcycle low poly</b> by Thehakan (CC BY 4.0)<br><b>Low Poly Motorcycle 001</b> by tedpermana (CC BY 4.0)<br><b>Race Car Low Poly</b> by Francisco (CC BY 4.0)<br><b>Bar</b> by Vladyslav Holhanov (CC BY 4.0)<br><b>Low Poly Island</b> by EdwinRC (CC BY 4.0)<br><b>Ship Low-poly</b> by GerberArt (CC BY 4.0)<br><b>Fast Assault Boat (Low Poly)</b> by michael-dg (CC BY 4.0)</p>
   </div>
   <div class="foot">
-    <span class="press"><kbd>Enter</kbd>Press to play</span>
+    <span class="press"><kbd class="kk">Enter</kbd><kbd class="kp">&#10005;</kbd>Press to play</span>
     <span class="tip" id="tip"></span>
   </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/core.js?v=52"></script>
-<script src="js/citykit.js?v=52"></script><script src="js/wharf.js?v=52"></script><script src="js/plane.js?v=52"></script>
-<script src="js/palm.js?v=52"></script>
-<script src="js/world.js?v=52"></script>
-<script src="js/airport.js?v=52"></script>
-<script src="js/vehicles.js?v=52"></script>
-<script src="js/actors.js?v=52"></script>
-<script src="js/motorbikes.js?v=52"></script>
-<script src="js/racecar.js?v=52"></script><script src="js/bus.js?v=52"></script><script src="js/rusty.js?v=52"></script><script src="js/policecar.js?v=52"></script><script src="js/hero.js?v=52"></script><script src="js/heroanims.js?v=52"></script><script src="js/sharks.js?v=52"></script>
-<script src="js/time.js?v=52"></script>
-<script src="js/crime.js?v=52"></script>
-<script src="js/shops.js?v=52"></script>
-<script src="js/gps.js?v=52"></script><script src="js/arcade.js?v=52"></script>
-<script src="js/palace.js?v=52"></script><script src="js/boutique.js?v=52"></script><script src="js/barmodel.js?v=52"></script><script src="js/bar.js?v=52"></script><script src="js/showroom.js?v=52"></script><script src="js/bank.js?v=52"></script><script src="js/bren.js?v=52"></script><script src="js/weapons.js?v=52"></script>
-<script src="js/sea.js?v=52"></script>
-<script src="js/beach.js?v=52"></script><script src="js/isle.js?v=52"></script>
-<script src="js/body.js?v=52"></script>
-<script src="js/game.js?v=52"></script>
-<script src="js/flight.js?v=52"></script>
-<script src="js/campaign.js?v=52"></script>
-<script src="js/pad.js?v=52"></script>
+<script src="js/core.js?v=53"></script>
+<script src="js/citykit.js?v=53"></script><script src="js/wharf.js?v=53"></script><script src="js/plane.js?v=53"></script>
+<script src="js/palm.js?v=53"></script>
+<script src="js/world.js?v=53"></script>
+<script src="js/airport.js?v=53"></script>
+<script src="js/vehicles.js?v=53"></script>
+<script src="js/actors.js?v=53"></script>
+<script src="js/motorbikes.js?v=53"></script>
+<script src="js/racecar.js?v=53"></script><script src="js/bus.js?v=53"></script><script src="js/rusty.js?v=53"></script><script src="js/policecar.js?v=53"></script><script src="js/hero.js?v=53"></script><script src="js/heroanims.js?v=53"></script><script src="js/sharks.js?v=53"></script>
+<script src="js/time.js?v=53"></script>
+<script src="js/crime.js?v=53"></script>
+<script src="js/shops.js?v=53"></script>
+<script src="js/gps.js?v=53"></script><script src="js/arcade.js?v=53"></script>
+<script src="js/palace.js?v=53"></script><script src="js/boutique.js?v=53"></script><script src="js/barmodel.js?v=53"></script><script src="js/bar.js?v=53"></script><script src="js/showroom.js?v=53"></script><script src="js/bank.js?v=53"></script><script src="js/bren.js?v=53"></script><script src="js/weapons.js?v=53"></script>
+<script src="js/sea.js?v=53"></script>
+<script src="js/beach.js?v=53"></script><script src="js/isle.js?v=53"></script>
+<script src="js/body.js?v=53"></script>
+<script src="js/game.js?v=53"></script>
+<script src="js/flight.js?v=53"></script>
+<script src="js/campaign.js?v=53"></script>
+<script src="js/pad.js?v=53"></script>
 </body>
 </html>

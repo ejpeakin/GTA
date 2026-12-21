@@ -114,7 +114,7 @@ const smash = {
     g.fillStyle = '#2ff3ff'; glow('#2ff3ff', 16); g.fillRect(p.x - p.w / 2, p.y, p.w, 10);
     g.fillStyle = '#ffffff'; glow('#ffffff', 16); g.beginPath(); g.arc(b.x, b.y, 7, 0, 7); g.fill();
     g.shadowBlur = 0; lives();
-    if (b.stuck) { g.fillStyle = '#ffffffaa'; g.font = '600 15px Barlow, sans-serif'; g.textAlign = 'center'; g.fillText('Space or tap to launch', W / 2, H - 70); }
+    if (b.stuck) { g.fillStyle = '#ffffffaa'; g.font = '600 15px Barlow, sans-serif'; g.textAlign = 'center'; g.fillText(G.padText('Space or tap to launch'), W / 2, H - 70); }
   },
 };
 // ---------- Pool (the Velvet Lounge): ten balls in a rack, ten shots. Aim, hold to power up, let go to strike ----------
@@ -250,8 +250,8 @@ const frame = (now) => {
     g.fillStyle = '#fff'; g.font = '700 22px Barlow, sans-serif'; g.fillText(`Score ${st.score}${st.record ? '  ·  New best!' : ''}`, W / 2, 270);
     g.fillStyle = st.won ? '#39ff9c' : '#c9bfe6'; g.font = '700 18px Barlow, sans-serif';
     g.fillText(st.won ? `Prize won: ${G.fmt(gm.prize)}` : `Score ${gm.target}+ to win ${G.fmt(gm.prize)}`, W / 2, 304);
-    g.fillStyle = '#ffe66d'; g.font = '700 17px Barlow, sans-serif'; g.fillText('Enter or tap: play again ($5)', W / 2, 360);
-    g.fillStyle = '#c9bfe6'; g.fillText(`Esc: leave the ${gm.place || 'cabinet'}`, W / 2, 388);
+    g.fillStyle = '#ffe66d'; g.font = '700 17px Barlow, sans-serif'; g.fillText(G.padText('Enter or tap: play again ($5)'), W / 2, 360);
+    g.fillStyle = '#c9bfe6'; g.fillText(G.padText(`Esc: leave the ${gm.place || 'cabinet'}`), W / 2, 388);
   }
   hud();
 };
@@ -263,7 +263,7 @@ AR.start = (k) => {
   key = k; AR.open = true; G.game.paused = true;
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
   cv = $('arcC'); g = cv.getContext('2d');
-  $('arcT').textContent = AR.GAMES[k].name; $('arcH').textContent = AR.GAMES[k].help;
+  $('arcT').textContent = AR.GAMES[k].name; $('arcH').textContent = G.padText ? G.padText(AR.GAMES[k].help) : AR.GAMES[k].help;
   $('arcade').classList.toggle('pool', k === 'pool'); document.querySelector('#arcade .marq').textContent = k === 'pool' ? 'VELVET LOUNGE' : 'PIXEL PALACE'; $('arcade').style.display = 'grid'; reset(); last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
 };
 AR.peek = () => st;

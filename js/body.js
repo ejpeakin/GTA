@@ -2,7 +2,7 @@
 // and injuries (a broken leg, bleeding, a concussion) that stay until a doctor at Mercy General treats them.
 'use strict';
 (() => {
-const B = G.body = { food: 100, sleep: 100, inj: {} };
+const B = G.body = { food: 100, sleep: 100, inj: {}, booze: 0 };
 const $ = id => document.getElementById(id), g = () => G.game;
 
 // per game hour (40 real seconds); running and swimming burn through nourishment twice as fast
@@ -123,6 +123,32 @@ B.sleepTip = () => { const own = W_homes().filter(p => g().owned[p.name]).map(p 
 const W_homes = () => G.world.places.filter(p => p.type === 'home');
 B.nap = () => g().toast(B.sleepTip());
 
+// ---------- drinks at the Velvet Lounge ----------
+// booze counts drinks in your system; your body clears about one an hour. Every drink blurs your view a bit more.
+// 2.5+ tipsy (your steps and steering start to wander; a patrol that sees you driving pulls you over for a DUI), 5+ drunk,
+// 8+ you pass out and wake up outside the bar the next morning
+B.TIPSY = 2.5; B.DRUNK = 5; B.BLACKOUT = 8;
+B.sway = () => G.clamp((B.booze - 2) / 4, 0, 1);
+B.blur = () => Math.min(4, B.booze * 0.5);   // px of blur: 0.5 per drink, up to 4
+B.drink = (n) => {
+  const was = B.booze; B.booze += n; if (B.booze >= B.TIPSY) B.felt = true;
+  if (B.booze >= B.BLACKOUT) { blackout(); return; }
+  if (B.booze >= B.DRUNK && was < B.DRUNK) { g().toast("You're drunk. The room is spinning: stay off the road"); G.audio.sfx('fail'); }
+  else if (B.booze >= B.TIPSY && was < B.TIPSY) g().toast("You're feeling tipsy. Driving now could get you a DUI");
+  else if (B.booze >= B.BLACKOUT - 2) g().toast('One more and you\'ll be under the table');
+  else g().toast('Cheers');
+};
+// too many: the night goes dark. You wake up on the pavement outside the Velvet Lounge at 9 the next morning
+const blackout = () => {
+  const G2 = g(), p = G.player, R = G.world.barRoom && G.world.barRoom.R;
+  if (G.shops.open) G.shops.close();
+  const hrs = (9 - G.tod.hour + 24) % 24 || 24; G.tod.set(9);   // the coming morning
+  B.booze = 0; B.felt = false; B.food = Math.max(5, B.food - RATE.food * hrs * 0.5); warned.food = false;
+  if (R) { p.x = R.cx + 2.5; p.z = R.z1 + 3; p.h = Math.PI; p.vx = p.vz = 0; }
+  if (G2.heat) G2.setHeat(0);
+  G2.snapCam(); G2.big('You passed out', `Day ${G.tod.day} · ${G.tod.clock()} · you wake up outside the Velvet Lounge`); G.audio.sfx('fail'); G2.save();
+};
+
 const warned = {};
 let blurT = 0;
 B.update = (dt) => {
@@ -132,6 +158,7 @@ B.update = (dt) => {
   const hrs = dt / 40, ctl = G.ctrl(), running = !p.car && ctl.sprint && (ctl.f || ctl.s), busy = running || p.swim ? 2 : 1;
   B.food = Math.max(0, B.food - RATE.food * hrs * busy);
   B.sleep = Math.max(0, B.sleep - RATE.sleep * hrs);
+  if (B.booze > 0) { B.booze = Math.max(0, B.booze - hrs); if (B.felt && B.booze < 1) { B.felt = false; G2.toast('You feel sober again'); } }
   let drain = 0;
   for (const k of NEEDS) {
     if (B[k] <= 0) drain += EMPTY[k];
@@ -160,7 +187,8 @@ B.update = (dt) => {
   if (drain) G2.hurt(drain * dt, 'body');
   // a concussion blurs and sways the view now and then
   const view = $('view');
-  if (B.inj.head) { blurT += dt; const b = Math.max(0, Math.sin(blurT * 0.9)) * 2.2; view.style.filter = b > 0.2 ? `blur(${b.toFixed(1)}px)` : ''; }
+  const bb = B.blur();   // a concussion comes and goes; drink blurs the view steadily, more with every glass
+  if (B.inj.head || bb > 0.15) { blurT += dt; const b = Math.max(B.inj.head ? Math.max(0, Math.sin(blurT * 0.9)) * 2.2 : 0, bb * (0.85 + 0.15 * Math.sin(blurT * 1.3))); view.style.filter = b > 0.15 ? `blur(${b.toFixed(1)}px)` : ''; }
   else if (view.style.filter) view.style.filter = '';
   hud();
   const hp = $('hp'); if (hp) { const c = B.maxHealth(); hp.style.background = c < 100 ? `linear-gradient(90deg, #0008 ${c}%, #5a1010 ${c}%)` : ''; }
@@ -180,10 +208,11 @@ const hudInj = () => {
 };
 
 // ---------- save ----------
-B.save = () => ({ needs: { f: Math.round(B.food), s: Math.round(B.sleep) }, inj: Object.keys(B.inj), debt: { amt: B.debt, due: B.debtDue, late: B.late }, fine: { amt: B.court.debt, due: B.court.debtDue, late: B.court.late } });
+B.save = () => ({ needs: { f: Math.round(B.food), s: Math.round(B.sleep) }, booze: Math.round(B.booze * 10) / 10, inj: Object.keys(B.inj), debt: { amt: B.debt, due: B.debtDue, late: B.late }, fine: { amt: B.court.debt, due: B.court.debtDue, late: B.court.late } });
 B.load = (d) => {
   const n = d && d.needs; B.food = !n ? 100 : n.f != null ? n.f : Math.min(n.h, n.t); B.sleep = n ? n.s : 100;   // older saves: the emptier of hunger and thirst
   B.inj = {}; for (const k of (d && d.inj) || []) if (B.INJURIES[k]) B.inj[k] = 1;
+  B.booze = (d && d.booze) || 0;
   for (const k in warned) warned[k] = false;
   const db = d && d.debt; B.debt = db ? db.amt || 0 : 0; B.debtDue = db ? db.due || 0 : 0; B.late = !!(db && db.late); B.seen = -1;
   const fn = d && d.fine, C = B.court; C.debt = fn ? fn.amt || 0 : 0; C.debtDue = fn ? fn.due || 0 : 0; C.late = !!(fn && fn.late);

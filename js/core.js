@@ -25,6 +25,7 @@ addEventListener('blur', () => { G.keys = {}; });
 G.hit = (...codes) => { let r = false; for (const c of codes) if (G.pressed[c]) { G.pressed[c] = false; r = true; } return r; };
 G.down = (...codes) => codes.some(c => G.keys[c]);
 
+G.padText = t => t;   // js/pad.js swaps key names for controller buttons in prompts
 // unified controls: forward/back, left/right as -1..1
 G.touch = { x: 0, y: 0, active: false };
 G.ctrl = () => {
@@ -37,6 +38,8 @@ G.ctrl = () => {
     const pf = veh && Math.abs(trig) > 0.05 ? trig : -P.ly, ps = -P.lx;
     if (pf || ps) { f = pf; s = ps; }
   }
+  const sw = G.body && G.body.sway ? G.body.sway() : 0;   // had a few too many: your steps (and your steering) wander
+  if (sw && (f || s)) s = G.clamp(s + Math.sin(G.time * 1.7) * Math.sin(G.time * 0.63 + 1) * 0.6 * sw, -1, 1);
   return { f, s, hb: G.down('Space') || G.touch.hb, sprint: G.down('ShiftLeft', 'ShiftRight') || (G.touch.active && Math.hypot(G.touch.x, G.touch.y) > 0.9) };
 };
 

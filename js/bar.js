@@ -1,7 +1,7 @@
 // Great Thief Adventure — the Velvet Lounge: a walk-in bar (the back bar, counter and stools from 'Bar' by Vladyslav Holhanov,
 // CC BY 4.0, in barmodel.js) with drinks and food, two pool tables and a jukebox.
-// Hanging out earns XP (2 every 5 seconds inside), but the longer you stay the more it wears you down: your health
-// slowly drops, faster the longer you're there (never below 15). Step out for a while and you're back to a fresh start.
+// Hanging out earns XP (2 every 5 seconds inside). The drinks are another story (js/body.js): each one blurs your view a
+// little more, and too many and you pass out, waking up outside the next morning.
 'use strict';
 (() => {
 const BR = G.bar = { tables: [] };
@@ -196,21 +196,14 @@ BR.use = () => {
   const g = G.game; if (g.money < 5) { g.toast('Insufficient funds'); G.audio.sfx('fail'); return; }
   g.addMoney(-5); G.audio.sfx('cash'); G.arcade.start('pool');
 };
-// XP for hanging out, and the slow toll of a long night: the drain grows the longer you stay (0.03 HP/s at first,
-// up to 0.15 HP/s after four minutes), and it never takes you below 15 health. Outside, the clock winds back down.
-BR.XP_EVERY = 5; BR.XP = 2; BR.FLOOR = 15;
-BR.stay = 0; let xpT = 0, warnT = 0;
-BR.drain = () => 0.03 + 0.03 * Math.min(4, BR.stay / 60);
+// XP for hanging out (no health cost: what you drink is what gets you)
+BR.XP_EVERY = 5; BR.XP = 2;
+let xpT = 0;
 BR.update = (dt) => {
   const p = G.player, g = G.game, inside = !p.car && BR.inside(p.x, p.z) && g.over <= 0;
   if (BR.group && BR.group.visible) for (const m of BR.staff || []) if (G.act && G.act.animate) G.act.animate(m, 0, dt);
-  if (!inside) { BR.stay = Math.max(0, BR.stay - dt * 2); xpT = 0; return; }
-  BR.stay += dt; xpT += dt;
+  if (!inside) { xpT = 0; return; }
+  xpT += dt;
   if (xpT >= BR.XP_EVERY) { xpT -= BR.XP_EVERY; g.addXp(BR.XP, 'at the bar'); }
-  if (p.health > BR.FLOOR) {
-    p.health = Math.max(BR.FLOOR, p.health - BR.drain() * dt);
-    if (p.health <= BR.FLOOR && warnT <= 0) { g.toast('You\'ve had a long night. Time to head home and rest'); warnT = 60; }
-  }
-  if (warnT > 0) warnT -= dt;
 };
 })();
