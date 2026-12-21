@@ -79,7 +79,7 @@ $('buzzbtn').onclick = () => F.open(false);
 const charge = g().charge;
 g().charge = (kind) => { charge(kind); F.post(kind); };
 const BIG = [[/^Stolen: C-17/, 'plane'], [/^Bank job/, 'bank'], [/^Easy money/, 'store'], [/^Truck cracked/, 'truck'], [/^Chopper down/, 'heli'], [/^You passed out/, 'passout'], [/^New ride/, 'newride'], [/^(Home sweet home|Room 7 is yours)/, 'home']];
-new MutationObserver(() => { const t = $('big').textContent; for (const [re, kind] of BIG) if (re.test(t)) { F.post(kind, kind === 'bank' && G.crime && G.crime.job && G.crime.job.place && G.crime.job.place.name); break; } }).observe($('big'), { childList: true, characterData: true, subtree: true });
+new MutationObserver(() => { const t = $('big').textContent; for (const [re, kind] of BIG) if (re.test(t)) { F.post(kind, G.crime.lastPlace && G.crime.lastPlace.name); break; } }).observe($('big'), { childList: true, characterData: true, subtree: true });
 let heatWas = 0, overWas = 0, fastT = 0, prevT = 0, viralT = -1e9;
 const tick = () => {
   requestAnimationFrame(tick);

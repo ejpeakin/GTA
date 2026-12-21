@@ -1,7 +1,7 @@
 // Great Thief Adventure — shopping: clothes, food, stores, banks, car dealer, Dex's mods, homes, businesses
 'use strict';
 (() => {
-const S = G.shops = { open: null };
+const S = G.shops = { open: null, custom: {} };
 const W = G.world, V = G.veh, A = G.act, $ = id => document.getElementById(id);
 S.OUTFITS = [
   { name: 'Plain White', price: 0, shirt: '#f0efea', pants: '#f0efea', cap: null },   // what you start in
@@ -40,6 +40,7 @@ const pay = (cost) => { if (g().money < cost) { g().toast('Insufficient funds');
 // item rows: { name, desc, price (number or label), act, danger, off }
 const items = (pl) => {
   const G2 = g(), p = G.player, out = [], night = G.tod.isNight();
+  if (S.custom[pl.type]) S.custom[pl.type](pl, out);   // place types other modules add (js/heist.js)
   if (pl.type === 'clothes') S.OUTFITS.forEach((o, i) => {
     const own = G2.outfits.includes(i);
     out.push({ name: o.name, desc: own ? (G2.outfit === i ? 'Wearing it' : 'In your closet') : 'New outfit · trying it on', price: own ? 'Wear' : o.price, off: G2.outfit === i, fit: o,
@@ -73,6 +74,7 @@ const items = (pl) => {
     }
   }
   if (pl.type === 'bank') {
+    const hr = G.heist && G.heist.vaultRow(pl); if (hr) out.push(hr); else
     out.push({ name: 'Crack the vault', desc: night ? 'After hours: slower to crack, alarm trips at the end, bigger haul' : 'Alarm goes off right away. Stay inside until it opens', price: 'Rob', danger: true, act: () => { S.close(); G.crime.start(pl); } });
   }
   if (pl.type === 'cars') CARS.filter(([t]) => !pl.only || t === pl.only).forEach(([t, c]) => {
@@ -214,7 +216,7 @@ S.near = () => {
   }
   return null;
 };
-S.label = (pl) => pl.only ? 'buy' : ({ bank: 'rob the bank', store: 'shop or rob', clothes: 'buy clothes', cars: 'buy a car', mods: 'upgrade your ride', food: 'grab food', hospital: 'see a doctor', court: 'pay your court fine', home: G.game.owned[pl.name] ? 'sleep' : 'view the property', biz: 'view the business', guns: 'buy a gun', arcade: 'play games', bar: 'order at the bar' }[pl.type]);
+S.label = (pl) => pl.label || (pl.only ? 'buy' : ({ bank: 'rob the bank', store: 'shop or rob', clothes: 'buy clothes', cars: 'buy a car', mods: 'upgrade your ride', food: 'grab food', hospital: 'see a doctor', court: 'pay your court fine', home: G.game.owned[pl.name] ? 'sleep' : 'view the property', biz: 'view the business', guns: 'buy a gun', arcade: 'play games', bar: 'order at the bar' }[pl.type]));
 S.spawnPersonal = () => {
   const pc = g().personal; if (!pc || (S.mine && V.list.includes(S.mine))) return;
   const home = W.places.find(p => p.type === 'home' && g().owned[p.name]) || W.specials.garage;

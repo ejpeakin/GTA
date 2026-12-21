@@ -14,7 +14,13 @@ R.start = (place) => {
   if (bank && !night) { g.setHeat(Math.max(g.heat, 2)); R.alarm(); }
   A.scare(place.x, place.z, 30);
 };
-R.lose = () => { if (R.loot > 0) { G.game.toast(`The loot is gone (${G.fmt(R.loot)})`); R.loot = 0; } R.job = null; bar(null); };
+// a heist's vault (js/heist.js): its own crack time, haul and heat; the alarm may go off as you start (alarm: stars)
+R.startHeist = (place, o) => {
+  const g = G.game; R.job = { place, t: 0, dur: o.dur, bank: true, heist: true, amt: o.amt, heat: o.heat, night: false };
+  if (o.alarm) { g.setHeat(Math.max(g.heat, o.alarm)); R.alarm(); }
+  A.scare(place.x, place.z, 30);
+};
+R.lose = () => { if (R.loot > 0) { G.game.toast(`The loot is gone (${G.fmt(R.loot)})`); R.loot = 0; } R.cut = 0; R.job = null; bar(null); if (R.onLose) R.onLose(); };
 R.stashes = () => [W.specials.garage, ...W.places.filter(p => p.type === 'home' && G.game.owned[p.name])];
 
 R.update = (dt) => {
@@ -24,12 +30,13 @@ R.update = (dt) => {
     const inside = !p.car && G.d2(p.x, p.z, j.place.x, j.place.z) < (j.place.r + 2) ** 2;
     if (!inside || g.over > 0) { R.job = null; bar(null); g.toast('Robbery abandoned'); }
     else {
-      j.t += dt; bar(j.t / j.dur, j.bank ? 'Cracking the vault…' : 'Emptying the register…');
+      j.t += dt; bar(j.t / j.dur, j.heist ? 'Drilling the main vault…' : j.bank ? 'Cracking the vault…' : 'Emptying the register…');
       if (j.t >= j.dur) {
-        const pl = j.place, amt = j.bank ? rand(...pl.vault) * (j.night ? 1.25 : 1) : rand(250, 600) * (j.night ? 1.3 : 1);
-        R.loot += amt; pl.nextDay = G.tod.day + 1; R.job = null; bar(null); g.charge(j.bank ? 'bank' : 'store');
-        g.setHeat(Math.max(g.heat, j.bank ? (j.night ? 3 : 4) : (j.night ? 1 : 2))); R.alarm();
-        g.big(j.bank ? 'Bank job!' : 'Easy money', `${G.fmt(amt)} in loot. Lose the cops, then stash it at Dex's Garage`);
+        const pl = j.place, amt = j.amt || (j.bank ? rand(...pl.vault) * (j.night ? 1.25 : 1) : rand(250, 600) * (j.night ? 1.3 : 1));
+        R.loot += amt; R.lastPlace = pl; if (!j.heist) pl.nextDay = G.tod.day + 1; R.job = null; bar(null); g.charge(j.bank ? 'bank' : 'store');
+        g.setHeat(Math.max(g.heat, j.heat || (j.bank ? (j.night ? 3 : 4) : (j.night ? 1 : 2)))); R.alarm();
+        g.big(j.heist ? 'The big score!' : j.bank ? 'Bank job!' : 'Easy money', `${G.fmt(amt)} in loot. Lose the cops, then stash it at Dex's Garage`);
+        if (j.heist && R.onCrack) R.onCrack();
         A.scare(pl.x, pl.z, 40);
       }
     }
@@ -37,7 +44,11 @@ R.update = (dt) => {
   // stash loot at a safehouse once the heat is off
   if (R.loot > 0) for (const s of R.stashes()) if (G.d2(px, pz, s.x, s.z) < 49) {
     if (g.heat > 0) hint = 'Lose the cops before you stash the loot';
-    else { g.addMoney(R.loot); g.big('Loot stashed', '+' + G.fmt(R.loot) + ' is yours'); G.audio.sfx('job'); R.loot = 0; g.save(); }
+    else {
+      const cut = Math.round(R.loot * (R.cut || 0) / 10) * 10, mine = R.loot - cut;   // a heist crew takes its cut
+      g.addMoney(mine); g.big('Loot stashed', '+' + G.fmt(mine) + ' is yours' + (cut ? ` · ${R.cutWho} takes ${G.fmt(cut)}` : '')); G.audio.sfx('job');
+      R.loot = 0; R.cut = 0; if (R.onStash) R.onStash(mine); g.save();
+    }
   }
   // armored trucks roam during the day
   if (R.truck && !V.list.includes(R.truck)) R.truck = null;
