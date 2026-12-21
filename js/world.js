@@ -2,6 +2,7 @@
 'use strict';
 (() => {
 const W = G.world = {};
+W.GEAR = 1.2;   // the C-17 stands this high on its landing gear (js/flight.js lifts it by the same)
 const CELL = W.CELL = 84, N = W.N = 9, ROAD = W.ROAD = 14, WALK = W.WALK = 4;
 const SIZE = W.SIZE = CELL * (N - 1);
 const B = W.bounds = { x0: -32, x1: SIZE + 280, z0: -32, z1: SIZE + 72 }; // the east side reaches out to the airport
@@ -96,6 +97,7 @@ const PLACES = {
   '3,5': { type: 'clothes', name: 'Threads', sign: 'THREADS', bg: '#ff5d8f', fg: '#ffffff', col: '#f7f3ee' },
   '5,7': { type: 'cars', name: 'Sunset Motors', sign: 'SUNSET MOTORS', bg: '#ff7a00', fg: '#ffffff', col: '#e8f1f4' },
   '7,4': { type: 'home', name: 'Hilltop Villa', price: 30000, sign: 'HILLTOP VILLA', bg: '#2a9d8f', fg: '#ffffff', col: '#fbfaf6' },
+  '3,7': { type: 'home', name: 'Sea Breeze Motel', price: 2500, motel: true, sign: 'SEA BREEZE MOTEL', bg: '#ff6f91', fg: '#ffffff', col: '#f3e3c3' },
   '1,7': { type: 'home', name: 'Beach Condo', price: 12000, sign: 'BEACH CONDOS', bg: '#118ab2', fg: '#ffffff', col: '#ffd6a5' },
   '1,4': { type: 'arcade', name: 'Pixel Palace', sign: 'PIXEL PALACE ARCADE', bg: '#7b2ff7', fg: '#ffe66d', col: '#2b2340' },
   '2,4': { type: 'bar', name: 'The Velvet Lounge', sign: 'THE VELVET LOUNGE', bg: '#5a1030', fg: '#ffcf6b', col: '#3a2430' },
@@ -107,7 +109,7 @@ function buildPlace(pl, blk, L, cx) {
   const t = pl.type;
   const bigBank = !!pl.vault && pl.vault[0] > 2000;
   const dims = { bank: [bigBank ? 50 : 36, 22, bigBank ? 20 : 13, 'marble', 5], store: [20, 12, 6, 'office', 2], clothes: [30, 16, 11, 'glass', 2], cars: [34, 16, 8, 'glass', 14], home: [28, 16, 4.6, 'glass', 12], biz: [24, 12, 5.5, 'shed', 2], arcade: [30, 16, 8, 'office', 2], bar: [24, 15, 7, 'office', 2] }[t];
-  const [w, d, h, style, back] = t === 'home' && pl.price < 20000 ? [26, 18, 26, 'office', 3] : dims;
+  const [w, d, h, style, back] = pl.motel ? [46, 12, 7.6, 'house', 5] : t === 'home' && pl.price < 20000 ? [26, 18, 26, 'office', 3] : dims;   // the motel: a long two-storey strip
   const fz = L.z1 - back, b = addBuilding(cx - w / 2, fz - d, cx + w / 2, fz, h, style, pl.col);
   let mz = fz + 2.6;
   if (t === 'bank') { // portico with columns
@@ -132,7 +134,7 @@ function buildPlace(pl, blk, L, cx) {
     if (t === 'bar') mz = R.z0 + 4.2;     // order at the bar, by the stools
     if (t === 'cars') mz = R.z0 + 7.5;    // the sales desk inside, on the left wall
   }
-  if (t === 'store' || t === 'clothes' || t === 'biz' || t === 'arcade' || t === 'bar') W.awnings.push({ x0: cx - w / 2 + 1, x1: cx + w / 2 - 1, z: fz, c: pl.bg });
+  if (t === 'store' || t === 'clothes' || t === 'biz' || t === 'arcade' || t === 'bar' || pl.motel) W.awnings.push({ x0: cx - w / 2 + 1, x1: cx + w / 2 - 1, z: fz, c: pl.bg });
   if (t === 'home' && pl.price > 20000) { addBuilding(cx - 9, fz - d + 2, cx + 9, fz - 3, 8.8, 'glass', '#ffffff', { y0: 4.6 }); blk.pools = [{ x: cx + 18, z: fz + 5 }]; W.palms.push({ x: cx - 18, z: fz + 6 }, { x: cx + 24, z: fz - 4 }); }
   sign(pl.sign, cx, Math.min(h - 1.4, t === 'bank' ? h * 0.62 + 2 : 4.6), (t === 'bank' ? fz + 3.65 : fz) + 0.06, Math.min(w * 0.8, pl.sign.length * 1.25 + 2), pl.bg, pl.fg);
   const place = addPlace(pl, t === 'cars' ? cx - 15 + 2.9 : cx, mz, { b });
@@ -671,7 +673,7 @@ W.build = (scene) => {
   if (W.airport && G.planeModel) {
     const tex = new THREE.TextureLoader().load('img/plane.jpg'); tex.flipY = false; tex.anisotropy = 4;
     const mat = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }), P = W.airport.plane;
-    P.obj = new THREE.Group(); P.obj.position.set(P.x, 0.15, P.z); P.obj.rotation.y = P.h; scene.add(P.obj);   // one group, so the plane can be flown
+    P.obj = new THREE.Group(); P.obj.position.set(P.x, 0.15 + W.GEAR, P.z); P.obj.rotation.y = P.h; scene.add(P.obj);   // one group, so the plane can be flown
     for (const part of ['body', 'door']) {
       const M = G.planeModel[part], g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(M.p.map(v => v / 100), 3));
@@ -679,6 +681,22 @@ W.build = (scene) => {
       g.setAttribute('uv', new THREE.Float32BufferAttribute(M.u.map(v => v / 4096), 2)); g.setIndex(M.i);
       const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; P.obj.add(m);
     }
+    // landing gear: twin nose wheels and two four-wheel bogies under each side pod; the plane stands W.GEAR higher on them
+    const gear = new THREE.Group(), base = -0.15 - W.GEAR, R = 0.62;
+    const tyreG = new THREE.CylinderGeometry(R, R, 0.42, 14); tyreG.rotateZ(Math.PI / 2);
+    const hubG = new THREE.CylinderGeometry(R * 0.5, R * 0.5, 0.44, 10); hubG.rotateZ(Math.PI / 2);
+    const tyreM = new THREE.MeshLambertMaterial({ color: 0x1c1c1e }), hubM = new THREE.MeshLambertMaterial({ color: 0xb9bdc2 }), strutM = new THREE.MeshLambertMaterial({ color: 0x8d9298 });
+    const wheel = (x, z) => { for (const [G2, M2] of [[tyreG, tyreM], [hubG, hubM]]) { const w = new THREE.Mesh(G2, M2); w.position.set(x, base + R, z); w.castShadow = true; gear.add(w); } };
+    const strut = (x, z, top, w = 0.22) => { const s = new THREE.Mesh(new THREE.BoxGeometry(w, top - base - R, w), strutM); s.position.set(x, (top + base + R) / 2, z); s.castShadow = true; gear.add(s); };
+    for (const x of [-0.3, 0.3]) wheel(x, 15.6);
+    strut(0, 15.6, 0.2, 0.3);
+    const axle = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.14, 0.14), strutM); axle.position.set(0, base + R, 15.6); gear.add(axle);
+    for (const sx of [-1, 1]) for (const z of [-4.4, -2.9, 1.9, 3.4]) { wheel(sx * 3.45, z); wheel(sx * 4.4, z); }
+    for (const sx of [-1, 1]) for (const z of [-3.65, 2.65]) {
+      strut(sx * 3.92, z, 0.3, 0.32);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 1.9), strutM); beam.position.set(sx * 3.92, base + R + 0.1, z); gear.add(beam);
+    }
+    P.obj.add(gear); P.gear = gear;
   }
   if (W.wharves.length && G.wharfModel) {
     const M = G.wharfModel, tex = new THREE.TextureLoader().load('img/wharf.jpg'); tex.flipY = false; tex.wrapS = tex.wrapT = THREE.RepeatWrapping;

@@ -186,8 +186,9 @@ body.intitle .hud,body.intitle #touch{visibility:hidden}
 #title h1 span,#title h1 em{display:block;padding:.12em 0 .06em;margin:-.12em 0 -.06em;background:linear-gradient(180deg,#2f8cff 18%,#ff4fa3 52%,#ff9a1f 86%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 5px 16px #0009)}
 #title h1 em{font-style:normal;font-size:.62em;letter-spacing:.06em}
 #title .tag{margin:0;max-width:440px;font:500 clamp(15px,1.7vw,18px)/1.45 Barlow,sans-serif;color:#d9d3c8;animation:rise 1s .5s both}
-#lvcard{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 12px;width:min(340px,80vw);padding:10px 14px;margin-left:22px;background:#0008;border:1px solid #ffffff22;border-radius:10px;animation:rise 1s .8s both}
+#lvcard{position:absolute;top:calc(5.5vh + 18px);right:clamp(22px,6vw,90px);z-index:4;box-sizing:border-box;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 12px;width:min(300px,60vw);padding:10px 14px;background:#0008;border:1px solid #ffffff22;border-radius:10px;animation:rise 1s .8s both}
 #lvcard b{font:900 22px Barlow,sans-serif;color:#fff}#lvcard span{display:block;height:9px;border-radius:5px;background:#ffffff22;overflow:hidden}#lvcard span i{display:block;height:100%;width:0}
+#title:has(.panel.on) #lvcard{opacity:0;transition:opacity .3s}
 #lvcard small{grid-column:1/-1;font:600 13px Barlow,sans-serif;color:#cfc8bc;letter-spacing:.04em}
 #title nav{display:grid;gap:2px;justify-items:start;animation:rise 1s .65s both}
 #title nav button{all:unset;box-sizing:border-box;position:relative;cursor:pointer;padding:6px 18px 6px 22px;min-height:42px;font:700 clamp(17px,2vw,21px) Barlow,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#cfc8bc;transition:color .2s,transform .25s,letter-spacing .25s}
@@ -199,6 +200,9 @@ body.intitle .hud,body.intitle #touch{visibility:hidden}
 #title .panel{position:absolute;right:clamp(22px,6vw,90px);top:50%;transform:translateY(-50%);width:min(440px,88vw);max-height:76vh;overflow:auto;z-index:3;padding:24px 26px;background:linear-gradient(160deg,#141c24d9,#0a0f14e6);border:1px solid #ffffff1f;border-top:2px solid #ffb547;border-radius:6px;box-shadow:0 30px 80px #000a;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);opacity:0;visibility:hidden;translate:24px 0;transition:opacity .3s,translate .3s,visibility .3s}
 #title .panel.on{opacity:1;visibility:visible;translate:0 0}
 #title .panel h3{margin:0 0 14px;font:700 13px Barlow,sans-serif;letter-spacing:.32em;text-transform:uppercase;color:#ffb547}
+.padsel{outline:3px solid #ffcc00!important;outline-offset:2px;box-shadow:0 0 0 6px #ffcc0040!important}
+body.pad #lookhint{display:none!important}body.pad button kbd{display:none}
+.kp{display:none}body.pad .kp{display:inline}body.pad .kk{display:none}
 #title .keys{display:grid;grid-template-columns:auto 1fr;gap:9px 16px;align-items:center;font:500 15px Barlow,sans-serif;color:#e4ddd2}
 #title .keys kbd{justify-self:end;font:700 12px Barlow,sans-serif;letter-spacing:.06em;color:#f4efe6;background:#ffffff14;border:1px solid #ffffff38;border-bottom-width:3px;border-radius:5px;padding:3px 8px;white-space:nowrap}
 #title .credits{margin:0;font:500 14px/1.6 Barlow,sans-serif;color:#d9d3c8}
@@ -211,8 +215,9 @@ body.intitle .hud,body.intitle #touch{visibility:hidden}
 @keyframes rise{from{opacity:0;transform:translateY(18px)}}
 @keyframes pulse{50%{opacity:.45}}
 @media (max-width:760px){
+  #lvcard{top:calc(5.5vh + 10px);right:12px;width:min(240px,62vw)}
   #title{background:linear-gradient(0deg,#05080cf5 0%,#05080cb0 55%,#05080c40 100%)}
-  #title .tl{top:calc(5.5vh + 20px);bottom:auto;justify-content:flex-start}
+  #title .tl{top:calc(5.5vh + 92px);bottom:auto;justify-content:flex-start}
   #title .panel{top:auto;bottom:calc(5.5vh + 12px);transform:none;max-height:52vh;right:50%;translate:50% 20px}
   #title .panel.on{translate:50% 0}
   #title .foot .tip{display:none}
@@ -274,7 +279,7 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 </div></div>
 <div class="hud" id="obj"><span id="objtxt"></span><span id="timer"></span></div>
 <div class="hud bung" id="toast"></div>
-<div id="talk"><b class="who"></b><p class="say"></p><small><kbd>Space</kbd> next</small></div>
+<div id="talk"><b class="who"></b><p class="say"></p><small><kbd class="kk">Space</kbd><kbd class="kp">&#10005;</kbd> next</small></div>
 <div id="flash"></div>
 <div class="hud bung" id="big"></div>
 <div class="hud bung" id="area"></div>
@@ -341,8 +346,8 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
       <button data-panel="pCredits">Credits</button>
       <button id="gfxbtn">Graphics: Auto</button>
     </nav>
-    <div id="lvcard"><b id="lvN">Lv 1</b><span id="xb"><i></i></span><small id="lvX">0 / 100 XP</small></div>
   </div>
+  <div id="lvcard"><b id="lvN">Lv 1</b><span id="xb"><i></i></span><small id="lvX">0 / 100 XP</small></div>
   <div class="panel" id="pControls">
     <h3>Controls</h3>
     <div class="keys">
@@ -358,9 +363,25 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
       <kbd>H</kbd><span>Horn</span>
       <kbd>R</kbd><span>Change radio station</span>
       <kbd>M</kbd><span>City map</span>
-      <kbd>Z</kbd><span>Nap on the street when tired (4 hours)</span>
       <kbd>Space</kbd><span>Next line when someone is talking (story)</span>
       <kbd>P / Esc</kbd><span>Pause</span>
+    </div>
+    <h3 style="margin-top:18px">PS5 controller</h3>
+    <div class="keys">
+      <kbd>Left stick</kbd><span>Move and steer</span>
+      <kbd>Right stick</kbd><span>Look around</span>
+      <kbd>R2 / L2</kbd><span>Gas / brake and reverse · R2 on foot: shoot</span>
+      <kbd>&#9651; Triangle</kbd><span>Get in or out · hold: shop, rob</span>
+      <kbd>&#10005; Cross</kbd><span>Sprint, or nitro in a car · pick in menus</span>
+      <kbd>&#9633; Square</kbd><span>Jump · handbrake in a car</span>
+      <kbd>R1</kbd><span>Handbrake</span>
+      <kbd>&#9675; Circle</kbd><span>Draw or holster your gun · back in menus</span>
+      <kbd>L1</kbd><span>Next gun</span>
+      <kbd>L3</kbd><span>Horn</span>
+      <kbd>D-pad &#8593; / &#8595;</kbd><span>Accept / decline job texts · move in menus</span>
+      <kbd>D-pad &#8594;</kbd><span>Change radio station</span>
+      <kbd>Create / touchpad</kbd><span>City map</span>
+      <kbd>Options</kbd><span>Pause</span>
     </div>
   </div>
   <div class="panel" id="pCredits">
@@ -374,25 +395,26 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/core.js?v=51"></script>
-<script src="js/citykit.js?v=51"></script><script src="js/wharf.js?v=51"></script><script src="js/plane.js?v=51"></script>
-<script src="js/palm.js?v=51"></script>
-<script src="js/world.js?v=51"></script>
-<script src="js/airport.js?v=51"></script>
-<script src="js/vehicles.js?v=51"></script>
-<script src="js/actors.js?v=51"></script>
-<script src="js/motorbikes.js?v=51"></script>
-<script src="js/racecar.js?v=51"></script><script src="js/bus.js?v=51"></script><script src="js/rusty.js?v=51"></script><script src="js/policecar.js?v=51"></script><script src="js/hero.js?v=51"></script><script src="js/heroanims.js?v=51"></script><script src="js/sharks.js?v=51"></script>
-<script src="js/time.js?v=51"></script>
-<script src="js/crime.js?v=51"></script>
-<script src="js/shops.js?v=51"></script>
-<script src="js/gps.js?v=51"></script><script src="js/arcade.js?v=51"></script>
-<script src="js/palace.js?v=51"></script><script src="js/boutique.js?v=51"></script><script src="js/barmodel.js?v=51"></script><script src="js/bar.js?v=51"></script><script src="js/showroom.js?v=51"></script><script src="js/bank.js?v=51"></script><script src="js/bren.js?v=51"></script><script src="js/weapons.js?v=51"></script>
-<script src="js/sea.js?v=51"></script>
-<script src="js/beach.js?v=51"></script><script src="js/isle.js?v=51"></script>
-<script src="js/body.js?v=51"></script>
-<script src="js/game.js?v=51"></script>
-<script src="js/flight.js?v=51"></script>
-<script src="js/campaign.js?v=51"></script>
+<script src="js/core.js?v=52"></script>
+<script src="js/citykit.js?v=52"></script><script src="js/wharf.js?v=52"></script><script src="js/plane.js?v=52"></script>
+<script src="js/palm.js?v=52"></script>
+<script src="js/world.js?v=52"></script>
+<script src="js/airport.js?v=52"></script>
+<script src="js/vehicles.js?v=52"></script>
+<script src="js/actors.js?v=52"></script>
+<script src="js/motorbikes.js?v=52"></script>
+<script src="js/racecar.js?v=52"></script><script src="js/bus.js?v=52"></script><script src="js/rusty.js?v=52"></script><script src="js/policecar.js?v=52"></script><script src="js/hero.js?v=52"></script><script src="js/heroanims.js?v=52"></script><script src="js/sharks.js?v=52"></script>
+<script src="js/time.js?v=52"></script>
+<script src="js/crime.js?v=52"></script>
+<script src="js/shops.js?v=52"></script>
+<script src="js/gps.js?v=52"></script><script src="js/arcade.js?v=52"></script>
+<script src="js/palace.js?v=52"></script><script src="js/boutique.js?v=52"></script><script src="js/barmodel.js?v=52"></script><script src="js/bar.js?v=52"></script><script src="js/showroom.js?v=52"></script><script src="js/bank.js?v=52"></script><script src="js/bren.js?v=52"></script><script src="js/weapons.js?v=52"></script>
+<script src="js/sea.js?v=52"></script>
+<script src="js/beach.js?v=52"></script><script src="js/isle.js?v=52"></script>
+<script src="js/body.js?v=52"></script>
+<script src="js/game.js?v=52"></script>
+<script src="js/flight.js?v=52"></script>
+<script src="js/campaign.js?v=52"></script>
+<script src="js/pad.js?v=52"></script>
 </body>
 </html>

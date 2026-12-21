@@ -96,7 +96,7 @@ const items = (pl) => {
     }
   }
   if (pl.type === 'home') {
-    if (!G2.owned[pl.name]) out.push({ name: `Buy ${pl.name}`, desc: 'Safehouse: stash loot here, sleep to skip time and heal, your own car parks out front', price: pl.price, act: () => { if (pay(pl.price)) { G2.owned[pl.name] = true; g().big('Home sweet home', pl.name + ' is yours'); } } });
+    if (!G2.owned[pl.name]) out.push({ name: `Buy ${pl.name}`, desc: pl.motel ? 'A room of your own: sleep here to skip time and heal, stash loot, your car parks out front' : 'Safehouse: stash loot here, sleep to skip time and heal, your own car parks out front', price: pl.price, act: () => { if (pay(pl.price)) { G2.owned[pl.name] = true; g().big(pl.motel ? 'Room 7 is yours' : 'Home sweet home', pl.motel ? 'Sea Breeze Motel · sleep here any time' : pl.name + ' is yours'); } } });
     else [['Sleep until morning', 7], ['Sleep until evening', 19], ['Sleep until midnight', 0]].forEach(([n, h]) => out.push({ name: n, desc: 'Full health, heat cleared', price: 'Sleep', act: () => { if (g().heat) { g().toast('Lose the cops first'); return; } const hrs = (h - G.tod.hour + 24) % 24 || 24; G.tod.set(h); heal(100); G.body.slept(hrs); S.close(); g().big('Rise and shine', G.tod.clock()); } }));
   }
   if (pl.type === 'court') {   // the cashier on the courthouse steps: pay off a fine you couldn't cover
