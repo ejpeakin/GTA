@@ -29,7 +29,7 @@ A.person = (o = {}) => {
 A.animate = (m, speed, dt) => {
   if (m.anim) {
     const an = m.anim; if (an.lock > 0) { an.lock -= dt; an.mixer.update(dt); return; }   // a punch or a shot plays out first
-    const k = speed < 0.4 ? 'idle' : speed < 2.6 ? 'walk' : 'run', v = an.v(k);
+    const k = speed < 0.4 ? (m.armed ? 'rifleIdle' : 'idle') : speed < 2.6 ? (m.armed ? 'rifleWalk' : 'walk') : m.armed ? 'rifleRun' : 'run', v = an.v(k);   // armed: a clerk's shotgun
     an.play(k, v ? G.clamp(speed / v, 0.6, 2.3) : 1); an.mixer.update(dt); return;
   }
   m.phase += dt * (2 + speed * 2.2);

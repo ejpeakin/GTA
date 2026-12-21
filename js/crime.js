@@ -32,7 +32,7 @@ R.update = (dt) => {
     else {
       j.t += dt; bar(j.t / j.dur, j.heist ? 'Drilling the main vault…' : j.bank ? 'Cracking the vault…' : 'Emptying the register…');
       if (j.t >= j.dur) {
-        const pl = j.place, amt = j.amt || (j.bank ? rand(...pl.vault) * (j.night ? 1.25 : 1) : rand(250, 600) * (j.night ? 1.3 : 1));
+        const pl = j.place, amt = j.amt || (j.bank ? rand(...pl.vault) * (j.night ? 1.25 : 1) : rand(...(pl.till || [250, 600])) * (j.night ? 1.3 : 1));
         R.loot += amt; R.lastPlace = pl; if (!j.heist) pl.nextDay = G.tod.day + 1; R.job = null; bar(null); g.charge(j.bank ? 'bank' : 'store');
         g.setHeat(Math.max(g.heat, j.heat || (j.bank ? (j.night ? 3 : 4) : (j.night ? 1 : 2)))); R.alarm();
         g.big(j.heist ? 'The big score!' : j.bank ? 'Bank job!' : 'Easy money', `${G.fmt(amt)} in loot. Lose the cops, then stash it at Dex's Garage`);

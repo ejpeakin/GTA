@@ -107,14 +107,14 @@ const punch = C.punch = () => {
   punchT = 0.5; punchAlt = !punchAlt;
   // turn toward whoever's close in front
   let tgt = null, bd = 2.6 * 2.6;
-  for (const q of A.peds) { if (q.down > 0 || q.held) continue; const dx = q.x - p.x, dz = q.z - p.z, d2 = dx * dx + dz * dz; if (d2 < bd && (dx * Math.sin(p.h) + dz * Math.cos(p.h)) / Math.sqrt(d2 || 1) > -0.2) { bd = d2; tgt = q; } }
+  for (const q of A.peds) { if (q.down > 0 || (q.held && !q.clerk && !q.fight)) continue; /* held: a cutscene's, except a clerk or a brawler */ const dx = q.x - p.x, dz = q.z - p.z, d2 = dx * dx + dz * dz; if (d2 < bd && (dx * Math.sin(p.h) + dz * Math.cos(p.h)) / Math.sqrt(d2 || 1) > -0.2) { bd = d2; tgt = q; } }
   if (tgt) p.h = Math.atan2(tgt.x - p.x, tgt.z - p.z);
   if (p.m.anim) p.m.anim.once(punchAlt ? 'jab' : 'punch', 1.5);
   G.audio.tone(180, 0.06, 'sine', 0.05, -60);
   setTimeout(() => {
     if (!tgt || tgt.down > 0 || !A.peds.includes(tgt) || G.d2(tgt.x, tgt.z, p.x, p.z) > 1.6 * 1.6) return;
     const d = Math.hypot(tgt.x - p.x, tgt.z - p.z) || 1;
-    tgt.down = tgt.cop ? 2 : 2.8; tgt.vx = (tgt.x - p.x) / d * 3.5; tgt.vz = (tgt.z - p.z) / d * 3.5; tgt.held = false; tgt.fightT = 0;
+    tgt.down = tgt.cop ? 2 : 2.8; tgt.vx = (tgt.x - p.x) / d * 3.5; tgt.vz = (tgt.z - p.z) / d * 3.5; tgt.held = false; tgt.fightT = 0; if (tgt.fight) tgt.fight = 0;
     G.audio.sfx('thud'); G.shake = Math.max(G.shake, 0.15);
     if (tgt.cop) G2.crime('cop'); else G2.crime('ped', tgt);
     if (!tgt.cop && !tgt.mugger && !tgt.fight && Math.random() < 0.3) tgt.fight = 1;   // this one gets up swinging
