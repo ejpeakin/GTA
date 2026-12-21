@@ -44,8 +44,6 @@ buttons.
 | M | City map (click it to set a GPS waypoint) |
 | P / Esc | Pause |
 
-Short on cash? Type BIGBUCK while playing for $20,000.
-
 A PS5 controller (or any controller the browser maps the standard way) works too: left stick to move and steer, right stick to look, R2 for the gas in a car, to fire with a gun out and to sprint on foot, L2 brake, Cross jump (handbrake in a car), Square sprint or nitro, Triangle get in or out (hold to shop or rob), R1 handbrake, Circle draw or holster, L1 next gun, L3 horn, D-pad up / down to take or turn down jobs, D-pad right for the radio, Create or the touchpad for the map, Options to pause. In menus the D-pad moves the highlight and Cross picks, and every prompt shows the controller button to press. It rumbles when you crash.
 
 Progress saves automatically in the browser.
