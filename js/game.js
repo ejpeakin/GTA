@@ -271,7 +271,7 @@ const updatePhone = (dt) => {
     else if (phone.offer.t <= 0 || game.job || game.over > 0) { phone.skip = phone.offer.k; hidePhone(25); }
     return;
   }
-  if (!phoneOn() || game.job || game.race || game.heat > 0 || game.over > 0 || G.crime.job || G.shops.open || G.arcade.open || G.palace.busy) return;
+  if (!phoneOn() || game.job || game.race || game.heat > 0 || game.over > 0 || G.crime.job || G.shops.open || G.arcade.open || G.palace.busy || (G.cab && G.cab.st)) return;   // not while a cab is coming or you're in one
   phone.wait -= dt;
   if (phone.wait <= 0) showPhone(nextOffer());
 };
@@ -399,7 +399,7 @@ const updateJob = (dt) => {
     else { objective('Drop the crew at <b>Dex\'s Garage</b>'); if (at(j.dest)) endJob(true, 'Clean getaway'); }
     if (!car && j.stage > 0) endJob(false, 'You ditched the crew.');
   } else if (d.kind === 'collect') {
-    const fits = car && (d.want ? car.type === d.want : !car.mine);
+    const fits = car && !car.cab && (d.want ? car.type === d.want : !car.mine);
     // anywhere in the yard in front of the garage counts, not just the middle of the marker
     const there = car && G.d2(px, pz, j.dest.x, j.dest.z) < 9 * 9;
     const nm = d.want && V.TYPES[d.want].name, an = nm && /^[AEIOU]/.test(nm) ? 'an' : 'a';
@@ -706,6 +706,7 @@ game.crime = (kind) => {
   if (kind === 'ped') { game.crimePts = (game.crimePts || 0) + 1; if ((game.heat < 1 && game.crimePts >= 2) || (game.heat >= 1 && game.crimePts % 4 === 0)) setHeat(game.heat + 1); }
   else if (kind === 'cop') { if (game.heat < 2) { setHeat(2); game.copPts = 0; game.upT = G.time + 25; } else climb(1); }
   else if (kind === 'steal') setHeat(Math.max(game.heat, 1));   // reported: a patrol comes to pull you over
+  else if (kind === 'armored') { setHeat(Math.max(game.heat, 1)); toast('The guards radioed it in'); }   // ramming or shooting an armored truck (js/crime.js)
   else if (kind === 'copcar') setHeat(Math.max(game.heat, 3));
   else if (kind === 'boom') { if (game.heat < 2) setHeat(game.heat + 1); else climb(2); }
   else if (kind === 'bump') { if (!game.heat) toast('You crashed into a police car!'); setHeat(Math.max(game.heat, 1)); }
@@ -926,7 +927,7 @@ const gameOver = (title, sub, where) => {
 // ---------- the courthouse: busted, you stand before Judge Harriet Vance, who sentences you on what you did ----------
 const CHARGES = {
   ped: ['Assault', 1], cop: ['Assaulting a police officer', 3], steal: ['Grand theft auto', 2], copcar: ['Theft of a police vehicle', 4],
-  boom: ['Arson and criminal damage', 3], store: ['Armed robbery of a store', 3], bank: ['Bank robbery', 8], truck: ['Robbing an armored truck', 6],
+  boom: ['Arson and criminal damage', 3], store: ['Armed robbery of a store', 3], bank: ['Bank robbery', 8], truck: ['Robbing an armored truck', 6], armored: ['Attacking an armored truck', 2],
   plane: ['Theft of a military aircraft', 10], heli: ['Destroying a police helicopter', 8],
   shots: ['Discharging a firearm in public', 1], speed: ['Reckless driving', 1], dui: ['Driving under the influence', 2], bump: ['Careless driving: hitting a police vehicle', 1], evade: ['Failure to stop for police', 2], bribe: ['Attempted bribery of a police officer', 2],
 };
@@ -1291,7 +1292,8 @@ const step = (dt) => {
     const act = mc ? () => (mc.k === 'pool' ? G.bar.use() : G.palace.use(mc)) : (pl && !G.crime.job) ? () => G.shops.openPlace(pl) : null;
     const carTap = () => {
       if (G.flight.on) { G.flight.tapE(); return; }
-      if (!p.car) { if (p.down <= 0 && !G.flight.board()) enterCar(); return; }
+      if (!p.car) { if (G.cab && G.cab.board()) return; if (p.down <= 0 && !G.flight.board()) enterCar(); return; }   // a waiting Sunny Cab (js/cab.js) before anything else
+      if (p.car.cab && G.cab.stop()) return;   // in a cab: ask the driver to pull over
       const c = p.car, sp = V.speed(c);
       if (sp < 5) exitCar(c);
       else if (c.burn) {   // on fire: dive out at any speed, and tumble along the road
@@ -1313,7 +1315,7 @@ const step = (dt) => {
   // player
   if (G.flight.on) G.flight.drive(dt);
   else if (p.car) {
-    const c = p.car, inp = game.over > 0 ? { f: 0, s: 0, hb: true } : G.ctrl();
+    const c = p.car, inp = game.over > 0 ? { f: 0, s: 0, hb: true } : c.cab && G.cab.riding() ? G.cab.input(c, dt) : G.ctrl();   // in a cab the driver drives
     inp.nitro = inp.sprint && game.nitro > 0.02;
     V.drive(c, inp, dt);
     game.nitro = G.clamp(game.nitro + (c.boost ? -dt / 3 : dt / 9), 0, 1);
@@ -1324,7 +1326,7 @@ const step = (dt) => {
       const pc = V.list.find(q => isPolice(q) && !q.ai.cop && !q.dead && G.d2(q.x, q.z, c.x, c.z) < 45 * 45 && W.clearLine(q.x, q.z, c.x, c.z));
       if (pc) { game.speedT = G.time + 25; game.crime('speed'); }
     }
-    if (!game.heat && game.over <= 0 && G.body.booze >= G.body.TIPSY && V.speed(c) > 5 && !c.d.boat && !(game.duiT > G.time)) {   // driving after a few drinks, in sight of a patrol
+    if (!game.heat && game.over <= 0 && !c.cab && G.body.booze >= G.body.TIPSY && V.speed(c) > 5 && !c.d.boat && !(game.duiT > G.time)) {   // driving after a few drinks, in sight of a patrol
       const pc = V.list.find(q => isPolice(q) && !q.ai.cop && !q.dead && G.d2(q.x, q.z, c.x, c.z) < 40 * 40 && W.clearLine(q.x, q.z, c.x, c.z));
       if (pc) { game.duiT = G.time + 30; game.crime('dui'); }
     }
@@ -1339,7 +1341,7 @@ const step = (dt) => {
     game.stamina = G.clamp(game.stamina + (running ? (p.swim ? -10 : -22) : 15 * G.body.staminaMul()) * dt, 0, 100);   // a fast crawl lasts longer than a sprint
     if (game.stamina <= 0) game.tired = true; if (game.tired && game.stamina > 35) game.tired = false;
   }
-  G.palace.update(dt); G.boutique.update(dt); G.bar.update(dt); G.showroom.update(dt); G.bank.update(dt);
+  G.palace.update(dt); G.boutique.update(dt); G.bar.update(dt); G.showroom.update(dt); G.bank.update(dt); if (G.cab) G.cab.step(dt);
   // inside a shop or bank: warm, even indoor light at any hour (the rooms have no lamps of their own: lights are costly)
   if (!p.car && [G.palace, G.boutique, G.showroom, G.bar, G.bank].some(r => r.inside(p.x, p.z))) { hemi.color.setHex(0xe6dccd); hemi.groundColor.setHex(0x8f8370); hemi.intensity = 0.8; game.roomLit = true; if (G.bar.inside(p.x, p.z)) { hemi.color.setHex(0xffcf9a); hemi.groundColor.setHex(0x5a3a22); hemi.intensity = 0.62; } }
   else if (game.roomLit) { game.roomLit = false; G.tod.apply(true); }

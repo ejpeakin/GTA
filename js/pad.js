@@ -24,7 +24,7 @@ const release = () => { for (const c in held) key(c, false); };
 const vis = el => el && el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden';
 const overlay = () => {
   for (const [id, on] of [['scard', e => e.classList.contains('on')], ['court', e => e.classList.contains('on')], ['stop', e => e.classList.contains('on')],
-    ['shop', e => e.style.display === 'grid'], ['buzzfeed', e => e.style.display === 'grid'], ['pause', e => e.style.display === 'grid'], ['errbox', e => e.style.display === 'block' || e.style.display === 'grid']]) {
+    ['shop', e => e.style.display === 'grid'], ['buzzfeed', e => e.style.display === 'grid'], ['cabmenu', e => e.classList.contains('on')], ['pause', e => e.style.display === 'grid'], ['errbox', e => e.style.display === 'block' || e.style.display === 'grid']]) {
     const e = $(id); if (e && on(e)) return e;
   }
   return null;
@@ -86,7 +86,7 @@ const poll = (now) => {
     if (!stick) rep = 0;
     if (pr(B.X) && sel) sel.click();
     if (pr(B.O) || (pr(B.OPT) && ov.id === 'pause')) {   // back out: close the shop, leave the pause menu
-      const x = ov.id === 'shop' ? $('shopX') : ov.id === 'buzzfeed' ? $('buzzX') : ov.id === 'pause' ? $('resume') : null; if (x) x.click();
+      const x = ov.id === 'shop' ? $('shopX') : ov.id === 'buzzfeed' ? $('buzzX') : ov.id === 'cabmenu' ? $('cabout') : ov.id === 'pause' ? $('resume') : null; if (x) x.click();
     }
     if (ov.id === 'buzzfeed' && P.ry) $('buzzlist').scrollTop += P.ry * 700 * dt;   // the right stick scrolls the feed
     return;
