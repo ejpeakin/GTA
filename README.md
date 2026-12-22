@@ -46,6 +46,7 @@ buttons.
 | C | Take cover against a wall (C again to leave it) |
 | T | Switch to your partner Vee and back |
 | B | BayBuzz, the city's social feed |
+| K | Call a Sunny Cab: get in with E, pick where to go (fares shown), Space skips the ride, E gets out early |
 | H | Horn |
 | R | Change radio station |
 | M | City map (click it to set a GPS waypoint) |
@@ -72,6 +73,7 @@ Progress saves automatically in the browser.
 | `js/shops.js`, `js/arcade.js`, `js/palace.js`, `js/boutique.js`, `js/bar.js`, `js/barmodel.js`, `js/showroom.js` | Shops with checkout, the arcade games (and pool), the walk-in Pixel Palace with Power Punch, the walk-in Velvet Lounge bar (drinks, pool, XP for hanging out), the walk-in Threads clothing store with its fitting-room mirror, and the Sunset Motors showroom |
 | `js/crime.js`, `js/weapons.js`, `js/gps.js`, `js/time.js` | Robberies, the guns and crosshair, GPS routes, day and night |
 | `js/sea.js` | The open sea and its sharks |
+| `js/cab.js` | Sunny Cab: call a taxi, pick a destination, ride there on the streets with the meter running |
 | `js/feed.js`, `js/heist.js`, `js/partner.js` | BayBuzz (the social feed), the bank heist and its planning board, and Vee, the partner you can switch to |
 | `js/weather.js`, `js/life.js` | Weather (rain, storms, wet roads), and the busy streets: café tables, food carts, joggers, beachgoers and street events |
 | `js/combat.js`, `js/custom.js`, `js/holdup.js` | Weapon wheel, lock-on, cover and fists; car paint, rims, tints and visible damage; the Gas & Go stations and clerks who fight back |

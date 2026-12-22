@@ -18,6 +18,7 @@ const PEOPLE = [['Kai Mendes', 'surfer_kai'], ['Lucia Ortega', 'lu.ortega'], ['D
 const COLORS = ['#3ab7e8,#2bb673', '#ff6b3d,#ffb547', '#9b5de5,#f15bb5', '#00bbf9,#00f5d4', '#ef476f,#ffd166', '#3a86ff,#8338ec'];
 // what people post: {a} is the area, {p} a place. w: how likely it is to blow up (0-1)
 const SAY = {
+  armored: { w: 0.45, t: ['Someone is RAMMING the armored truck in {a} 💀', 'Armored truck getting bullied in {a} right now 😭', 'Bro picked a fight with an ARMORED TRUCK in {a}'] },
   chase: { w: 0.55, t: ['Cops EVERYWHERE in {a} right now 🚨🚨', 'Car chase just flew past my window in {a} 😳 what is going ON', 'Sirens all over {a}. Stay inside y\'all', 'Watching this police chase from my balcony in {a} lmaooo they are NOT stopping'] },
   ped: { w: 0.3, t: ['Some maniac just ran a guy over in {a}. Hope he\'s ok 😡', 'Just saw a hit and run in {a}. Unreal.', 'Somebody got knocked flat in {a} and the driver just KEPT GOING'] },
   steal: { w: 0.15, t: ['Bro just took someone\'s car in broad daylight in {a} 💀', 'My neighbor\'s car alarm going off AGAIN in {a}... oh wait it\'s actually gone', 'Watched a guy hop in a stranger\'s car in {a} like it was his'] },

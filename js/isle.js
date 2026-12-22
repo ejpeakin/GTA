@@ -18,7 +18,7 @@ I.need = (cb) => {
   I.loading = true; let n = 0;
   const done = () => { if (++n < 2) return; build(); I.ready = true; for (const f of I.cbs) if (f) f(); I.cbs = []; };
   for (const f of ['js/island.js', 'js/boats.js']) {
-    const s = document.createElement('script'); s.src = f + '?v=66'; s.dataset.game = '1'; s.onload = done; s.onerror = () => { I.loading = false; };
+    const s = document.createElement('script'); s.src = f + '?v=67'; s.dataset.game = '1'; s.onload = done; s.onerror = () => { I.loading = false; };
     document.head.appendChild(s);
   }
 };

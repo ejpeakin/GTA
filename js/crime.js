@@ -68,7 +68,8 @@ R.update = (dt) => {
   }
   return hint;
 };
-R.hitTruck = (c) => { if (!c.hitOnce) { c.hitOnce = true; G.game.crime('steal'); } };
+// ramming or shooting it is an attack on the truck, not a car theft
+R.hitTruck = (c) => { if (!c.hitOnce) { c.hitOnce = true; G.game.crime('armored'); } };
 R.burst = (c) => {
   for (let k = 0; k < 5; k++) G.game.dropCash(c.x + Math.cos(k * 1.3) * 3, c.z + Math.sin(k * 1.3) * 3, rand(250, 450), true);
   c.ai = null; c.npc = false; c.wreckT = 40; G.audio.sfx('boom'); G.shake = 0.8;
