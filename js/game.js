@@ -399,7 +399,8 @@ const managePolice = (dt) => {
     else if (!car && cops.some(c => G.d2(c.x, c.z, px, pz) < 9 && V.speed(c) < 2)) game.cuff = (game.cuff || 0) + dt * 0.6;
     else if (!seenCuff) game.cuff = Math.max(0, (game.cuff || 0) - dt * 1.5);
     if (game.cuff > 4 && !game.over) gameOver('Arrested', 'Fine paid: ' + G.fmt(Math.min(game.money, 500)), 'police');
-  } else $('heat').classList.remove('blink');
+  } else { $('heat').classList.remove('blink'); game.cuff = 0; } // lost them: the arrest starts over next time
+  const cf = $('cuff'), cv = game.over ? 0 : (game.cuff || 0); cf.style.display = cv > 0.2 ? 'block' : 'none'; if (cv > 0.2) cf.querySelector('i').style.width = Math.min(100, cv / 4 * 100) + '%';
   G.audio.siren(game.heat ? G.clamp(1 - nearest / 120, 0, 1) : 0, G.time);
 };
 const gameOver = (title, sub, where) => {
