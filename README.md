@@ -39,7 +39,7 @@ buttons.
 | Space | Handbrake drift |
 | Q | Draw or holster your gun |
 | 1-9, 0 / X | Pick a gun / cycle to the next one |
-| Hold click | Fire on foot (Space works too). The crosshair shows where it lands and turns red on a target. With no gun out it throws a punch |
+| Hold click | Fire on foot (Space works too). Hold right click (L2 on a controller) to aim: the crosshair appears, and turns red when you're locked onto a target. With no gun out it throws a punch |
 | Right mouse | Hold to lock on to the nearest target |
 | Hold Tab | Weapon wheel (time slows while it's open) · tap Tab for the next gun |
 | V | Punch |

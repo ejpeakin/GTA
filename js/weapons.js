@@ -1,5 +1,5 @@
 // Great Thief Adventure — guns: buy them at Bay Arms in The Hood. Q draws or holsters, 1-9 / 0 picks a gun, X cycles,
-// hold the mouse button (or the touch Drift button) to fire; Space jumps. A crosshair shows where the shot will land (red when it's locked onto something).
+// hold the mouse button (or the touch Drift button) to fire; Space jumps. Aiming (right mouse / L2) shows a crosshair (red when it's locked onto something).
 // Cartoon rules: a hit knocks people flat and they get back up, cars take damage, launchers blow things up, and the cops don't like it.
 'use strict';
 (() => {
@@ -271,21 +271,26 @@ addEventListener('pointerup', e => { if (e.button === 2) Wp.aimHeld = false; els
 addEventListener('contextmenu', e => { if (G.game && G.game.started) e.preventDefault(); });
 addEventListener('blur', () => { Wp.held = false; Wp.aimHeld = false; });
 
-// ---------- crosshair: put it where the next shot would land ----------
-const xh = $('xhair'), V3 = new THREE.Vector3();
-const crosshair = (gun) => {
-  const p = G.player, { h, best } = aim(gun), dx = Math.sin(h), dz = Math.cos(h);
+// ---------- crosshair: only while aiming (right mouse / L2; on a touch screen, while firing) ----------
+// it sits straight ahead at a steady distance, or on the target you're locked onto (red), and glides between the two
+// instead of jumping from one auto-aim pick or wall to the next
+const xh = $('xhair'), V3 = new THREE.Vector3(), XH = { on: false, x: 0, y: 0 };
+const crosshair = (gun, dt) => {
+  const p = G.player, lk = Wp.lockAim && Wp.lockAim(gun);
   let x, z, y = 1.2;
-  if (best) { x = best.x; z = best.z; y = best.w === 2 ? 0.9 : 1.2; }
-  else { const d = Math.min(wallDist(p.x, p.z, dx, dz, gun.range), gun.range); x = p.x + dx * d; z = p.z + dz * d; }
+  if (lk) { x = lk.best.x; z = lk.best.z; y = lk.best.w === 2 ? 0.9 : 1.2; }
+  else { const d = Math.min(gun.range, 22); x = p.x + Math.sin(p.h) * d; z = p.z + Math.cos(p.h) * d; }
   V3.set(x, y + (p.baseY || 0), z).project(G.camera);
-  if (V3.z > 1) { xh.style.display = 'none'; return; }
-  const r = cv().getBoundingClientRect();
+  if (V3.z > 1) { xh.style.display = 'none'; XH.on = false; return; }
+  const r = cv().getBoundingClientRect(), tx = r.left + (V3.x + 1) / 2 * r.width, ty = r.top + (1 - V3.y) / 2 * r.height;
+  if (!XH.on) { XH.x = tx; XH.y = ty; XH.on = true; }
+  else { const k = Math.min(1, dt * 16); XH.x += (tx - XH.x) * k; XH.y += (ty - XH.y) * k; }
   xh.style.display = 'block';
-  xh.style.transform = `translate(${r.left + (V3.x + 1) / 2 * r.width}px, ${r.top + (1 - V3.y) / 2 * r.height}px)`;
-  xh.classList.toggle('lock', !!best);
+  xh.style.transform = `translate(${XH.x.toFixed(1)}px, ${XH.y.toFixed(1)}px)`;
+  xh.classList.toggle('lock', !!lk);
   xh.classList.toggle('big', !!gun.boom);
 };
+const hideXh = () => { xh.style.display = 'none'; XH.on = false; };
 
 Wp.update = (dt) => {
   const p = G.player, g = G.game;
@@ -323,8 +328,8 @@ Wp.update = (dt) => {
       else if (s.ammo > 0) Wp.reload = gun.reload;
       else { Wp.cool = 0.4; G.audio.tone(900, 0.03, 'square', 0.05); }
     }
-    crosshair(gun);
-  } else { xh.style.display = 'none'; Wp.queued = false; }
+    if (Wp.aimHeld || (G.pad && G.pad.aim) || G.touch.hb) crosshair(gun, dt); else hideXh();
+  } else { hideXh(); Wp.queued = false; }
   Wp.pull = trigger;
   const el = $('ammo');
   if (Wp.out && !p.car && !p.swim && gun) { el.style.display = ''; el.firstChild.nodeValue = Wp.reload > 0 ? 'Reloading' : s.mag; el.lastChild.textContent = Wp.reload > 0 ? gun.name : `${gun.name} · ${s.ammo} spare`; }
