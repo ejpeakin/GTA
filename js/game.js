@@ -119,7 +119,7 @@ scene.background = new THREE.CanvasTexture(sky);
 scene.fog = new THREE.Fog(0xffcf9e, 160, 520);
 const camera = G.camera = new THREE.PerspectiveCamera(62, 1, 0.5, 1600);
 const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x8a7a5e, 0.62); scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffe2b8, 0.78);
+const sun = G.sun = new THREE.DirectionalLight(0xffe2b8, 0.78);
 sun.castShadow = !safe; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 400 });
 sun.shadow.bias = -0.0006; scene.add(sun); scene.add(sun.target);
@@ -140,6 +140,30 @@ G.showroom.build(scene, hemi);
 G.bank.build(scene, hemi);
 V.fx.init();
 G.tod.init(scene, hemi, sun);
+// window reflections: a cube camera high over the middle of town sees the sky and the buildings around; the glass mirrors
+// it. It re-renders, one face a frame, when the light changes (time of day, weather), so it never stalls a frame
+const envCap = (() => {
+  if (safe || !W.glassMats || !THREE.WebGLCubeRenderTarget) return null;
+  const rt = new THREE.WebGLCubeRenderTarget(96, { format: THREE.RGBFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const cc = new THREE.CubeCamera(2, 1400, rt), mid = W.CELL * (W.N - 1) / 2; cc.position.set(mid, 38, mid); scene.add(cc);
+  W.envMap = rt.texture; for (const m of W.glassMats) { m.envMap = rt.texture; m.needsUpdate = true; }
+  let face = 6, hour = -99, wx = '';
+  const one = (f) => {
+    const prev = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
+    rt.texture.generateMipmaps = f === 5; renderer.setRenderTarget(rt, f); renderer.render(scene, cc.children[f]);
+    renderer.setRenderTarget(prev); renderer.shadowMap.autoUpdate = au;
+  };
+  return () => {
+    const n = G.tod.night || 0, k = (G.weather && G.weather.kind) || '';
+    for (const m of W.glassMats) m.reflectivity = m.userData.reflect * (1 - n * 0.8);   // lit windows at night, not mirrors
+    if (face >= 6) {
+      const dh = Math.abs(G.tod.hour - hour); if (Math.min(dh, 24 - dh) < 0.4 && k === wx) return;
+      const first = hour === -99; hour = G.tod.hour; wx = k; face = 0;
+      if (first) { scene.updateMatrixWorld(); for (let f = 0; f < 6; f++) one(f); face = 6; return; }
+    }
+    one(face++);
+  };
+})();
 
 // ---------- markers ----------
 const markers = [];
@@ -1412,9 +1436,13 @@ const frame = (now) => {
     // every 3 seconds or so: if it runs under ~40 fps, step the drawing down (first a sharper-than-needed screen, then shadows)
     if (fpsN % 150 === 0) {
       const avg = fpsAcc / 150; fpsAcc = 0;
-      if (avg > 1 / 40 && lowCheck < 2) {
+      if (avg > 1 / 40 && lowCheck < 3) {
         if (!lowCheck && renderer.getPixelRatio() > 1) { lowCheck = 1; renderer.setPixelRatio(1); viewW = 0; resize(); }
-        else { lowCheck = 2; renderer.shadowMap.enabled = false; sun.castShadow = false; }
+        else if (lowCheck < 2 && sun.castShadow) {   // cheaper shadows first: a smaller shadow map over a smaller area
+          lowCheck = 2; if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+          sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55 }); sun.shadow.camera.updateProjectionMatrix();
+        }
+        else { lowCheck = 3; renderer.shadowMap.enabled = false; sun.castShadow = false; if (G.contactShadows) G.contactShadows(true); }
       }
     }
   } else if (!game.started) { // the city keeps living behind the title: no input, clock held at sunset
@@ -1422,6 +1450,7 @@ const frame = (now) => {
   } else if (G.boutique.fit.on) G.boutique.fitCam(camera, dt); // the fitting room mirror: the camera faces you
   else updateCamera(dt * 0.3);
   resize();
+  if (envCap) envCap();
   try { renderer.render(scene, camera); } catch (e) { showErr('Drawing failed: ' + (e && e.message || e)); throw e; }
   gfxFrames++; if (gfxFrames === 40 || gfxFrames === 70 || gfxFrames % 600 === 0) gfxCheck();
   G.pressed = {};

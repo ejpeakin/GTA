@@ -358,10 +358,21 @@ V.model = (type, color) => {
   return { root, body, wheels, extra, bodyM };
 };
 
+// contact shadows: a soft dark patch right under people and cars, so they sit on the ground (stronger once the
+// game turns real shadows off to keep up its frame rate)
+const blobMat = (() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 4, 32, 32, 31);
+  gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.5, 'rgba(0,0,0,0.65)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, opacity: 0.42, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+})();
+const blobGeo = new THREE.PlaneGeometry(1, 1); blobGeo.rotateX(-Math.PI / 2);
+V.blob = (w, d) => { const b = new THREE.Mesh(blobGeo, blobMat); b.scale.set(w, 1, d); b.position.y = 0.04; b.renderOrder = 2; return b; };
+G.contactShadows = (strong) => { blobMat.opacity = strong ? 0.62 : 0.42; };
 V.spawn = (type, x, z, h, o = {}) => {
   const d = V.TYPES[type], color = o.color || G.pick(d.colors);
   const m = V.model(type, color);
   m.root.position.set(x, 0, z); m.root.rotation.y = h;
+  if (!d.boat) m.root.add(m.blob = V.blob(d.wid * 1.25, d.len * 1.12));
   G.scene.add(m.root);
   const car = { type, d, m, mesh: m.root, x, z, h, vx: 0, vz: 0, av: 0, vf: 0, steer: 0, health: 100, driver: o.driver || null, npc: !!o.npc, dead: false, burn: 0, color, spin: 0, y: 0, vy: 0, tilt: 0, pitch: 0, ai: o.ai || null, siren: false, id: Math.random() };
   car.off = d.len / 2 - d.wid / 2; car.r = d.wid / 2 + 0.05;

@@ -7,11 +7,13 @@ const T = G.tod = { hour: 9.5, day: 1, rate: 24 / (16 * 60), night: 0 };
 const K = [
   [0, '#070d22', '#16213d', '#141c33', '#4a5a96', '#14141d', 0.34, '#9fb4ff', 0.2, 1],
   [5, '#0b1430', '#26304f', '#232b47', '#4a5a96', '#14141d', 0.34, '#9fb4ff', 0.2, 1],
-  [6.3, '#4a6aa8', '#ff9e7a', '#e9a487', '#bcd0ff', '#5e5040', 0.48, '#ffa36b', 0.5, 0.35],
-  [7.6, '#4fa3d9', '#ffd8b0', '#f3d7bd', '#cfe8ff', '#8a7a5e', 0.6, '#ffe7c6', 0.75, 0],
-  [11, '#3f9be0', '#d2eaf7', '#cfe3ef', '#cfe8ff', '#8a7a5e', 0.64, '#fff4e2', 0.82, 0],
-  [16.5, '#4fa3d9', '#ffd29a', '#ffcf9e', '#cfe8ff', '#8a7a5e', 0.62, '#ffe2b8', 0.78, 0],
-  [18.6, '#3a5f9e', '#ff9a6a', '#f6a98a', '#ffd2b8', '#7a5e54', 0.5, '#ff9a5c', 0.6, 0.2],
+  // by day a strong warm sun and a weaker, cooler sky fill, so shade is clearly darker and bluer than sunlight;
+  // the fog matches the sky at the horizon: a light haze that greys out the far end of the city
+  [6.3, '#4a6aa8', '#ff9e7a', '#d99a82', '#a8b8e0', '#4e4436', 0.36, '#ffa36b', 0.55, 0.35],
+  [7.6, '#3d86c6', '#e8d2bb', '#cfc4b8', '#9fbde0', '#5e5446', 0.42, '#ffdcb2', 0.76, 0],
+  [11, '#2c79cc', '#bcd3e6', '#b2c6d8', '#9cbde2', '#5e5648', 0.41, '#fff3e0', 0.82, 0],
+  [16.5, '#3784c8', '#e3d0b6', '#cbbfb0', '#9fbde0', '#5e5446', 0.42, '#ffdcb0', 0.8, 0],
+  [18.6, '#3a5f9e', '#ff9a6a', '#e7a28a', '#c9b4b8', '#5e4a44', 0.38, '#ff9a5c', 0.64, 0.2],
   [19.8, '#1c2550', '#c95f6d', '#6a4a66', '#8a8ac8', '#2e2430', 0.4, '#ff7a5c', 0.32, 0.75],
   [21, '#070d22', '#16213d', '#141c33', '#4a5a96', '#14141d', 0.34, '#9fb4ff', 0.2, 1],
   [24, '#070d22', '#16213d', '#141c33', '#4a5a96', '#14141d', 0.34, '#9fb4ff', 0.2, 1],
@@ -56,10 +58,12 @@ T.apply = (force) => {
   if (force || Math.abs(h - last) > 0.02) {
     last = h;
     const g = skyCv.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
-    gr.addColorStop(0, '#' + mix(1).getHexString()); gr.addColorStop(0.62, '#' + mix(2).getHexString()); gr.addColorStop(1, '#' + mix(2).getHexString());
+    // deep blue overhead, paling through a hazy band down to the horizon (which the fog matches)
+    const top = mix(1), hz = mix(2), mid = tmp[4].copy(top).lerp(hz, 0.55);
+    gr.addColorStop(0, '#' + top.getHexString()); gr.addColorStop(0.42, '#' + mid.getHexString()); gr.addColorStop(0.62, '#' + hz.getHexString()); gr.addColorStop(1, '#' + hz.getHexString());
     g.fillStyle = gr; g.fillRect(0, 0, 2, 256); sky.needsUpdate = true;
   }
-  G.scene.fog.color.copy(mix(3)); G.scene.fog.near = 150 - n * 40; G.scene.fog.far = 520 - n * 120;
+  G.scene.fog.color.copy(mix(3)); G.scene.fog.near = 70 + n * 40; G.scene.fog.far = 760 - n * 360;   // haze starts close: the far blocks fade into it
   hemi.color.copy(mix(4)); hemi.groundColor.copy(mix(5)); hemi.intensity = num(6);
   sun.color.copy(mix(7)); sun.intensity = num(8);
   // sun arcs east to west by day; at night a cool moonlight from high up

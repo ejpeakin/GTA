@@ -29,7 +29,7 @@ const figure = (lk, pose) => {
   return m;
 };
 const still = [];   // { m, x, z, when(), live (idle animation) }
-const put = (m, x, y, z, h, rx, when, live) => { m.root.position.set(x, y, z); m.root.rotation.set(rx || 0, h, 0, 'YXZ'); m.root.visible = false; G.scene.add(m.root); still.push({ m, x, z, when, live }); };
+const put = (m, x, y, z, h, rx, when, live) => { m.root.position.set(x, y, z); m.root.rotation.set(rx || 0, h, 0, 'YXZ'); if (m.blob) { m.blob.visible = !rx; m.blob.position.y = 0.04 - y; } /* seated: the shadow stays on the ground; lying back: none */ m.root.visible = false; G.scene.add(m.root); still.push({ m, x, z, when, live }); };
 // ---------- café tables ----------
 const M = (c) => new THREE.MeshLambertMaterial({ color: c });
 const TOP = new THREE.CylinderGeometry(0.48, 0.48, 0.05, 14), POLE = new THREE.CylinderGeometry(0.04, 0.04, 0.72, 6), FOOT = new THREE.CylinderGeometry(0.25, 0.28, 0.04, 10);
