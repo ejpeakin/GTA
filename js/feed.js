@@ -4,6 +4,8 @@
 // clean: you're famous (+25 XP). New posts pop up on the right; B (or BayBuzz in the pause menu) opens the feed.
 // The rest of the city posts too: food, traffic, the beach, the weather, the local team, lost pets, shop deals,
 // gossip about Crane Holdings, and the street trouble you had nothing to do with. Those never bring heat.
+// You can post too: type something or tap a suggestion that fits the moment. Likes and replies come in, followers
+// grow, 1K likes is worth XP. But post while you're wanted and the cops read it too: they know where you are.
 'use strict';
 (() => {
 const F = G.feed = { posts: [] };
@@ -127,17 +129,90 @@ const show = (p) => { cur = p; shownT = 7; fill(card, p); card.classList.add('on
 const list = $('buzzlist');
 let opened = false, byKey = false;
 F.open = (key) => {
-  opened = true; byKey = !!key; $('buzzfeed').style.display = 'grid';
+  opened = true; byKey = !!key; $('buzzfeed').style.display = 'grid'; $('buzzmsg').textContent = ''; sugg();
   if (key && !g().paused) { g().paused = true; try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {} } else byKey = false;
   render();
 };
 F.isOpen = () => opened;
-F.close = () => { opened = false; $('buzzfeed').style.display = 'none'; if (byKey) { g().paused = false; g().resume(); } };
+F.close = () => { $('buzzin').blur(); opened = false; $('buzzfeed').style.display = 'none'; if (byKey) { g().paused = false; g().resume(); } };
 const render = () => {
-  list.innerHTML = '';
+  const top = list.scrollTop; list.innerHTML = '';
   if (!F.posts.length) { const e = document.createElement('div'); e.className = 'none'; e.textContent = 'Nothing on BayBuzz yet.'; list.appendChild(e); return; }
-  for (const p of F.posts) { const e = card.cloneNode(true); e.removeAttribute('id'); e.className = 'bz'; fill(e, p); list.appendChild(e); }
+  for (const p of F.posts) {
+    const e = card.cloneNode(true); e.removeAttribute('id'); e.className = 'bz' + (p.mine ? ' mine' : ''); fill(e, p);
+    if (p.reps && p.reps.length) { const r = document.createElement('div'); r.className = 'reps'; for (const q of p.reps) { const d = document.createElement('div'), i = document.createElement('i'); i.textContent = '@' + q.h; d.append(i, q.t); r.appendChild(d); } e.appendChild(r); }
+    list.appendChild(e);
+  }
+  list.scrollTop = top; meBar();
 };
+// ---------- your own posts ----------
+const ME = F.me = { handle: '', followers: 0 };
+const HANDLES = ['bayhustler', 'palmera_ghost', 'sunsetbandit', 'nightdriver_pb', 'baystreetking', 'quietmoney_pb', 'neonpalms'];
+const myHandle = () => ME.handle || (ME.handle = pick(HANDLES) + (10 + Math.floor(Math.random() * 89)));
+// what you might post right now: where you are, what you're driving, the hour and weather, what you just pulled off
+const suggest = () => {
+  const p = G.player, G2 = g(), c = p.car, x = c ? c.x : p.x, z = c ? c.z : p.z, h = G.tod.hour, wx = G.weather && G.weather.kind, a = where(), out = [];
+  const recent = F.posts.find(q => !q.ambient && !q.mine && G.time - q.at < 180 && ['bank', 'store', 'truck', 'steal', 'chase', 'copcar', 'plane', 'heli', 'boom'].includes(q.kind));
+  if (G2.heat > 0) out.push(['Catch me if you can 🚔😂', 2.2], ['Cops are on me in ' + a + ' lol', 1.8]);
+  if (recent) out.push([{ bank: 'Just made a big withdrawal 💸😏', store: 'Snacks were free today 😏', truck: 'Armored trucks are just piñatas if you think about it 💸', steal: 'Found a car. It’s mine now 🔑', copcar: 'Siren sounds better from the inside 🚨', plane: 'Flying lessons going great ✈️', heli: 'Sorry about the helicopter 🚁💥', chase: 'Cardio day 🏃💨', boom: 'Didn’t look at the explosion 😎🔥' }[recent.kind] || 'Busy day 😏', 2.6]);
+  if (G.flight && G.flight.on) out.push(['View from up here is insane ✈️', 2]);
+  else if (c && c.d) out.push([`Out in the ${c.d.name} 🏎️`, 1.4], ['Late for nothing, driving anyway 🚗💨', 1]);
+  if (p.swim) out.push(['Water’s perfect. Don’t think about the sharks 🦈', 1.5]);
+  else if (G.world.beach && z > G.world.beach.z0) out.push(['Beach day 🏖️', 1.3]);
+  if (G.bar && G.bar.inside && G.bar.inside(x, z)) out.push(['Drinks at the Velvet Lounge 🍸', 1.3]);
+  if (wx === 'rain' || wx === 'storm') out.push(['Rainy day in Palmera 🌧️', 1]);
+  else if (h >= 17.5 && h < 19.8) out.push(['This sunset tho 🌅', 1.4]);
+  else if (h >= 21 || h < 5) out.push(['Night out in ' + a + ' 🌙', 1.1]);
+  else if (h < 10) out.push(['Morning in ' + a + ' ☕', 1]);
+  if (G2.money >= 50000) out.push(['Money talks 💰', 1.6]);
+  out.push(['Chillin in ' + a + ' 😎', 1], ['Who’s up? 👀', 0.8], ['Palmera Bay never sleeps', 1]);
+  const seen = new Set(); return out.filter(([t]) => !seen.has(t) && seen.add(t)).slice(0, 5);
+};
+const REPLY = {
+  any: ['😂😂', 'W', 'real', 'lmaooo', 'where is this??', 'bro 💀', 'facts', 'followed!', 'this city is wild', 'say less', 'ok but who asked 😭', 'Palmera never disappoints'],
+  brag: ['the cops are literally on this app 💀', 'delete this 😭', 'bro is NOT slick', 'screenshotted 📸', 'legend', 'my uncle\'s a cop just saying'],
+  ride: ['clean 🔥', 'how much was it', 'let me drive it', 'that thing is LOUD lol'],
+  chill: ['jealous', 'invite me next time', 'vibes ✨', 'living the life'],
+};
+let postReal = -1e9;
+const mePost = (text, hype = 1) => {
+  const G2 = g(), msg = $('buzzmsg'), now = performance.now() / 1000;
+  text = (text || '').trim().slice(0, 140); if (!text) { msg.textContent = 'Write something first'; return; }
+  if (now - postReal < 15) { msg.textContent = `Slow down: you can post again in ${Math.ceil(15 - (now - postReal))}s`; return; }
+  postReal = now; $('buzzin').value = '';
+  const wanted = G2.heat > 0, viral = Math.random() < Math.min(0.35, 0.03 + ME.followers / 3000) * hype;
+  const post = { kind: 'mine', mine: true, name: 'You', handle: myHandle(), col: '#ff6b3d,#ffb547', text, at: G.time, likes: 0, shares: 0, viral: false, reps: [],
+    target: viral ? 10500 + Math.random() * 40000 : (15 + ME.followers * 0.6 + Math.random() * 90) * hype,
+    tone: hype >= 1.8 ? 'brag' : /🏎️|🚗|🔑|drive|ride/i.test(text) ? 'ride' : /beach|sunset|drinks|chill|night|morning|rain|vibes|water/i.test(text) ? 'chill' : 'any',
+    replyAt: [1.5 + Math.random() * 2, 4 + Math.random() * 4, 9 + Math.random() * 8].slice(0, 1 + Math.floor(Math.random() * 3)), age: 0 };
+  F.posts.unshift(post); if (F.posts.length > 40) F.posts.pop();
+  msg.textContent = 'Posted!'; G.audio.on && G.audio.tone(1568, 0.06, 'sine', 0.05);
+  // the police read BayBuzz too
+  if (wanted) { G2.lastSeen = { x: G.player.car ? G.player.car.x : G.player.x, z: G.player.car ? G.player.car.z : G.player.z }; G2.unseen = 0; G2.toast('The cops saw your post: they know where you are'); msg.textContent = 'Posted... and the cops saw it 🚨'; }
+  sugg(); render(); return post;
+};
+F.mePost = mePost;
+// your posts' likes, replies and new followers come in even while the feed is open (the game is paused then)
+const growMine = (rdt) => {
+  for (const p of F.posts) {
+    if (!p.mine) continue;
+    p.age += rdt;
+    if (p.likes < p.target) { const d = Math.max(1, (p.target - p.likes) * rdt * 0.25); p.likes = Math.min(p.target, p.likes + d); p.shares = p.likes * 0.12; ME.followers += d * 0.03; }
+    while (p.replyAt.length && p.age >= p.replyAt[0]) { p.replyAt.shift(); const [, hd] = pick(PEOPLE); p.reps.push({ h: hd, t: pick(Math.random() < 0.6 ? REPLY[p.tone] : REPLY.any) }); }
+    if (!p.k1 && p.likes >= 1000) { p.k1 = true; g().addXp(10, '1K likes'); g().toast('Your post passed 1K likes (+10 XP)'); }
+  }
+};
+const meBar = () => {
+  const m = $('buzzmsg'), left = 15 - (performance.now() / 1000 - postReal);
+  if (/^Slow down/.test(m.textContent)) m.textContent = left > 0 ? `Slow down: you can post again in ${Math.ceil(left)}s` : '';
+  $('buzzav').style.background = 'linear-gradient(135deg,#ff6b3d,#ffb547)'; $('buzzhandle').textContent = '@' + myHandle(); $('buzzav').textContent = myHandle()[0].toUpperCase(); $('buzzfol').textContent = k(ME.followers) + ' followers'; };
+const sugg = () => {
+  const box = $('buzzsug'); box.innerHTML = '';
+  for (const [t, hype] of suggest()) { const b = document.createElement('button'); b.textContent = t; b.onclick = () => mePost(t, hype); box.appendChild(b); }
+};
+$('buzzpost').onclick = () => mePost($('buzzin').value, 1);
+$('buzzin').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); mePost($('buzzin').value, 1); } else if (e.key === 'Escape') $('buzzin').blur(); e.stopPropagation(); });
+G.saveHooks.push({ save: () => ({ buzz: { handle: myHandle(), followers: Math.round(ME.followers) } }), load: (d) => { if (d.buzz) { ME.handle = d.buzz.handle || ''; ME.followers = d.buzz.followers || 0; } } });
 $('buzzX').onclick = () => F.close();
 $('buzzbtn').onclick = () => F.open(false);
 // ---------- hooks: crimes on the rap sheet, big moments on screen, speed, chases, wasted and busted ----------
@@ -145,13 +220,15 @@ const charge = g().charge;
 g().charge = (kind) => { charge(kind); F.post(kind); };
 const BIG = [[/^Stolen: C-17/, 'plane'], [/^Bank job/, 'bank'], [/^Easy money/, 'store'], [/^Truck cracked/, 'truck'], [/^Chopper down/, 'heli'], [/^You passed out/, 'passout'], [/^New ride/, 'newride'], [/^(Home sweet home|Room 7 is yours)/, 'home']];
 new MutationObserver(() => { const t = $('big').textContent; for (const [re, kind] of BIG) if (re.test(t)) { F.post(kind, G.crime.lastPlace && G.crime.lastPlace.name); break; } }).observe($('big'), { childList: true, characterData: true, subtree: true });
-let heatWas = 0, overWas = 0, fastT = 0, prevT = 0, viralT = -1e9, chatT = 25, seeded = false, evWas = null;
+let heatWas = 0, overWas = 0, fastT = 0, prevT = 0, viralT = -1e9, chatT = 25, seeded = false, evWas = null, realWas = 0, drawT = 0;
 const tick = () => {
   requestAnimationFrame(tick);
   const dt = G.clamp(G.time - prevT, 0, 0.2); prevT = G.time;   // game time
   const G2 = g(); if (!G2.started) return;
   if (opened && $('buzzfeed').style.display !== 'grid') opened = false;
-  if (G2.paused) { if (opened) render(); return; }
+  const rnow = performance.now() / 1000, rdt = Math.min(0.2, rnow - (realWas || rnow)); realWas = rnow;
+  growMine(rdt);
+  if (G2.paused) { if (opened && (drawT -= rdt) <= 0) { drawT = 0.25; render(); } return; }
   // the feed is never empty: a handful of posts from earlier today, then something new every minute or two
   if (!seeded) { seeded = true; for (let i = 0; i < 6; i++) F.chatter(true, G.time - (i + 1) * (300 + Math.random() * 900)); F.posts.sort((a, b) => b.at - a.at); }
   chatT -= dt;
