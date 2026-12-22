@@ -791,12 +791,21 @@ const manageCars = () => {
 const isPolice = c => c.type === 'police' && !!c.ai && c.driver !== 'player' && !c.story && !c.ai.custom;   // custom: a street-event cruiser (js/life.js)
 const managePolice = (dt) => {
   const p = G.player, px = p.car ? p.car.x : p.x, pz = p.car ? p.car.z : p.z;
-  // while you're wanted, every police car nearby switches its lights on and joins the chase
-  if (game.heat) for (const c of V.list) if (isPolice(c) && !c.ai.cop && !c.dead && G.d2(c.x, c.z, px, pz) < 250 * 250) { c.ai = { cop: true }; c.siren = true; }
-  const cops = V.list.filter(c => c.ai && c.ai.cop);
-  const want = [0, 2, 3, 4, 6, 8][game.heat] || 0;
+  // one police car per star (5 stars: five cars and the helicopter). Patrol cars nearby join first, up to that many
+  const want = game.heat || 0;
+  let cops = V.list.filter(c => c.ai && c.ai.cop);
+  const live = () => cops.filter(c => !c.dead).length;   // a wrecked cruiser gets replaced
+  if (game.heat) for (const c of V.list) {
+    if (live() >= want) break;
+    if (isPolice(c) && !c.ai.cop && !c.dead && G.d2(c.x, c.z, px, pz) < 250 * 250) { c.ai = { cop: true }; c.siren = true; cops.push(c); }
+  }
+  // lost a star: the furthest unit gives up and goes back on patrol
+  if (game.heat && live() > want) {
+    const far = cops.filter(c => !c.dead).sort((a, b) => G.d2(b.x, b.z, px, pz) - G.d2(a.x, a.z, px, pz))[0];
+    if (far) { far.siren = false; far.ai = A.trafficFromCar(far); cops = cops.filter(c => c !== far); }
+  }
   if (game.dispatchT > 0) game.dispatchT -= dt;
-  else if (cops.length < want && Math.random() < dt * (0.9 + game.heat * 0.3)) {
+  else if (live() < want && Math.random() < dt * (0.9 + game.heat * 0.3)) {
     const s = roadPoint(75, 125, px, pz);   // close enough to be on you fast, out of sight when they appear
     const c = V.spawn('police', s.x, s.z, Math.atan2(px - s.x, pz - s.z), { npc: true }); c.ai = { cop: true }; c.siren = true;
   }
