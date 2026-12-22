@@ -70,14 +70,30 @@ body.cine>*:not(#view):not(#cine):not(script):not(style){visibility:hidden!impor
 #buzz .head,#buzzfeed .head{display:flex;gap:8px;align-items:center}#buzz .av,#buzzfeed .av{width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center;font:900 14px Barlow,sans-serif;color:#fff}
 #buzz b,#buzzfeed b{display:block;font-size:13px}#buzz small,#buzzfeed small{color:#8a93a6;font-size:11px}#buzz p,#buzzfeed p{margin:6px 0;font-size:14px;line-height:1.3}
 #buzz .stats,#buzzfeed .stats{display:flex;gap:14px;color:#8a93a6;font-size:12px}#buzz.hot .lk,#buzzfeed .hot .lk{color:#ff4d6d;font-weight:800}#buzz.hot .lk::after,#buzzfeed .hot .lk::after{content:"  \1F525 viral"}
-#buzzfeed{position:fixed;inset:0;display:none;place-items:center;z-index:58;background:#05070bcc;font-family:Barlow,sans-serif}#buzzfeed .phone{width:min(420px,94vw);height:min(640px,86vh);display:flex;flex-direction:column;background:#0f1115;border:2px solid #2b2f38;border-radius:26px;padding:14px;color:#eef1f6}
-#buzzfeed .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}#buzzfeed .top .app{font-size:19px;margin:0}#buzzX{font:700 13px Barlow,sans-serif;padding:6px 10px;border-radius:8px;box-shadow:none}
-#buzzme{background:#171a21;border-radius:12px;padding:10px;margin-bottom:8px;display:grid;gap:8px}#buzzme .head{justify-content:space-between}#buzzme .who{display:flex;gap:8px;align-items:center}#buzzfol{color:#8a93a6;font-size:12px}
-#buzzsug{display:flex;flex-wrap:wrap;gap:6px}#buzzsug button{font:600 12px Barlow,sans-serif;padding:6px 9px;border-radius:14px;background:#232733;color:#e8ecf3;box-shadow:none;border:1px solid #2f3442;text-align:left}#buzzsug button:hover,#buzzsug button.padsel{border-color:#ff6b3d;background:#2b2230}
-#buzzme .row{display:flex;gap:6px}#buzzin{flex:1;min-width:0;font:500 14px Barlow,sans-serif;padding:8px 10px;border-radius:10px;border:1px solid #2f3442;background:#0f1115;color:#fff;outline:none}#buzzin:focus{border-color:#ff6b3d}
-#buzzpost{font:800 13px Barlow,sans-serif;padding:8px 14px;border-radius:10px;background:#ff6b3d;color:#fff;box-shadow:none}#buzzpost:disabled{opacity:.45}#buzzmsg{color:#ffb547;font-size:12px;min-height:14px}
-.bz.mine{outline:1px solid #ff6b3d55}.reps{margin-top:6px;border-top:1px solid #262a34;padding-top:6px;display:grid;gap:4px;font-size:12.5px;color:#c9cfdb}.reps i{font-style:normal;color:#8a93a6;margin-right:5px}
-#buzzlist{overflow:auto;display:grid;gap:8px;align-content:start;flex:1;min-height:0}#buzzlist .bz{background:#171a21;border-radius:12px;padding:10px}#buzzlist .bz .app{display:none}#buzzlist .none{color:#8a93a6;text-align:center;padding:40px 10px}
+#buzzfeed{position:fixed;inset:0;display:none;place-items:center;z-index:58;background:#05070bcc;font-family:Barlow,sans-serif}#buzzfeed .phone{width:min(400px,94vw);height:min(700px,90vh);display:flex;flex-direction:column;background:#0b0d11;border:2px solid #2b2f38;border-radius:30px;overflow:hidden;color:#eef1f6;box-shadow:0 20px 60px #000a}
+#buzzfeed button{box-shadow:none;font-family:Barlow,sans-serif}#buzzfeed .top{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 6px}#buzzfeed .top .app{font-size:21px;margin:0;letter-spacing:-.3px}#buzzX{font:700 12px Barlow,sans-serif;padding:6px 10px;border-radius:16px;background:#1d2029;color:#cfd5e0}
+#bzTabs{display:flex;border-bottom:1px solid #1f232c}#bzTabs button{flex:1;background:none;color:#8a93a6;font:700 14px Barlow,sans-serif;padding:9px 0 10px;border-radius:0;border-bottom:3px solid transparent}#bzTabs button.on{color:#fff;border-bottom-color:#ff6b3d}#bzTabs.hide{display:none}
+#buzzlist{overflow:auto;display:block;flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:#2b2f38 transparent}#buzzlist .none{color:#8a93a6;text-align:center;padding:50px 24px;line-height:1.5}
+#buzzlist .bz{padding:12px 14px;border-bottom:1px solid #1a1d24}#buzzlist .bz.mine{background:#ff6b3d0d}#buzzlist .bz .app{display:none}
+.bz .head{display:flex;gap:9px;align-items:center}.bz .who{display:flex;gap:9px;align-items:center;flex:1;min-width:0;background:none;color:inherit;padding:0;text-align:left;border-radius:8px}.bz .who b{font-size:14px}.bz .who small{color:#8a93a6;font-size:12px}
+.bz .av{width:38px;height:38px;flex:none;border-radius:50%;display:grid;place-items:center;font:900 16px Barlow,sans-serif;color:#fff}.bz .tick{color:#3ab7e8;font-size:12px;margin-left:3px}
+.bz .fol,.prof .fol{font:800 12px Barlow,sans-serif;padding:6px 13px;border-radius:16px;background:#eef1f6;color:#0b0d11;flex:none}.bz .fol.on,.prof .fol.on{background:none;color:#cfd5e0;border:1px solid #3a3f4b}
+.bz p{margin:7px 0 0 47px;font-size:14.5px;line-height:1.35;word-wrap:break-word}.bz .pic{display:block;margin:9px 0 0 47px;width:calc(100% - 47px);aspect-ratio:16/10;object-fit:cover;border-radius:14px;border:1px solid #262a34;background:#171a21}
+.bz .stats{display:flex;gap:4px;margin:6px 0 0 41px;color:#8a93a6;font-size:13px;align-items:center}.bz .stats>*{padding:5px 8px;border-radius:14px;background:none;color:#8a93a6;font:600 13px Barlow,sans-serif}.bz .lk.on{color:#ff4d6d}.bz .lk:hover,.bz .who:hover,.bz .lk.padsel,.bz .who.padsel{background:#ffffff10}
+.bz.hot .lk::after{content:" \1F525";}.bz .viral{color:#ff4d6d;font-weight:800;font-size:12px}
+.reps{margin:6px 0 0 47px;border-left:2px solid #262a34;padding-left:9px;display:grid;gap:4px;font-size:13px;color:#c9cfdb}.reps i{font-style:normal;color:#8a93a6;margin-right:5px}
+#bzNav{display:flex;border-top:1px solid #1f232c;background:#0e1015;padding:4px 6px 8px}#bzNav button{flex:1;background:none;color:#8a93a6;font:700 10.5px Barlow,sans-serif;padding:6px 0;border-radius:12px;display:grid;justify-items:center;gap:1px;position:relative}#bzNav button b{font-size:19px;line-height:1.1}#bzNav button.on{color:#fff}
+#bzNav .plus b{width:42px;height:30px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,#ff6b3d,#ffb547);color:#fff;font-size:22px}#bzDot{position:absolute;top:4px;right:calc(50% - 16px);width:8px;height:8px;border-radius:50%;background:#ff4d6d;display:none}#bzDot.on{display:block}
+.prof{padding:16px;border-bottom:1px solid #1a1d24}.prof .back{background:none;color:#cfd5e0;font:700 13px Barlow,sans-serif;padding:4px 0;margin-bottom:8px}.prof .row{display:flex;align-items:center;gap:12px}.prof .big{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font:900 28px Barlow,sans-serif;color:#fff;flex:none}
+.prof h3{margin:0;font-size:19px}.prof small{color:#8a93a6}.prof .bio{margin:10px 0 8px;font-size:14px;line-height:1.35;color:#d9dee8}.prof .nums{display:flex;gap:16px;font-size:13px;color:#8a93a6}.prof .nums b{color:#fff}.prof .fol{margin-left:auto}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:2px 0}.grid3 img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.comp{padding:14px 16px;display:grid;gap:12px}.comp h3{margin:0;font-size:17px}.comp .who{display:flex;gap:10px;align-items:flex-start}.comp .av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:900 16px Barlow,sans-serif;color:#fff;flex:none}
+#buzzin{flex:1;min-width:0;min-height:84px;resize:none;font:500 16px Barlow,sans-serif;padding:8px 2px;border:none;background:none;color:#fff;outline:none}.comp .pv{position:relative}.comp .pv img{width:100%;border-radius:14px;border:1px solid #262a34;display:block}
+.comp .bar{display:flex;align-items:center;gap:8px;border-top:1px solid #1f232c;padding-top:10px}.comp .cam{background:#1d2029;color:#e8ecf3;font:700 13px Barlow,sans-serif;padding:8px 12px;border-radius:18px}.comp .cam.on{background:#ff6b3d22;color:#ffb547;outline:1px solid #ff6b3d77}.comp .cnt{margin-left:auto;color:#8a93a6;font-size:12px}
+#buzzpost{font:800 14px Barlow,sans-serif;padding:9px 18px;border-radius:18px;background:#ff6b3d;color:#fff}#buzzmsg{color:#ffb547;font-size:13px;min-height:16px}.comp .lab{color:#8a93a6;font:700 11px Barlow,sans-serif;text-transform:uppercase;letter-spacing:.6px}
+#buzzsug{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}#buzzsug button{flex:none;font:600 12.5px Barlow,sans-serif;padding:7px 11px;border-radius:16px;background:#1d2029;color:#e8ecf3;border:1px solid #2b2f38;white-space:nowrap}#buzzsug button:hover,#buzzsug button.padsel{border-color:#ff6b3d}
+.act{display:flex;gap:10px;padding:12px 16px;border-bottom:1px solid #1a1d24;font-size:14px;line-height:1.35}.act .ic{font-size:18px;width:26px;text-align:center;flex:none}.act small{color:#8a93a6;display:block;font-size:12px}
+#buzz .pic{display:none;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;margin-top:6px}#buzz.haspic .pic{display:block}
 #scard{position:fixed;inset:0;display:none;place-items:center;z-index:60;background:#05070bcc;font-family:Barlow,sans-serif}#scard.on{display:grid}
 #scard .phone{width:min(400px,92vw);background:#0f1115;border:2px solid #2b2f38;border-radius:26px;padding:16px 14px 14px;color:#eef1f6;box-shadow:0 24px 70px #000d}
 #scard .app{display:flex;justify-content:space-between;align-items:center;font:900 19px Barlow,sans-serif;color:#ff6b3d;letter-spacing:.02em;margin:0 4px 10px}#scard .app span{font:700 12px Barlow,sans-serif;color:#8a93a6}
@@ -360,8 +376,8 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 </div></div>
 <div id="wheel"><div class="ring"></div><div class="name"></div><div class="how"><span class="kk">Point with the mouse or press a number · let go of Tab to pick</span><span class="kp">Point with a stick · let go of L1 to pick</span></div></div><div id="chint"></div>
 <div id="swap"></div><div id="bolt"></div>
-<div id="buzz"><div class="app">BayBuzz <span>Trending</span></div><div class="head"><div class="av">K</div><div><b></b><small></small></div></div><p></p><div class="stats"><span class="lk"></span><span class="rp"></span></div></div>
-<div id="buzzfeed"><div class="phone"><div class="top"><div class="app">BayBuzz <span>Trending in Palmera Bay</span></div><button id="buzzX">Close <span class="kk">(B)</span><span class="kp">(&#9675;)</span></button></div><div id="buzzme"><div class="head"><div class="who"><div class="av" id="buzzav">Y</div><div><b>You</b><small id="buzzhandle"></small></div></div><span id="buzzfol"></span></div><div id="buzzsug"></div><div class="row"><input id="buzzin" maxlength="140" placeholder="What's happening in Palmera Bay?" autocomplete="off"><button id="buzzpost">Post</button></div><div id="buzzmsg"></div></div><div id="buzzlist"></div></div></div>
+<div id="buzz"><div class="app">BayBuzz <span>Trending</span></div><div class="head"><div class="av">K</div><div><b></b><small></small></div></div><p></p><img class="pic" alt=""><div class="stats"><span class="lk"></span><span class="rp"></span></div></div>
+<div id="buzzfeed"><div class="phone"><div class="top"><div class="app">BayBuzz</div><button id="buzzX">Close <span class="kk">(B)</span><span class="kp">(&#9675;)</span></button></div><div id="bzTabs"><button data-t="all" class="on">For you</button><button data-t="fol">Following</button></div><div id="buzzlist"></div><div id="bzNav"><button data-v="home" class="on"><b>&#8962;</b>Home</button><button data-v="post" class="plus"><b>+</b>Post</button><button data-v="act"><b>&#9825;</b>Activity<i id="bzDot"></i></button><button data-v="me"><b>&#9786;</b>Profile</button></div></div></div>
 
 <div id="title">
   <div class="tl">
@@ -433,34 +449,34 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/core.js?v=65"></script>
-<script src="js/citykit.js?v=65"></script><script src="js/wharf.js?v=65"></script><script src="js/plane.js?v=65"></script>
-<script src="js/palm.js?v=65"></script>
-<script src="js/world.js?v=65"></script>
-<script src="js/airport.js?v=65"></script>
-<script src="js/vehicles.js?v=65"></script>
-<script src="js/actors.js?v=65"></script>
-<script src="js/motorbikes.js?v=65"></script>
-<script src="js/racecar.js?v=65"></script><script src="js/bus.js?v=65"></script><script src="js/rusty.js?v=65"></script><script src="js/policecar.js?v=65"></script><script src="js/hero.js?v=65"></script><script src="js/heroanims.js?v=65"></script><script src="js/sharks.js?v=65"></script>
-<script src="js/time.js?v=65"></script>
-<script src="js/crime.js?v=65"></script>
-<script src="js/shops.js?v=65"></script>
-<script src="js/gps.js?v=65"></script><script src="js/arcade.js?v=65"></script>
-<script src="js/palace.js?v=65"></script><script src="js/boutique.js?v=65"></script><script src="js/barmodel.js?v=65"></script><script src="js/bar.js?v=65"></script><script src="js/showroom.js?v=65"></script><script src="js/bank.js?v=65"></script><script src="js/bren.js?v=65"></script><script src="js/weapons.js?v=65"></script>
-<script src="js/sea.js?v=65"></script>
-<script src="js/beach.js?v=65"></script><script src="js/isle.js?v=65"></script>
-<script src="js/body.js?v=65"></script>
-<script src="js/game.js?v=65"></script>
-<script src="js/flight.js?v=65"></script>
-<script src="js/campaign.js?v=65"></script>
-<script src="js/feed.js?v=65"></script>
-<script src="js/heist.js?v=65"></script>
-<script src="js/partner.js?v=65"></script>
-<script src="js/weather.js?v=65"></script>
-<script src="js/life.js?v=65"></script>
-<script src="js/combat.js?v=65"></script>
-<script src="js/custom.js?v=65"></script>
-<script src="js/holdup.js?v=65"></script>
-<script src="js/pad.js?v=65"></script>
+<script src="js/core.js?v=66"></script>
+<script src="js/citykit.js?v=66"></script><script src="js/wharf.js?v=66"></script><script src="js/plane.js?v=66"></script>
+<script src="js/palm.js?v=66"></script>
+<script src="js/world.js?v=66"></script>
+<script src="js/airport.js?v=66"></script>
+<script src="js/vehicles.js?v=66"></script>
+<script src="js/actors.js?v=66"></script>
+<script src="js/motorbikes.js?v=66"></script>
+<script src="js/racecar.js?v=66"></script><script src="js/bus.js?v=66"></script><script src="js/rusty.js?v=66"></script><script src="js/policecar.js?v=66"></script><script src="js/hero.js?v=66"></script><script src="js/heroanims.js?v=66"></script><script src="js/sharks.js?v=66"></script>
+<script src="js/time.js?v=66"></script>
+<script src="js/crime.js?v=66"></script>
+<script src="js/shops.js?v=66"></script>
+<script src="js/gps.js?v=66"></script><script src="js/arcade.js?v=66"></script>
+<script src="js/palace.js?v=66"></script><script src="js/boutique.js?v=66"></script><script src="js/barmodel.js?v=66"></script><script src="js/bar.js?v=66"></script><script src="js/showroom.js?v=66"></script><script src="js/bank.js?v=66"></script><script src="js/bren.js?v=66"></script><script src="js/weapons.js?v=66"></script>
+<script src="js/sea.js?v=66"></script>
+<script src="js/beach.js?v=66"></script><script src="js/isle.js?v=66"></script>
+<script src="js/body.js?v=66"></script>
+<script src="js/game.js?v=66"></script>
+<script src="js/flight.js?v=66"></script>
+<script src="js/campaign.js?v=66"></script>
+<script src="js/feed.js?v=66"></script>
+<script src="js/heist.js?v=66"></script>
+<script src="js/partner.js?v=66"></script>
+<script src="js/weather.js?v=66"></script>
+<script src="js/life.js?v=66"></script>
+<script src="js/combat.js?v=66"></script>
+<script src="js/custom.js?v=66"></script>
+<script src="js/holdup.js?v=66"></script>
+<script src="js/pad.js?v=66"></script>
 </body>
 </html>
