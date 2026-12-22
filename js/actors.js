@@ -150,6 +150,40 @@ A.hero = (o) => {
 };
 // the hero's animation clips (js/heroanims.js), built once, and a mixer that cross-fades between them
 let heroClips = null;
+// longer strides: the legs swing further each step (the hips swing about their average pose, the knees bend a bit more),
+// the hips sink so the feet still touch the ground, and the clip covers that much more ground per step
+const STRIDE = { run: 1.35, walk: 1.3, rifleRun: 1.3, rifleWalk: 1.2, hurtWalk: 1.15 };
+const LEG_SHARE = { thigh_l: 1, thigh_r: 1, calf_l: 0.5, calf_r: 0.5 };
+const lengthenStride = (hc, k) => {
+  const clip = hc.clip, H = G.heroModel, qa = new THREE.Quaternion(), qm = new THREE.Quaternion(), qi = new THREE.Quaternion();
+  for (const tr of clip.tracks) {
+    const [bone, prop] = tr.name.split('.'), share = LEG_SHARE[bone];
+    if (!share || prop !== 'quaternion') continue;
+    const v = tr.values, n = v.length / 4, f = 1 + (k - 1) * share; qm.set(0, 0, 0, 0);
+    for (let i = 0; i < n; i++) { qa.fromArray(v, i * 4); if (i && qa.dot(qm) < 0) qa.set(-qa.x, -qa.y, -qa.z, -qa.w); qm.set(qm.x + qa.x, qm.y + qa.y, qm.z + qa.z, qm.w + qa.w); }
+    qm.normalize(); qi.copy(qm).invert();
+    for (let i = 0; i < n; i++) {
+      qa.fromArray(v, i * 4).premultiply(qi); if (qa.w < 0) qa.set(-qa.x, -qa.y, -qa.z, -qa.w);
+      const ang = 2 * Math.acos(Math.min(1, qa.w)), sn = Math.sin(ang / 2);
+      if (sn < 1e-6) continue;
+      const a2 = ang * f, s2 = Math.sin(a2 / 2) / sn; qa.set(qa.x * s2, qa.y * s2, qa.z * s2, Math.cos(a2 / 2));
+      qa.premultiply(qm).toArray(v, i * 4);
+    }
+  }
+  // how far the lowest foot ends up above the ground compared with the clip as made: sink the hips by that
+  const lowFoot = (c) => {
+    const box = new THREE.Object3D(), bones = H.bones.map(b => { const o = new THREE.Bone(); o.name = b.n; o.position.fromArray(b.t); o.quaternion.fromArray(b.q); return o; });
+    H.bones.forEach((b, i) => (b.p >= 0 ? bones[b.p] : box).add(bones[i]));
+    const mx = new THREE.AnimationMixer(box), feet = ['foot_l', 'foot_r', 'ball_l', 'ball_r'].map(nm => bones.find(o => o.name === nm)), t = new THREE.Vector3();
+    mx.clipAction(c).play(); let low = 1e9;
+    for (let i = 0; i < 24; i++) { mx.setTime(c.duration * i / 24); box.updateMatrixWorld(true); for (const ft of feet) low = Math.min(low, ft.getWorldPosition(t).y); }
+    mx.stopAllAction(); return low;
+  };
+  const was = lowFoot(G.heroAnims.__built[clip.name]), now = lowFoot(clip), drop = now - was;
+  const hip = clip.tracks.find(tr => tr.name === 'pelvis.position'), rootQ = new THREE.Quaternion().fromArray(H.bones[0].q).invert(), d = new THREE.Vector3(0, -drop, 0).applyQuaternion(rootQ);
+  if (hip && drop > 0) for (let i = 0; i < hip.values.length; i += 3) { hip.values[i] += d.x; hip.values[i + 1] += d.y; hip.values[i + 2] += d.z; }
+  hc.v *= k; hc.drop = drop;
+};
 const heroMixer = (mesh) => {
   if (!heroClips) {
     const H = G.heroModel, K = H.hipK || 1; heroClips = {};   // K: the clips' hip height, scaled to this model's legs
@@ -159,7 +193,9 @@ const heroMixer = (mesh) => {
         return kind === 0 ? new THREE.QuaternionKeyframeTrack(name + '.quaternion', t, vals.map(v => v / 10000))
           : new THREE.VectorKeyframeTrack(name + '.position', t, vals.map(v => v / 1000 * K));
       });
+      if (STRIDE[k]) (G.heroAnims.__built = G.heroAnims.__built || {})[k] = new THREE.AnimationClip(k, c.d, tracks.map(tr => tr.clone()));   // as made, to compare feet with
       heroClips[k] = { clip: new THREE.AnimationClip(k, c.d, tracks), v: c.v, d: c.d };
+      if (STRIDE[k]) lengthenStride(heroClips[k], STRIDE[k]);
     }
   }
   const mixer = new THREE.AnimationMixer(mesh), acts = {};
@@ -303,7 +339,7 @@ A.updatePlayerFoot = (p, dt) => {
   const sea = W().seaAt(p.x, p.z), wasSwim = p.swim;
   p.swim = !sea.land && sea.depth > 1.05; p.sea = sea;
   if (p.swim && !wasSwim) { p.down = 0; V().fx.puff(p.x, W().SEA_Y + 0.2, p.z, 0xffffff, 0, 2.2, 1.6); G.audio.sfx('thud'); }
-  const bm = G.body.speedMul(), run = (p.swim ? 4.3 : 8.3) * bm, walk = (p.swim ? 2.6 : 4.6) * bm;   // on foot: 4.6 m/s, 8.3 sprinting
+  const bm = G.body.speedMul(), run = (p.swim ? 4.3 : 9.2) * bm, walk = (p.swim ? 2.6 : 5.1) * bm;   // on foot: 5.1 m/s, 9.2 sprinting
   if (p.down > 0) { p.jy = 0; p.jv = 0; p.down -= dt; p.vx *= 0.9; p.vz *= 0.9; p.x += p.vx * dt; p.z += p.vz * dt; W().collide(p, 0.4, true); syncPerson(p, dt, 0); return; }
   let tx, tz;
   if (G.mouseLook) { // camera-relative: W goes where the camera looks, A/D strafe
