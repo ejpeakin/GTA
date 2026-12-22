@@ -126,6 +126,7 @@ A.hero = (o) => {
   const headBone = bones.find(b => b.name === 'head');
   if (headBone) { root.updateMatrixWorld(true); headBone.attach(cap); }
   const m = { root, body, legL, legR, armL, armR, torso: mesh, head: mesh, cap, phase: 0, hero: o.npc ? null : { mat, crown, base: WHITE } };
+  root.add(m.blob = G.veh.blob(0.95, 0.95));   // contact shadow at the feet
   if (G.heroAnims) {
     m.anim = heroMixer(mesh);
     if (o.npc) { m.anim.mixer.setTime(Math.random() * 3); return m; }
@@ -347,6 +348,7 @@ const syncPerson = (p, dt, speed) => {
   p.baseY = p.baseY == null ? want : G.lerp(p.baseY, want, Math.min(1, dt * 5));
   p.crouchK = G.lerp(p.crouchK || 0, p.crouch && p.down <= 0 ? 1 : 0, Math.min(1, dt * 12));   // ducked in cover (js/combat.js)
   p.m.root.position.y = p.baseY + (p.down > 0 ? 0.25 : 0) + (p.jy || 0) - (p.land > 0 ? Math.sin(p.land / 0.16 * Math.PI) * 0.12 : 0) - p.crouchK * 0.34;
+  if (p.m.blob) { const b = p.m.blob; b.visible = !p.swim && !p.car && p.down <= 0; b.position.y = 0.04 + (p.baseY || 0) - p.m.root.position.y; const s = Math.max(0.55, 1 - (p.jy || 0) * 0.5); b.scale.set(0.95 * s, 1, 0.95 * s); }   // stays on the ground, shrinks as you jump
   if (p.m.anim) A.heroAnim(p, p.down > 0 ? 0 : speed, dt); else A.animate(p.m, p.down > 0 ? 0 : speed, dt);
   if (p.m.anim && (p.crouchK > 0.01 || p.m.poseOut)) A.pose(p.m, A.CROUCH.map(([n, ax, a]) => [n, ax, a * p.crouchK]));
 };
