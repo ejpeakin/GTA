@@ -16,6 +16,7 @@ G.keys = {};
 G.pressed = {};
 const BLOCK = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
 addEventListener('keydown', e => {
+  if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;   // typing a post (js/feed.js), not playing
   if (!G.keys[e.code]) G.pressed[e.code] = true;
   G.keys[e.code] = true;
   if (BLOCK.includes(e.code) || (e.code === 'Tab' && G.game && G.game.started && !G.game.paused)) e.preventDefault();   // Tab: the weapon wheel
