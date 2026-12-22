@@ -59,9 +59,9 @@ R.update = (dt) => {
 };
 R.hitTruck = (c) => { if (!c.hitOnce) { c.hitOnce = true; G.game.crime('steal'); } };
 R.burst = (c) => {
-  for (let k = 0; k < 5; k++) G.game.dropCash(c.x + Math.cos(k * 1.3) * 3, c.z + Math.sin(k * 1.3) * 3, rand(250, 450), true);
+  for (let k = 0; k < 5; k++) G.game.dropCash(c.x + Math.cos(k * 1.3) * 3, c.z + Math.sin(k * 1.3) * 3, 1000, true); // 5 bags x $1,000 = $5,000
   c.ai = null; c.npc = false; c.wreckT = 40; G.audio.sfx('boom'); G.shake = 0.8;
   G.game.setHeat(Math.max(G.game.heat, 2), 'Armored truck heist');
-  G.game.big('Truck cracked open', 'Grab the cash bags!');
+  G.game.big('Truck cracked open', 'Grab the 5 cash bags: $5,000!');
 };
 })();
