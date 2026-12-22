@@ -325,8 +325,9 @@ const carPush = (p, r) => {
       const cx = c.x + fx * c.off * s, cz = c.z + fz * c.off * s, dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz), rr = r + c.r;
       if (d >= rr || d < 1e-5) continue;
       const nx = dx / d, nz = dz / d; p.x += nx * (rr - d); p.z += nz * (rr - d);
-      const rel = (c.vx - (p.vx || 0)) * nx + (c.vz - (p.vz || 0)) * nz;
-      if (rel > 4.5 && !struck) struck = { c, rel, nx, nz };
+      // only a car coming at you knocks you down: running into a parked or slow car just stops you (your own speed adds a little)
+      const carIn = c.vx * nx + c.vz * nz, rel = carIn + Math.max(0, -((p.vx || 0) * nx + (p.vz || 0) * nz)) * 0.3;
+      if (carIn > 4.5 && !struck) struck = { c, rel, nx, nz };
     }
   }
   return struck;
