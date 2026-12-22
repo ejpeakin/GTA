@@ -389,6 +389,7 @@ const crateMesh = () => {
 
 // ---------- XP: swimming, the arcade, driving and jobs all earn it; new levels unlock missions ----------
 game.xp = 0;
+const LEVEL_CASH = 5000;                               // each new level pays $5,000
 const xpFor = L => 50 * (L - 1) * L;                    // total XP for level L: 2 at 100, 3 at 300, 4 at 600, 5 at 1000...
 const levelOf = xp => { let L = 1; while (xp >= xpFor(L + 1)) L++; return L; };
 game.level = () => levelOf(game.xp);
@@ -402,8 +403,12 @@ game.addXp = (n, why) => {
   const L = levelOf(game.xp);
   if (L > was) {
     const fresh = JOBS.map((j, k) => k).filter(k => JOBS[k].lvl > was && JOBS[k].lvl <= L);
-    big('Level ' + L, fresh.length ? `New job${fresh.length > 1 ? 's' : ''} unlocked: ${fresh.map(k => JOBS[k].title).join(', ')}` : 'Keep it up');
-    G.audio.sfx('job');
+    // a cash bonus for every level reached: $5,000 each (two levels at once pays $10,000)
+    const cash = LEVEL_CASH * (L - was);
+    addMoney(cash);
+    big('Level ' + L, `+${G.fmt(cash)} level bonus` + (fresh.length ? ` · New job${fresh.length > 1 ? 's' : ''} unlocked: ${fresh.map(k => JOBS[k].title).join(', ')}` : ''));
+    toast(`Level ${L} bonus: +${G.fmt(cash)}`);   // the banner can be covered by a "Job done!" right after
+    G.audio.sfx('job'); G.audio.sfx('cash');
     if (fresh.length) { phone.fresh = fresh[0]; phone.wait = Math.min(phone.wait, 6); }
     save(); xp.dirty = 0;
   }
