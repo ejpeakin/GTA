@@ -55,6 +55,7 @@ body.cine>*:not(#view):not(#cine):not(script):not(style){visibility:hidden!impor
 #stop .opts{display:grid;gap:6px}#stop button{box-shadow:none;display:flex;gap:10px;align-items:center;text-align:left;padding:9px 12px;border:1px solid #3f7bff55;border-radius:8px;background:#1a2640;color:#eef3fb;font:600 16px Barlow,sans-serif;cursor:pointer}#stop button:hover{background:#25365c}#stop button:disabled{opacity:.4;cursor:default}
 #stop.mad{border-left-color:#ff3b3b}#stop.mad .who{color:#ff8a8a}#stop.mad.on .say{animation:shout .45s}
 @keyframes shout{0%,100%{transform:none}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+#stop .me{display:none;margin:0 0 6px;color:#9fe7b0;font-size:14px;font-style:italic}#stop .talkf{display:flex;gap:6px;margin-top:8px}#stop .talkf input{flex:1;min-width:0;background:#0b1220;border:1px solid #3f7bff88;border-radius:8px;color:#fff;font:15px Barlow,sans-serif;padding:9px 11px;outline:none}#stop .talkf input:focus{border-color:#ffd166}#stop .talkf button{flex:none;justify-content:center;background:#3f7bff;color:#fff;font-weight:800}
 #stop kbd{background:#3f7bff;color:#fff;border-radius:4px;padding:0 7px;font:800 13px Barlow,sans-serif}
 #wheel{position:fixed;inset:0;display:none;z-index:40;background:radial-gradient(circle,#05070b99 0,#05070bcc 60%);font-family:Barlow,sans-serif;color:#eef1f6;pointer-events:none}#wheel.on{display:block}
 #wheel .slot{position:absolute;transform:translate(-50%,-50%);width:130px;padding:10px 8px;border-radius:14px;background:#171a21e6;border:2px solid #2b2f38;text-align:center}
@@ -458,35 +459,36 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a3271a}
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/core.js?v=72"></script>
-<script src="js/citykit.js?v=72"></script><script src="js/wharf.js?v=72"></script><script src="js/plane.js?v=72"></script>
-<script src="js/palm.js?v=72"></script>
-<script src="js/world.js?v=72"></script>
-<script src="js/airport.js?v=72"></script>
-<script src="js/vehicles.js?v=72"></script>
-<script src="js/actors.js?v=72"></script>
-<script src="js/motorbikes.js?v=72"></script>
-<script src="js/racecar.js?v=72"></script><script src="js/bus.js?v=72"></script><script src="js/rusty.js?v=72"></script><script src="js/policecar.js?v=72"></script><script src="js/hero.js?v=72"></script><script src="js/heroanims.js?v=72"></script><script src="js/sharks.js?v=72"></script>
-<script src="js/time.js?v=72"></script>
-<script src="js/crime.js?v=72"></script>
-<script src="js/shops.js?v=72"></script>
-<script src="js/gps.js?v=72"></script><script src="js/arcade.js?v=72"></script>
-<script src="js/palace.js?v=72"></script><script src="js/boutique.js?v=72"></script><script src="js/barmodel.js?v=72"></script><script src="js/bar.js?v=72"></script><script src="js/showroom.js?v=72"></script><script src="js/bank.js?v=72"></script><script src="js/bren.js?v=72"></script><script src="js/weapons.js?v=72"></script>
-<script src="js/sea.js?v=72"></script>
-<script src="js/beach.js?v=72"></script><script src="js/isle.js?v=72"></script>
-<script src="js/body.js?v=72"></script>
-<script src="js/game.js?v=72"></script>
-<script src="js/flight.js?v=72"></script>
-<script src="js/campaign.js?v=72"></script>
-<script src="js/feed.js?v=72"></script>
-<script src="js/cab.js?v=72"></script>
-<script src="js/heist.js?v=72"></script>
-<script src="js/partner.js?v=72"></script>
-<script src="js/weather.js?v=72"></script>
-<script src="js/life.js?v=72"></script>
-<script src="js/combat.js?v=72"></script>
-<script src="js/custom.js?v=72"></script>
-<script src="js/holdup.js?v=72"></script>
-<script src="js/pad.js?v=72"></script>
+<script src="js/core.js?v=73"></script>
+<script src="js/citykit.js?v=73"></script><script src="js/wharf.js?v=73"></script><script src="js/plane.js?v=73"></script>
+<script src="js/palm.js?v=73"></script>
+<script src="js/world.js?v=73"></script>
+<script src="js/airport.js?v=73"></script>
+<script src="js/vehicles.js?v=73"></script>
+<script src="js/actors.js?v=73"></script>
+<script src="js/motorbikes.js?v=73"></script>
+<script src="js/racecar.js?v=73"></script><script src="js/bus.js?v=73"></script><script src="js/rusty.js?v=73"></script><script src="js/policecar.js?v=73"></script><script src="js/hero.js?v=73"></script><script src="js/heroanims.js?v=73"></script><script src="js/sharks.js?v=73"></script>
+<script src="js/time.js?v=73"></script>
+<script src="js/crime.js?v=73"></script>
+<script src="js/shops.js?v=73"></script>
+<script src="js/gps.js?v=73"></script><script src="js/arcade.js?v=73"></script>
+<script src="js/palace.js?v=73"></script><script src="js/boutique.js?v=73"></script><script src="js/barmodel.js?v=73"></script><script src="js/bar.js?v=73"></script><script src="js/showroom.js?v=73"></script><script src="js/bank.js?v=73"></script><script src="js/bren.js?v=73"></script><script src="js/weapons.js?v=73"></script>
+<script src="js/sea.js?v=73"></script>
+<script src="js/beach.js?v=73"></script><script src="js/isle.js?v=73"></script>
+<script src="js/body.js?v=73"></script>
+<script src="js/talk.js?v=73"></script>
+<script src="js/game.js?v=73"></script>
+<script src="js/flight.js?v=73"></script>
+<script src="js/campaign.js?v=73"></script>
+<script src="js/feed.js?v=73"></script>
+<script src="js/cab.js?v=73"></script>
+<script src="js/heist.js?v=73"></script>
+<script src="js/partner.js?v=73"></script>
+<script src="js/weather.js?v=73"></script>
+<script src="js/life.js?v=73"></script>
+<script src="js/combat.js?v=73"></script>
+<script src="js/custom.js?v=73"></script>
+<script src="js/holdup.js?v=73"></script>
+<script src="js/pad.js?v=73"></script>
 </body>
 </html>

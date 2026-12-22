@@ -212,12 +212,12 @@ const fire = (gun) => {
   G.shake = Math.max(G.shake, gun.boom || gun.id === 'sniper' ? 0.3 : 0.12);
   if (gun.boom) return;
   // what got hit
-  const blame = kind => { if (Wp.crimeT <= 0) { g.crime(kind); Wp.crimeT = 2.5; } };
+  const blame = (kind, victim) => { if (Wp.crimeT <= 0) { g.crime(kind, victim); Wp.crimeT = 2.5; } };
   if (hitHeli) G.flight.heliDamage(gun.dmg);
   else if (hitPed) {
     hitPed.down = hitPed.cop ? 3 : 4.5; hitPed.vx = dx * 4; hitPed.vz = dz * 4; hitPed.flee = 0;
     G.audio.sfx('thud'); V.fx.puff(hitPed.x, 1.1, hitPed.z, 0xffffff, 0, 0.5, 1);
-    blame(hitPed.cop ? 'cop' : 'ped'); A.scare(hitPed.x, hitPed.z, 25);
+    blame(hitPed.cop ? 'cop' : 'ped', hitPed); A.scare(hitPed.x, hitPed.z, 25);
   } else if (hitCar) {
     V.damage(hitCar, gun.dmg); if (V.smash && !hitCar.dead && Math.random() < 0.25) V.smash(hitCar);   // bullets break windows (js/custom.js)
     if (hitCar.type === 'armored') G.crime.hitTruck(hitCar);
@@ -226,6 +226,7 @@ const fire = (gun) => {
   // gunfire scares everyone close by, and anyone who sees it calls it in (not the suppressed rifle)
   if (gun.quiet) return;
   A.scare(p.x, p.z, 30);
+  if ((hitPed && hitPed.mugger) || (hitCar && hitCar.fleeing)) return;   // stopping a mugger or a getaway car (js/life.js): nobody calls that in
   const near = (x, z) => G.d2(x, z, p.x, p.z) < 900;
   if (g.heat < 1 && (A.peds.some(q => !q.cop && q.down <= 0 && near(q.x, q.z)) || V.list.some(c => c.ai && !c.ai.cop && !c.dead && near(c.x, c.z)))) g.crime('shots');   // someone has to see it and call (js/game.js)
 };
