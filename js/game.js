@@ -189,39 +189,55 @@ for (let i = 0; i < 10; i++) spawnPickup('heart');
 
 // ---------- jobs ----------
 const JOBS = [
-  { title: 'Hot Pizza', give: 'Deliver a pizza before it gets cold.', kind: 'deliver', pay: 250, time: 1.15 },
-  { title: 'Lost Luggage', give: 'A tourist left a suitcase in your car. Return it to the hotel.', kind: 'deliver', pay: 300, time: 1.0 },
+  // foot: no vehicles allowed (5 s to get out of one, 12 s if the text came while you were driving). Half the jobs are on foot
+  { title: 'Hot Pizza', give: 'Run a pizza to a customer a few blocks away before it gets cold. On foot: no cars.', kind: 'deliver', pay: 250, time: 1.15, foot: true, near: [90, 190] },
+  { title: 'Lost Luggage', give: 'A tourist left a suitcase at a café. Carry it back to the hotel. On foot: no cars.', kind: 'deliver', pay: 300, time: 1.2, foot: true, near: [110, 220] },
   { title: 'Getaway Driver', give: 'Pick up the crew, then lose the cops.', kind: 'getaway', pay: 700 },
   { title: 'Fast Fare', give: 'A passenger is late for a flight. Step on it!', kind: 'deliver', pay: 400, time: 0.85 },
   { title: 'Car Collector', give: 'Bring any Viento GT sports car to Dex\'s Garage.', kind: 'collect', pay: 900, want: 'sports' },
   { title: 'Street Race', give: 'Beat Rosa\'s crew through every checkpoint to the finish.', kind: 'race', pay: 550 },
   // unlocked at level 3 (XP from swimming, the arcade and driving)
-  { title: 'Deep Dive', give: 'Swim out past the surf for a lost crate, then get it to Dex\'s Garage. Mind the sharks.', kind: 'dive', pay: 1500, lvl: 3 },
+  { title: 'Deep Dive', give: 'Swim out past the surf for a lost crate and bring it back to Marisol on the beach. Mind the sharks. On foot: no boats, no cars.', kind: 'dive', pay: 1500, lvl: 3, foot: true },
   { title: 'VIP Transfer', give: 'A film star is late for a premiere. Get them there on time.', kind: 'deliver', pay: 600, time: 0.95 },
   { title: 'Muscle Order', give: 'Bring a Bandera SS to Dex\'s Garage.', kind: 'collect', pay: 1200, want: 'muscle' },
   // the big money: level 4 and up
-  { title: 'Fragile Cargo', give: 'A case of rare wine has to cross town. Every dent breaks a bottle.', kind: 'deliver', pay: 2000, time: 1.2, fragile: 20, lvl: 4 },
+  { title: 'Fragile Cargo', give: 'Carry a case of rare wine across town by hand. Every knock you take breaks a bottle. On foot: no cars.', kind: 'deliver', pay: 2000, time: 1.3, fragile: 20, lvl: 4, foot: true, near: [200, 340] },
   { title: 'Long Haul', give: 'Rush a sealed package to the far side of the city. No stopping.', kind: 'deliver', pay: 2000, time: 0.85, far: [560, 950], lvl: 4 },
   { title: 'Ghost Order', give: 'A collector wants a Ghost RS. Find one and bring it to Dex\'s Garage.', kind: 'collect', pay: 2000, want: 'super', lvl: 4 },
   // level 6: the jobs everybody wants
   { title: 'The Big Getaway', give: 'A bank crew needs a wheelman. Pick them up, survive a 4-star chase, drop them at Dex\'s.', kind: 'getaway', pay: 4000, heat: 4, lvl: 6 },
   { title: 'Hot Property', give: 'Lift an Apex GP race car. It has a tracker: lose the cops before you bring it to Dex\'s Garage.', kind: 'collect', pay: 4000, want: 'formula', hot: 3, lvl: 6 },
+  // more on foot (added at the end so saved progress keeps its place; ORDER below sets when each one is offered)
+  { title: 'Flyer Run', give: 'Put up Pixel Palace flyers at 3 spots around the neighbourhood. On foot: no cars.', kind: 'rounds', pay: 300, stops: 3, hop: [50, 120], time: 1.3, foot: true, stopMsg: 'Flyer up' },
+  { title: 'Taco Run', give: 'Two lunch orders from Taco Loco, two different doors. Hurry, they\'re hot. On foot: no cars.', kind: 'rounds', pay: 350, stops: 2, hop: [70, 150], time: 1.15, foot: true, stopMsg: 'Order delivered' },
+  { title: 'Dead Drop', give: 'Pick up an envelope and leave it at the drop. The cameras watch the roads, so walk. On foot: no cars.', kind: 'rounds', pay: 1200, stops: 2, hop: [140, 260], time: 1.25, foot: true, stopMsg: 'Envelope picked up', lvl: 3 },
+  { title: 'Marathon Bet', give: 'Rosa bet her crew you can\'t run across town in time. Prove her right. On foot: no cars.', kind: 'deliver', pay: 1000, time: 1.0, foot: true, near: [300, 420], lvl: 3 },
+  { title: 'Hot Bag', give: 'Carry a bag of stolen cash to the fence with 2 stars on you. Lose the cops before the drop. On foot: no cars.', kind: 'deliver', pay: 2000, foot: true, near: [220, 360], heat: 2, clean: true, lvl: 4 },
+  { title: 'The Long Run', give: 'Diamonds split across 4 drops, and 3 stars on you from the start. Lose the cops before the last one. On foot: no cars.', kind: 'rounds', pay: 4000, stops: 4, hop: [110, 220], foot: true, heat: 3, clean: true, stopMsg: 'Drop made', lvl: 6 },
 ];
+// the order texts come in: on-foot and driving jobs take turns (indices into JOBS)
+const ORDER = [0, 14, 2, 1, 3, 15, 4, 5, 6, 16, 7, 17, 8, 9, 18, 10, 11, 19, 12, 13];
 const TEXTS = [
-  { from: "Luigi's Pizza", c: '#e63946', msg: "Big order and my driver quit. Get this pie across town before it's cold?" },
-  { from: 'Bayview Hotel', c: '#2a9d8f', msg: 'A guest left a suitcase in a cab. Could you bring it back to us? We tip well.' },
+  { from: "Luigi's Pizza", c: '#e63946', msg: "My delivery guy quit. Customer's only a few blocks away: run this pie over before it's cold? On foot, no cars." },
+  { from: 'Bayview Hotel', c: '#2a9d8f', msg: 'A guest left a suitcase at a café near you. Could you carry it back to us on foot? We tip well.' },
   { from: 'Vinnie', c: '#6d597a', msg: "Crew needs a wheelman. Pick 'em up, shake the cops, drop 'em at Dex's. Easy money." },
   { from: 'Sunny Cab Dispatch', c: '#f4a261', msg: "Passenger's about to miss a flight. Can you step on it?" },
   { from: 'Dex', c: '#1d7a6b', msg: 'Got a buyer for a Viento GT. Find one and bring it to the garage, I pay top dollar.' },
   { from: 'Rosa', c: '#ff5d8f', msg: 'Street race in an hour, winner takes the pot. Meet my crew at the start line. You in?' },
-  { from: 'Marisol', c: '#0096c7', msg: "Word is you can swim now. A crate went off my boat way out past the beach. Sharks out there, so be quick. Bring it to Dex's." },
+  { from: 'Marisol', c: '#0096c7', msg: "Word is you can swim now. A crate went off my boat way out past the beach. Sharks out there, so be quick. Swim it back to me, no boats." },
   { from: 'Starlight Talent', c: '#c9a227', msg: 'Our client is stuck in traffic and the red carpet starts in minutes. Can you drive? Discretion appreciated.' },
   { from: 'Dex', c: '#1d7a6b', msg: 'Buyer wants a Bandera SS, any colour. Find one, bring it in, get paid.' },
-  { from: 'Casa Vinho', c: '#7b2d43', msg: 'Twelve bottles, older than you are, $2,000 to get them across town. Drive like your grandmother is in the back.' },
+  { from: 'Casa Vinho', c: '#7b2d43', msg: "Twelve bottles, older than you are, $2,000 to carry them across town by hand. Cars shake them. Don't trip." },
   { from: 'Palmera Couriers', c: '#3a86ff', msg: 'Sealed package, far side of the city, tight deadline. $2,000 if it makes it in time.' },
   { from: 'Dex', c: '#1d7a6b', msg: 'Big one. A collector wants a Ghost RS. Find one and bring it to the garage. $2,000.' },
   { from: 'Vinnie', c: '#6d597a', msg: "The big score. My best crew, a bank job, and every cop in town after you. $4,000 if you get them to Dex's." },
   { from: 'Rosa', c: '#ff5d8f', msg: "Some rich kid keeps an Apex GP on the street. It's got a tracker, so it'll get loud. Lose the heat, bring it to Dex. $4,000." },
+  { from: 'Pixel Palace', c: '#9b5de5', msg: 'Tournament Friday! Can you stick our flyers up at 3 spots around here? On foot, we want people to see you.' },
+  { from: 'Taco Loco', c: '#f77f00', msg: 'Two orders, two doors, close by. Run them over while they are hot? No car, it is quicker on foot.' },
+  { from: 'Vinnie', c: '#6d597a', msg: "Envelope to pick up, envelope to drop. Cameras read plates, so walk it. Don't open it." },
+  { from: 'Rosa', c: '#ff5d8f', msg: "I bet my crew $500 you can run across town before the clock does. Don't make me look stupid. No cars!" },
+  { from: 'Vinnie', c: '#6d597a', msg: "Bag of hot cash, cops already sniffing. Walk it to my fence, lose the badges first. $2,000." },
+  { from: 'Vinnie', c: '#6d597a', msg: "The big one. Diamonds, four drops, and the cops are already on it. On foot the whole way. $4,000." },
 ];
 game.done = {};
 // a job with a level (lvl) stays locked until the player has the XP for it
@@ -230,7 +246,7 @@ const showJobs = () => { if (JOBS.every((j, k) => game.done[k] || !unlocked(k)))
 // ---------- phone: job offers by text ----------
 const phone = { offer: null, wait: 10, skip: -1 };
 const nextOffer = () => {
-  const open = JOBS.map((j, k) => k).filter(k => !game.done[k] && unlocked(k));
+  const open = ORDER.filter(k => !game.done[k] && unlocked(k));
   if (phone.fresh != null && open.includes(phone.fresh)) return phone.fresh;   // a mission just unlocked: that text comes first
   const pick = open.filter(k => k !== phone.skip);
   return (pick.length ? pick : open)[0];
@@ -241,7 +257,7 @@ const showPhone = (k) => {
   if (k === phone.fresh) phone.fresh = null;   // a new mission jumps the queue once
   el.querySelector('.av').textContent = T.from[0]; el.querySelector('.av').style.background = T.c;
   el.querySelector('.who').textContent = T.from; el.querySelector('.bub').textContent = T.msg;
-  el.querySelector('.pay').textContent = `${J.title} · pays ${G.fmt(J.pay)}`;
+  el.querySelector('.pay').textContent = `${J.title} · pays ${G.fmt(J.pay)}${J.foot ? ' · 🚶 on foot' : ''}`;
   el.classList.add('on');
   if (G.audio.on) { G.audio.tone(1318, 0.09, 'sine', 0.12); G.audio.tone(1760, 0.14, 'sine', 0.1, 0, 0.11); }
 };
@@ -268,10 +284,24 @@ const roadPoint = (minD, maxD, fx, fz) => {
   }
   return { x: W.SIZE / 2, z: W.SIZE / 2 };
 };
+// a spot on a sidewalk at the right distance, for jobs done on foot
+const footPoint = (minD, maxD, fx, fz) => {
+  for (let t = 0; t < 300; t++) { const s = W.sidewalkPoint(), d = Math.hypot(s.x - fx, s.z - fz); if (d > minD && d < maxD) return s; }
+  return roadPoint(minD, maxD, fx, fz);
+};
 const startJob = (k, def = JOBS[k]) => {
   const pl = G.player, px = pl.car ? pl.car.x : pl.x, pz = pl.car ? pl.car.z : pl.z;
   const job = game.job = { def, k, stage: 0, t: 0 };
-  if (def.kind === 'deliver') { const p = roadPoint(...(def.far || [250, 520]), px, pz); job.dmg = 0; job.dest = mkMarker(p.x, p.z, 0x3ccf6e, 3); job.t = Math.round(Math.hypot(p.x - px, p.z - pz) / 9 * def.time + 12); }
+  if (def.kind === 'deliver' && !def.foot) { const p = roadPoint(...(def.far || [250, 520]), px, pz); job.dmg = 0; job.dest = mkMarker(p.x, p.z, 0x3ccf6e, 3); job.t = Math.round(Math.hypot(p.x - px, p.z - pz) / 9 * def.time + 12); }
+  // on foot: a spot on the sidewalk, and a clock set for a run (about 5 m/s with breathers, round the blocks)
+  if (def.foot) { job.grace = !!pl.car; job.hp = pl.health; job.dmg = 0; if (def.heat) setHeat(Math.max(game.heat, def.heat)); }
+  if (def.kind === 'deliver' && def.foot) { const p = footPoint(...def.near, px, pz); job.dest = mkMarker(p.x, p.z, 0x3ccf6e, 3); if (def.time) job.t = Math.round(Math.hypot(p.x - px, p.z - pz) * 1.35 / 5 * def.time + 15); }
+  if (def.kind === 'rounds') {
+    job.stops = []; let fx = px, fz = pz, run = 0;
+    for (let i = 0; i < def.stops; i++) { const s = footPoint(...def.hop, fx, fz); run += Math.hypot(s.x - fx, s.z - fz); job.stops.push(s); fx = s.x; fz = s.z; }
+    job.dest = mkMarker(job.stops[0].x, job.stops[0].z, 0x3ccf6e, 3); job.stage = 0;
+    if (def.time) job.t = Math.round(run * 1.35 / 5 * def.time + 10 + def.stops * 5);
+  }
   if (def.kind === 'getaway') { const p = roadPoint(120, 260, px, pz); job.dest = mkMarker(p.x, p.z, 0x5ab0ff, 3); }
   if (def.kind === 'collect') { job.dest = mkMarker(W.specials.garage.x, W.specials.garage.z, 0x3ccf6e, 4); if (def.want) { const s = roadPoint(60, 140, px, pz); const c = V.spawn(def.want, s.x, s.z, Math.random() * 6); c.parked = true; } }
   if (def.kind === 'dive') {
@@ -322,10 +352,38 @@ const updateStarter = () => {
 };
 const updateJob = (dt) => {
   const j = game.job; if (!j) return;
-  const pl = G.player, car = pl.car, px = car ? car.x : pl.x, pz = car ? car.z : pl.z;
+  const pl = G.player, car = pl.car, px = car ? car.x : pl.x, pz = car ? car.z : pl.z;   // pl: also used by on-foot jobs
   const at = m => m && G.d2(px, pz, m.x, m.z) < (m.r + 1.5) ** 2;
   if (j.t) { j.t -= dt; if (j.t <= 0) return endJob(false, 'Out of time.'); }
   const d = j.def;
+  // on-foot jobs: no cars, bikes, boats or planes. A few seconds to get out, then the job's off
+  if (d.foot) {
+    if (car || (G.flight && G.flight.on)) {
+      const lim = j.grace ? 12 : 5; j.inCar = (j.inCar || 0) + dt;
+      if (j.inCar > lim) return endJob(false, 'This job was on foot only. No vehicles.', 'Job failed');
+      objective(`<b>On foot only!</b> ${j.grace ? 'Park and get out' : 'Get out of the vehicle'} · ${Math.ceil(lim - j.inCar)}s`); return;
+    }
+    j.inCar = 0; j.grace = false;
+    // fragile on foot: every hit you take breaks a bottle
+    if (d.fragile) { j.dmg += Math.max(0, j.hp - pl.health); j.hp = pl.health; if (j.dmg >= d.fragile) return endJob(false, 'You took one knock too many. The wine is ruined.'); }
+  }
+  const tag = d.foot ? ' · <b>on foot</b>' : '';
+  if (d.kind === 'deliver' && d.foot) {
+    const wait = d.clean && game.heat > 0;
+    objective((wait ? '<b>Lose the cops</b>, then get to the green marker' : 'Get to the <b>green marker</b>') + tag + (d.fragile ? ` · wine ${Math.round(100 - j.dmg / d.fragile * 100)}% intact` : ''));
+    if (at(j.dest)) { if (wait) objective('The fence won\'t open with cops around. <b>Lose them</b> first' + tag); else endJob(true, 'Delivered'); }
+    return;
+  }
+  if (d.kind === 'rounds') {
+    const last = j.stage === j.stops.length - 1, wait = last && d.clean && game.heat > 0;
+    objective(`${wait ? '<b>Lose the cops</b>, then make the last stop' : `Stop ${j.stage + 1} of ${j.stops.length}: the <b>green marker</b>`}${tag}`);
+    if (at(j.dest) && !wait) {
+      if (last) return endJob(true, d.title === 'Dead Drop' ? 'Envelope dropped' : 'All done');
+      rmMarker(j.dest); j.stage++; const s = j.stops[j.stage]; j.dest = mkMarker(s.x, s.z, 0x3ccf6e, 3);
+      toast(`${d.stopMsg || 'Stop done'} · ${j.stage} of ${j.stops.length}`); G.audio.sfx('cash');
+    } else if (at(j.dest)) objective('Not with cops on you. <b>Lose them</b>, then make the drop' + tag);
+    return;
+  }
   if (d.kind === 'deliver') {
     // fragile cargo: every bit of damage to the car you're driving breaks something
     if (d.fragile) {
@@ -355,7 +413,6 @@ const updateJob = (dt) => {
   } else if (d.kind === 'story') {
     G.story.update(j, dt);
   } else if (d.kind === 'dive') {
-    const gz = W.specials.garage;
     if (j.stage === 0) {
       objective('Get to the <b>beach</b>');
       if (at(j.dest)) {
@@ -369,11 +426,11 @@ const updateJob = (dt) => {
       j.crate.position.y = W.SEA_Y + 0.05 + Math.sin(G.time * 1.6) * 0.15; j.crate.rotation.z = Math.sin(G.time * 1.1) * 0.12;
       if (!car && at(j.dest)) {
         scene.remove(j.crate); j.crate = null; rmMarker(j.dest);
-        j.stage = 2; j.dest = mkMarker(gz.x, gz.z, 0x3ccf6e, 4); toast('Got the crate! Get it to Dex\'s Garage'); G.audio.sfx('cash');
+        j.stage = 2; j.dest = mkMarker(G.clamp(px, 30, 820), W.bounds.z1 - 6, 0x3ccf6e, 3); toast('Got the crate! Swim it back to Marisol on the beach'); G.audio.sfx('cash');
       }
     } else {
-      objective('Bring the crate to <b>Dex\'s Garage</b>');
-      if (G.d2(px, pz, gz.x, gz.z) < 9 * 9) endJob(true, 'Crate delivered');
+      objective('Bring the crate back to <b>Marisol</b> on the beach');
+      if (at(j.dest)) endJob(true, 'Crate delivered');
     }
   }
 };
@@ -620,7 +677,7 @@ const heatEls = [...$('heat').children];
 // Graphics button (title and pause menus): Auto → High → Safe, then reload with the new setting
 const gfxLabel = () => 'Graphics: ' + { auto: 'Auto', high: 'High', safe: 'Safe' }[G.gfx.pick] + (G.gfx.pick === 'auto' ? (safe ? ' (Safe)' : ' (High)') : '');
 for (const id of ['gfxbtn', 'gfxbtn2']) { const b = $(id); if (!b) continue; b.textContent = gfxLabel(); b.onclick = () => { const nx = GFX[(GFX.indexOf(G.gfx.pick) + 1) % GFX.length]; gfxSet(nx); if (game.started) save(); try { sessionStorage.removeItem('gta-safe-tried'); } catch (e) {} location.replace(location.pathname + location.search); }; }
-Object.assign(game, { mkMarker: (x, z, c, r) => mkMarker(x, z, c, r), rmMarker: m => rmMarker(m), objective: h => objective(h), endJob: (a, b, c) => endJob(a, b, c), phoneOn: () => phoneOn(), hidePhone: w => hidePhone(w), crateMesh: () => crateMesh(), exitCar: (c, f) => exitCar(c, f), snapCam: () => { cam.snap = true; }, toast: t => toast(t), big: (a, b) => big(a, b), addMoney: v => addMoney(v), setHeat: h => setHeat(h), save: () => save(), resume: () => { last = performance.now(); } });
+Object.assign(game, { startJob: k => startJob(k), jobs: JOBS, mkMarker: (x, z, c, r) => mkMarker(x, z, c, r), rmMarker: m => rmMarker(m), objective: h => objective(h), endJob: (a, b, c) => endJob(a, b, c), phoneOn: () => phoneOn(), hidePhone: w => hidePhone(w), crateMesh: () => crateMesh(), exitCar: (c, f) => exitCar(c, f), snapCam: () => { cam.snap = true; }, toast: t => toast(t), big: (a, b) => big(a, b), addMoney: v => addMoney(v), setHeat: h => setHeat(h), save: () => save(), resume: () => { last = performance.now(); } });
 const setHeat = h => {
   h = G.clamp(h, 0, 5);
   if (h > game.heat) G.audio.sfx('heat');
