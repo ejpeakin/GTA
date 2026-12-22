@@ -1568,6 +1568,16 @@ const titleMenu = () => {
 const togglePause = () => { game.paused = !game.paused; if (game.paused && locked()) document.exitPointerLock(); $('pause').style.display = game.paused ? 'grid' : 'none'; if (!game.paused) last = performance.now(); };
 $('resume').onclick = () => togglePause();
 
+// a daily thank-you: the first time you hit Play on each real-world day, $100 on the house
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+G.saveHooks.push({ save: () => ({ daily: game.daily || '' }), load: d => { game.daily = d.daily || ''; } });
+const dailyBonus = () => {
+  if (game.daily === today()) return;
+  game.daily = today(); addMoney(100); save();
+  setTimeout(() => { if (game.over > 0) return; big('Thanks for playin\'!', '+$100 daily bonus · come back tomorrow for more'); G.audio.sfx('cash'); toast('Daily bonus: +$100'); }, 3500);
+};
+game.dailyBonus = dailyBonus;
+
 const start = (data) => {
   load(data);
   manageCars();
@@ -1586,6 +1596,7 @@ const start = (data) => {
     G.audio.init(); G.radio.start(); game.started = true; game.paused = false; last = performance.now(); cam.snap = true;
     $('title').style.display = 'none'; document.body.classList.remove('intitle'); $('lookhint').style.display = '';
     big('Palmera Bay', phoneOn() ? 'Grab the red car. Your phone will buzz when there\'s work' : 'Grab the red car, then drive to the yellow marker');
+    dailyBonus();
   };
   $('play').onclick = go;
   addEventListener('keydown', e => {
