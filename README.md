@@ -93,7 +93,7 @@ Progress saves automatically in the browser.
 - **Low-Poly Bren Gun** by TastyTony (CC BY 4.0)
 - **Guns Low poly** by Satendra Saraswat (CC BY 4.0), the guns at Bay Arms (`models/guns_low_poly.glb`)
 - **C17 Plane Game-Ready** by HaVe (CC BY 4.0)
-- **Blue stick-figure like humanoid** by zerckmod (CC BY 4.0), the player, rigged for the game
+- **Stick figure base** (Mixamo-rigged, supplied for this game), the player and the people of the city, fitted to the game's skeleton
 - **Great White Shark** by LostBoyz2078 (CC BY-NC 4.0)
 - **PS1/Low Poly Great White Shark** by Jellypack (CC BY-NC 4.0)
 - **Motorcycle low poly** by Thehakan (CC BY 4.0), the Dust Devil 250 at Sunset Motors

@@ -46,24 +46,25 @@ const WHITE = '#f0efea'; // the player: a plain white figure
 let heroGeo = null;
 const heroMats = {};   // one material per look, shared by everyone wearing it
 // The figure's clothes are painted per pixel from the bind pose (T-pose, y up, metres), not per triangle, so hems are
-// clean straight lines: trousers below the waist (0.80 m), skin past the cuffs (|x| > 0.68: the hands) and above
-// the collar (1.35 m, round the neck); the shirt in between. Phong lights every pixel, so the low-poly body shades smoothly.
+// clean straight lines: trousers below the waist, skin past the cuffs (the hands) and above the collar (round the neck);
+// the shirt in between. Where those lines fall comes with the model (G.heroModel.cloth: cuff |x|, collar y, waist y). Phong lights every pixel, so the low-poly body shades smoothly.
 const CLOTH_VS = ['#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;'];
 const CLOTH_FS = ['vec4 diffuseColor = vec4( diffuse, opacity );', `
   vec3 bp = vBind;
-  float cuffD = abs(bp.x) - 0.68, collarD = bp.y - 1.35, waistD = 0.80 - bp.y;   // the collar rings the neck just above the shoulders
+  float cuffD = abs(bp.x) - uCut.x, collarD = bp.y - uCut.y, waistD = uCut.z - bp.y;   // the collar rings the neck just above the shoulders
   float wC = max(fwidth(cuffD), 1e-4), wN = max(fwidth(collarD), 1e-4), wW = max(fwidth(waistD), 1e-4);
   float pantsK = smoothstep(-wW, wW, waistD), skinK = max(smoothstep(-wC, wC, cuffD), smoothstep(-wN, wN, collarD));
   vec3 cloth = mix(mix(uShirt, uPants, pantsK), uSkin, skinK);
   vec4 diffuseColor = vec4( cloth, opacity );`];
 const clothMat = (shirt, pants, skin) => {
-  const u = { uShirt: { value: new THREE.Color(shirt) }, uPants: { value: new THREE.Color(pants) }, uSkin: { value: new THREE.Color(skin) } };
+  const c = G.heroModel.cloth || [0.68, 1.35, 0.80];
+  const u = { uShirt: { value: new THREE.Color(shirt) }, uPants: { value: new THREE.Color(pants) }, uSkin: { value: new THREE.Color(skin) }, uCut: { value: new THREE.Vector3(c[0], c[1], c[2]) } };
   const mat = new THREE.MeshPhongMaterial({ skinning: true, shininess: 10, specular: 0x161616 });
   mat.extensions = { derivatives: true }; mat.userData.u = u;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, mat.userData.u);
     sh.vertexShader = 'varying vec3 vBind;\n' + sh.vertexShader.replace(CLOTH_VS[0], CLOTH_VS[1]);
-    sh.fragmentShader = 'uniform vec3 uShirt;\nuniform vec3 uPants;\nuniform vec3 uSkin;\nvarying vec3 vBind;\n' + sh.fragmentShader.replace(CLOTH_FS[0], CLOTH_FS[1]);
+    sh.fragmentShader = 'uniform vec3 uShirt;\nuniform vec3 uPants;\nuniform vec3 uSkin;\nuniform vec3 uCut;\nvarying vec3 vBind;\n' + sh.fragmentShader.replace(CLOTH_FS[0], CLOTH_FS[1]);
   };
   return mat;
 };
@@ -151,12 +152,12 @@ A.hero = (o) => {
 let heroClips = null;
 const heroMixer = (mesh) => {
   if (!heroClips) {
-    const H = G.heroModel; heroClips = {};
+    const H = G.heroModel, K = H.hipK || 1; heroClips = {};   // K: the clips' hip height, scaled to this model's legs
     for (const [k, c] of Object.entries(G.heroAnims.clips)) {
       const tracks = c.t.map(([b, kind, times, vals]) => {
         const name = H.bones[b].n, t = times.map(v => v / 1000);
         return kind === 0 ? new THREE.QuaternionKeyframeTrack(name + '.quaternion', t, vals.map(v => v / 10000))
-          : new THREE.VectorKeyframeTrack(name + '.position', t, vals.map(v => v / 1000));
+          : new THREE.VectorKeyframeTrack(name + '.position', t, vals.map(v => v / 1000 * K));
       });
       heroClips[k] = { clip: new THREE.AnimationClip(k, c.d, tracks), v: c.v, d: c.d };
     }
