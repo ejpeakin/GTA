@@ -212,8 +212,8 @@ const JOBS = [
   { title: 'Taco Run', give: 'Two lunch orders from Taco Loco, two different doors. Hurry, they\'re hot. On foot: no cars.', kind: 'rounds', pay: 350, stops: 2, hop: [70, 150], time: 1.15, foot: true, stopMsg: 'Order delivered' },
   { title: 'Dead Drop', give: 'Pick up an envelope and leave it at the drop. The cameras watch the roads, so walk. On foot: no cars.', kind: 'rounds', pay: 1200, stops: 2, hop: [140, 260], time: 1.25, foot: true, stopMsg: 'Envelope picked up', lvl: 3 },
   { title: 'Marathon Bet', give: 'Rosa bet her crew you can\'t run across town in time. Prove her right. On foot: no cars.', kind: 'deliver', pay: 1000, time: 1.0, foot: true, near: [300, 420], lvl: 3 },
-  { title: 'Hot Bag', give: 'Carry a bag of stolen cash to the fence with 2 stars on you. Lose the cops before the drop. On foot: no cars.', kind: 'deliver', pay: 2000, foot: true, near: [220, 360], heat: 2, clean: true, lvl: 4 },
-  { title: 'The Long Run', give: 'Diamonds split across 4 drops, and 3 stars on you from the start. Lose the cops before the last one. On foot: no cars.', kind: 'rounds', pay: 4000, stops: 4, hop: [110, 220], foot: true, heat: 3, clean: true, stopMsg: 'Drop made', lvl: 6 },
+  { title: 'Hot Bag', give: 'Carry a bag of stolen cash to the fence with 2 stars on you. Lose the cops before the drop: cut through alleys, duck into a shop or crouch behind cover. On foot: no cars.', kind: 'deliver', pay: 2000, foot: true, near: [220, 360], heat: 2, clean: true, lvl: 4 },
+  { title: 'The Long Run', give: 'Diamonds split across 4 drops, and 3 stars on you from the start. Lose the cops before the last one: cut through alleys, duck into a shop or crouch behind cover. On foot: no cars.', kind: 'rounds', pay: 4000, stops: 4, hop: [110, 220], foot: true, heat: 3, clean: true, stopMsg: 'Drop made', lvl: 6 },
 ];
 // the order texts come in: on-foot and driving jobs take turns (indices into JOBS)
 const ORDER = [0, 14, 2, 1, 3, 15, 4, 5, 6, 16, 7, 17, 8, 9, 18, 10, 11, 19, 12, 13];
@@ -294,7 +294,7 @@ const startJob = (k, def = JOBS[k]) => {
   const job = game.job = { def, k, stage: 0, t: 0 };
   if (def.kind === 'deliver' && !def.foot) { const p = roadPoint(...(def.far || [250, 520]), px, pz); job.dmg = 0; job.dest = mkMarker(p.x, p.z, 0x3ccf6e, 3); job.t = Math.round(Math.hypot(p.x - px, p.z - pz) / 9 * def.time + 12); }
   // on foot: a spot on the sidewalk, and a clock set for a run (about 5 m/s with breathers, round the blocks)
-  if (def.foot) { job.grace = !!pl.car; job.hp = pl.health; job.dmg = 0; if (def.heat) setHeat(Math.max(game.heat, def.heat)); }
+  if (def.foot) { job.grace = !!pl.car; job.hp = pl.health; job.dmg = 0; if (def.heat) { setHeat(Math.max(game.heat, def.heat)); game.dispatchT = 12; toast('Head start: the first car is 12 seconds out. Get off the main roads.'); } }
   if (def.kind === 'deliver' && def.foot) { const p = footPoint(...def.near, px, pz); job.dest = mkMarker(p.x, p.z, 0x3ccf6e, 3); if (def.time) job.t = Math.round(Math.hypot(p.x - px, p.z - pz) * 1.35 / 5 * def.time + 15); }
   if (def.kind === 'rounds') {
     job.stops = []; let fx = px, fz = pz, run = 0;
@@ -855,7 +855,10 @@ const isPolice = c => c.type === 'police' && !!c.ai && c.driver !== 'player' && 
 const managePolice = (dt) => {
   const p = G.player, px = p.car ? p.car.x : p.x, pz = p.car ? p.car.z : p.z;
   // one police car per star (5 stars: five cars and the helicopter). Patrol cars nearby join first, up to that many
-  const want = game.heat || 0;
+  // a hot job on foot: the stars stay, but fewer cars hunt you, they spot you from less far (you can cut through yards and alleys),
+  // and they give up sooner (js jobs Hot Bag and The Long Run)
+  const footJob = !!(game.job && game.job.def.foot && game.job.def.heat && !p.car);
+  const want = footJob ? Math.max(1, (game.heat || 0) - 1) : game.heat || 0;
   let cops = V.list.filter(c => c.ai && c.ai.cop);
   const live = () => cops.filter(c => !c.dead).length;   // a wrecked cruiser gets replaced
   if (game.heat) for (const c of V.list) {
@@ -869,7 +872,7 @@ const managePolice = (dt) => {
   }
   if (game.dispatchT > 0) game.dispatchT -= dt;
   else if (live() < want && Math.random() < dt * (0.9 + game.heat * 0.3)) {
-    const s = roadPoint(75, 125, px, pz);   // close enough to be on you fast, out of sight when they appear
+    const s = footJob ? roadPoint(120, 170, px, pz) : roadPoint(75, 125, px, pz);   // close enough to be on you fast, out of sight when they appear
     const c = V.spawn('police', s.x, s.z, Math.atan2(px - s.x, pz - s.z), { npc: true }); c.ai = { cop: true }; c.siren = true;
   }
   // hiding: inside a building they only spot you up close; keeping still out of sight wears them down faster
@@ -878,7 +881,7 @@ const managePolice = (dt) => {
   for (const c of cops) {
     const d = Math.hypot(c.x - px, c.z - pz); nearest = Math.min(nearest, d);
     if (!game.heat) { c.siren = false; c.ai = A.trafficFromCar(c); continue; }
-    if (hidden ? d < 9 : (d < 22 || (d < 85 && W.clearLine(c.x, c.z, px, pz)))) seen = true;   // close by they hear you round the corner
+    if (hidden ? d < 9 : footJob ? (d < 14 || (d < 50 && W.clearLine(c.x, c.z, px, pz))) : (d < 22 || (d < 85 && W.clearLine(c.x, c.z, px, pz)))) seen = true;   // close by they hear you round the corner
     if (!p.car && d < 12 && V.speed(c) < 4 && !c.dropped) { c.dropped = true; const cop = A.spawnPed(c.x + 2, c.z, { cop: true }); cop.car = c; }
     if (d > 200) V.remove(c);   // a fresh unit takes over nearer you
   }
@@ -891,9 +894,9 @@ const managePolice = (dt) => {
     // out of sight they search a circle round where they last saw you (bigger with more stars): slip out of it and they lose you fast
     game.searchR = 60 + game.heat * 20;
     const ls = game.lastSeen, outside = ls && Math.hypot(px - ls.x, pz - ls.z) > game.searchR;
-    if (seen || game.dispatchT > 0) { game.unseen = 0; game.lastSeen = { x: px, z: pz }; } else game.unseen += dt * (hidden ? 2.5 : still ? 1.6 : 1) * (outside ? 1.7 : 0.8);
+    if (seen || game.dispatchT > 0) { game.unseen = 0; game.lastSeen = { x: px, z: pz }; } else game.unseen += dt * (hidden ? 2.5 : still ? 1.6 : 1) * (outside ? 1.7 : 0.8) * (footJob ? 1.5 : 1);
     $('heat').classList.toggle('blink', game.unseen > 1);
-    const loseAt = 8 + game.heat * 3, lb = $('lose');
+    const loseAt = footJob ? 6 + game.heat * 2 : 8 + game.heat * 3, lb = $('lose');
     lb.style.display = game.unseen > 1 ? 'block' : 'none';
     if (game.unseen > 1) { lb.firstChild.textContent = outside ? 'Out of the search area · stay hidden' : hidden ? 'Hiding · they can\'t see you' : still ? 'Lying low · out of sight' : 'Out of sight · leave the search area'; lb.lastChild.firstChild.style.width = Math.min(100, game.unseen / loseAt * 100) + '%'; }
     if (game.unseen > loseAt) { setHeat(0); toast('You lost them'); if (G.audio.on) G.audio.tone(660, 0.3, 'triangle', 0.1); }
