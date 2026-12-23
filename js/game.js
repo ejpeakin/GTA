@@ -45,13 +45,13 @@ const viewCheck = () => {
       if (cs.filter && cs.filter !== 'none' && !(el === box && /^blur\(/.test(cs.filter))) why.push(name + ' has a filter: ' + cs.filter.slice(0, 60));
     }
     const stack = document.elementsFromPoint(innerWidth / 2, innerHeight / 2), i = stack.indexOf(cvEl);
-    const over = (i < 0 ? stack : stack.slice(0, i)).filter(el => !startEls.has(el) && !ownUI(el) && !el.closest('#punchUI') && el !== document.documentElement && el !== document.body);
+    const over = (i < 0 ? stack : stack.slice(0, i)).filter(el => !startEls.has(el) && !ownUI(el) && !el.closest('#punchUI, #barchat') && el !== document.documentElement && el !== document.body);
     if (over.length) why.push('something added to the page is covering it: ' + over.slice(0, 3).map(descEl).join(', '));
     else if (i < 0) why.push('the 3D view is not on screen at the centre');
   }
   // only speak up when the view is really hidden: extensions often add styles that change nothing
   if (!why.length) return;
-  const extra = [...document.querySelectorAll('body > *')].filter(el => !startEls.has(el) && !['punchUI'].includes(el.id) && el.tagName !== 'SCRIPT' && el.tagName !== 'STYLE');
+  const extra = [...document.querySelectorAll('body > *')].filter(el => !startEls.has(el) && !['punchUI', 'barchat'].includes(el.id) && el.tagName !== 'SCRIPT' && el.tagName !== 'STYLE');
   // where does a hiding rule come from? (inline style, an added <style>, another site's stylesheet, adopted sheets)
   const src = [];
   if (box && box.getAttribute('style')) src.push('inline style on its box: "' + box.getAttribute('style').slice(0, 80) + '"');
@@ -271,7 +271,7 @@ const updatePhone = (dt) => {
     else if (phone.offer.t <= 0 || game.job || game.over > 0) { phone.skip = phone.offer.k; hidePhone(25); }
     return;
   }
-  if (!phoneOn() || game.job || game.race || game.heat > 0 || game.over > 0 || G.crime.job || G.shops.open || G.arcade.open || G.palace.busy || (G.cab && G.cab.st)) return;   // not while a cab is coming or you're in one
+  if (!phoneOn() || game.job || game.race || game.heat > 0 || game.over > 0 || G.crime.job || G.shops.open || G.arcade.open || G.palace.busy || G.bar.seated || (G.cab && G.cab.st)) return;   // not while a cab is coming or you're in one
   phone.wait -= dt;
   if (phone.wait <= 0) showPhone(nextOffer());
 };
@@ -1227,6 +1227,7 @@ const updateCamera = (dt) => {
   const sh = G.shake * 0.5; G.shake = Math.max(0, G.shake - dt * 2);
   camera.position.set(tx + dx * cam.dist + (Math.random() - 0.5) * sh, cam.y + by + (Math.random() - 0.5) * sh, tz + dz * cam.dist + (Math.random() - 0.5) * sh);
   const ahead = 3 + close * (inRoom ? 3 : 7); camera.lookAt(tx - dx * ahead, (car ? 1.2 : 1.4) + by, tz - dz * ahead);
+  if (G.bar.seated) G.bar.camera(camera, dt);   // on a stool: a side view of you and the bartender
   const fov = 62 + Math.min(14, sp * 0.3); if (Math.abs(fov - camera.fov) > 0.1) { camera.fov = G.lerp(camera.fov, fov, k); camera.updateProjectionMatrix(); }
   const sd = G.tod.sunDir || [0.5, 1, 0.35]; sun.position.set(tx + sd[0] * 120, sd[1] * 120, tz + sd[2] * 120); sun.target.position.set(tx, 0, tz);
   G.tod.follow(camera);
@@ -1358,10 +1359,10 @@ const step = (dt) => {
   if (G.hit('KeyH') && p.car) { G.audio.sfx('horn'); A.scare(p.car.x, p.car.z, 14); for (const c of V.list) if (c.ai && !c.ai.cop && G.d2(c.x, c.z, p.car.x, p.car.z) < 400) c.ai.panic = 1.5; }
   if (game.over > 0) { game.over -= dt; if (game.over <= 0) respawn(); }
   else if (p.health <= 0) game.hurt(0);   // at 0 health you're wasted, whatever got you there
-  else if (!G.palace.busy) {
+  else if (!G.palace.busy && !G.bar.seated) {
     // jobs, shops and robberies: hold E while the ring fills. Cars: a quick tap
     const mc = G.palace.near() || G.bar.near(), pl = mc ? null : G.shops.near(), eDown = G.down('KeyE', 'KeyF');
-    const act = mc ? () => (mc.k === 'pool' ? G.bar.use() : G.palace.use(mc)) : (pl && !G.crime.job) ? () => G.shops.openPlace(pl) : null;
+    const act = mc ? () => (mc.k === 'pool' ? G.bar.use() : G.palace.use(mc)) : (pl && !G.crime.job) ? () => (G.bar.canSit(pl) ? G.bar.sit(pl) : G.shops.openPlace(pl)) : null;   // at the Velvet Lounge's counter: take a stool (js/bar.js)
     const carTap = () => {
       if (G.flight.on) { G.flight.tapE(); return; }
       if (!p.car) { if (G.cab && G.cab.board()) return; if (p.down <= 0 && !G.flight.board()) enterCar(); return; }   // a waiting Sunny Cab (js/cab.js) before anything else
@@ -1408,6 +1409,7 @@ const step = (dt) => {
   } else {
     G.audio.engine(0, 0, false);
     if (G.palace.busy) { if (p.m.anim) A.heroAnim(p, 0, dt); /* at the punch machine: Power Punch moves the player */ }
+    else if (G.bar.seated) G.bar.pose(p, dt);   // on a bar stool, talking to Sal
     else { if (game.over <= 0) A.updatePlayerFoot(p, dt); if (G.combat) G.combat.step(dt); G.weapon.update(dt); }
     const ctl = G.ctrl(), running = ctl.sprint && (ctl.f || ctl.s) && !game.tired;
     game.stamina = G.clamp(game.stamina + (running ? (p.swim ? -10 : -22) : 15 * G.body.staminaMul()) * dt, 0, 100);   // a fast crawl lasts longer than a sprint
@@ -1516,10 +1518,11 @@ const step = (dt) => {
   }
   const ch = G.crime.update(dt); if (ch) hint = ch;
   const mc = G.palace.near() || G.bar.near(); if (!hint && mc && game.over <= 0) hint = `${HOLDK} Hold to play ${mc.name} · $5${game.arcade && game.arcade[mc.k] ? ' · Best ' + game.arcade[mc.k].toLocaleString() : ''}`;
-  const np = mc ? null : G.shops.near(); if (!hint && np && game.over <= 0 && !G.crime.job) hint = np.only ? `${np.name} · top speed ${Math.round(V.TYPES[np.only].top * 2.237)} mph · ${HOLDK} Hold to buy` : `${HOLDK} Hold to ${G.shops.label(np)}: ${np.name}`;
+  const np = mc ? null : G.shops.near(); if (!hint && np && game.over <= 0 && !G.crime.job) hint = np.only ? `${np.name} · top speed ${Math.round(V.TYPES[np.only].top * 2.237)} mph · ${HOLDK} Hold to buy` : `${HOLDK} Hold to ${G.bar.canSit(np) ? 'take a seat at the bar' : G.shops.label(np)}: ${np.name}`;
   if (!hint) hint = G.flight.hint();
   if (!hint && !p.car && !game.job && !G.flight.on) { let near = false; for (const c of V.list) if (!c.dead && G.d2(c.x, c.z, p.x, p.z) < 30) near = true; if (near) hint = '<kbd>E</kbd> get in'; }
   if (G.padText) hint = G.padText(hint);
+  if (G.bar.seated) hint = '';   // talking to Sal: the chat box says it all
   if (hint !== $('hint').innerHTML) $('hint').innerHTML = hint;
   $('hint').style.display = hint ? 'block' : 'none';
   $('hint').style.setProperty('--p', Math.min(1, holdT / HOLD).toFixed(3));
@@ -1571,6 +1574,7 @@ const frame = (now) => {
   else if (G.story && G.story.cine && !game.paused) { if (G.hit('Space', 'Enter', 'Escape')) G.story.skip(); else if (G.hit('KeyP')) togglePause(); G.keys = {}; G.pressed = {}; }
   else if (G.story && G.story.talking && !game.paused) { if (G.hit('Space', 'Enter', 'KeyE', 'KeyF')) G.story.next(); else if (G.hit('KeyP', 'Escape')) togglePause(); G.keys = {}; G.pressed = {}; }
   else if (G.feed && G.feed.isOpen()) { if (G.hit('Escape', 'KeyB', 'KeyP')) G.feed.close(); G.keys = {}; }
+  else if (G.bar.seated && game.started && !game.paused && !game.modal) { if (G.hit('KeyP')) togglePause(); else G.bar.keys(); G.keys = {}; }
   else if (game.modal) { G.keys = {}; }
   else if (G.hit('KeyP', 'Escape') && game.started) togglePause();
   else if (G.hit('KeyB') && game.started && !game.paused && game.over <= 0 && G.feed) G.feed.open(true);   // BayBuzz (js/feed.js)

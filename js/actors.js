@@ -287,6 +287,30 @@ A.ride = (p, c, dt) => {
   for (const n of posed) out[n] = bones[n].quaternion.clone();
 };
 
+// ---------- sat on a bar stool (js/bar.js): knees bent, feet hanging, leaning on the counter with both hands on it ----------
+const SIT = [['thigh_l', 'x', -1.45], ['thigh_r', 'x', -1.45], ['calf_l', 'x', 1.5], ['calf_r', 'x', 1.5], ['spine_02', 'x', 0.12]];
+// s: { x, y (top of the seat), z, h (facing), hands: two points on the counter }
+A.sit = (p, s, dt) => {
+  const m = p.m, an = m.anim;
+  m.root.position.set(s.x, s.y - 0.78, s.z); m.root.rotation.set(0, s.h, 0);
+  if (!an) return;
+  an.play('idle', 1, 0.2); an.mixer.update(dt);
+  const bones = m.rideBones || (m.rideBones = Object.fromEntries(m.torso.skeleton.bones.map(b => [b.name, b]))), base = m.sitBase || (m.sitBase = {}), out = m.sitOut || (m.sitOut = {});
+  const posed = m.sitPosed || (m.sitPosed = [...new Set([...SIT.map(r => r[0]), ...ARMS.flat()])].filter(n => bones[n]));
+  for (const n of posed) { const bn = bones[n]; if (out[n] && bn.quaternion.equals(out[n])) bn.quaternion.copy(base[n]); base[n] = bn.quaternion.clone(); }
+  for (const [n, ax, a] of SIT) { const bn = bones[n]; if (bn) bn.rotateOnAxis(AX[ax], a); }
+  m.root.updateMatrixWorld(true);
+  let taken = null;   // each hand to the counter spot on its own side
+  if (s.hands) for (const [u, l, hd] of ARMS) {
+    const U = bones[u], L = bones[l], H = bones[hd]; if (!U || !L || !H) continue;
+    H.getWorldPosition(_v1); const [a, b] = s.hands;
+    const ta = taken ? (taken === a ? b : a) : (_v1.distanceToSquared(_v2.set(a.x, a.y, a.z)) < _v1.distanceToSquared(_v3.set(b.x, b.y, b.z)) ? a : b); taken = ta;
+    const tg = new THREE.Vector3(ta.x, ta.y, ta.z), side = Math.sign(ta.x - s.x) || 1;
+    reach(U, L, H, tg, new THREE.Vector3(s.x + side * 0.7, s.y + 0.15, s.z + 0.2));   // elbows out and down
+  }
+  for (const n of posed) out[n] = bones[n].quaternion.clone();
+};
+
 // bend bones on top of whatever the animation left them at (crouching in cover); bones the clip doesn't move are put
 // back first, so the bend doesn't pile up frame after frame
 A.pose = (m, list) => {

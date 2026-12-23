@@ -134,6 +134,10 @@ BR.build = (scene, hemiLight) => {
     // keep out of the back bar and the counter (the bartender stands between them)
     solid(cx - 2.1, z0, cx + 2.1, bz + 0.85, 2.5);
     solid(cx - 1.9, cz, cx + 1.9, cz + 1.2, 1.3);
+    // the five stools (from the model): where you sit, and where your hands go on the counter
+    BR.stools = [-1.83, -0.91, 0.01, 0.93, 1.85].map(sx => ({ x: cx + sx, y: 0.28 + 0.82, z: bz + 3.11, h: Math.PI,
+      hands: [{ x: cx + sx - 0.2, y: 0.28 + 1.226, z: bz + 2.5 }, { x: cx + sx + 0.2, y: 0.28 + 1.226, z: bz + 2.5 }] }));
+    BR.home = { x: cx - 0.3, z: bz + 1.12 };
     if (G.act && G.act.hero) {
       const m = G.act.hero({ npc: true, shirt: '#f4f1e8', pants: '#1b1b1b', body: '#e2ddd2' }); m.root.position.set(cx - 0.3, 0.27, bz + 1.12); m.root.rotation.y = 0; room.add(m.root);
       m.root.traverse(o => { if (o.isMesh) o.castShadow = false; }); BR.staff.push(m);
@@ -201,9 +205,194 @@ BR.XP_EVERY = 5; BR.XP = 2;
 let xpT = 0;
 BR.update = (dt) => {
   const p = G.player, g = G.game, inside = !p.car && BR.inside(p.x, p.z) && g.over <= 0;
-  if (BR.group && BR.group.visible) for (const m of BR.staff || []) if (G.act && G.act.animate) G.act.animate(m, 0, dt);
+  if (BR.seated && (!inside || g.over > 0 || p.health <= 0)) BR.stand(true);
+  // the bartender: steps along behind the counter to whoever's sitting, then back to the taps
+  const tm = BR.staff && BR.staff[0];
+  if (tm && BR.home) {
+    const tx = BR.seated ? BR.seated.s.x : BR.home.x, dx = tx - tm.root.position.x, mv = Math.sign(dx) * Math.min(Math.abs(dx), 1.3 * dt);
+    tm.root.position.x += mv; tm.root.rotation.y = Math.abs(dx) > 0.05 ? (dx > 0 ? Math.PI / 2 : -Math.PI / 2) : 0;
+    if (BR.group && BR.group.visible && G.act && G.act.animate) G.act.animate(tm, Math.abs(dx) > 0.05 ? 1.3 : 0, dt);
+  }
+  if (BR.group && BR.group.visible) for (const m of (BR.staff || []).slice(1)) if (G.act && G.act.animate) G.act.animate(m, 0, dt);
+  if (BR.seated) chatTick(dt);
   if (!inside) { xpT = 0; return; }
   xpT += dt;
   if (xpT >= BR.XP_EVERY) { xpT -= BR.XP_EVERY; g.addXp(BR.XP, 'at the bar'); }
+};
+
+// ---------- a seat at the bar: sit on a stool and talk to Sal, the bartender ----------
+// Hold E at the bar to sit. Order from the menu, ask for gossip (real tips about the city), small talk, a joke,
+// or type anything and Sal answers. Esc or "See you, Sal" to get up. A few XP for the first chats each visit.
+BR.seated = null;
+BR.visits = 0;
+let ui = null, typeT = 0, typeFull = '', typeEl = null, menuOpen = false;
+const pickNew = (list, k) => { const s = BR.seated; let i; do i = Math.floor(Math.random() * list.length); while (list.length > 1 && s && s.last[k] === i); if (s) s.last[k] = i; return list[i]; };
+const CSS = `
+#barchat{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(580px,calc(100vw - 28px));display:none;z-index:54;background:#1c0f14f2;color:#f7ece0;border-radius:12px;border-left:5px solid #ffcf6b;box-shadow:0 10px 40px #000a;padding:11px 14px 12px;font-family:Barlow,sans-serif}
+#barchat.on{display:block}
+#barchat .who{font:800 13px Barlow,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#ffcf6b;margin-bottom:4px;display:flex;align-items:center;gap:8px}
+#barchat .who i{width:9px;height:9px;border-radius:50%;background:#ff5d8f;box-shadow:0 0 8px #ff5d8f}
+#barchat .me{display:none;margin:0 0 6px;color:#9fe7b0;font-size:14px;font-style:italic}
+#barchat .say{margin:0 0 8px;font-size:clamp(15px,1.9vw,18px);line-height:1.35;min-height:2.7em}
+#barchat .opts{display:flex;flex-wrap:wrap;gap:5px}
+#barchat button{display:flex;gap:7px;align-items:center;text-align:left;padding:6px 9px;border:1px solid #ffcf6b44;border-radius:8px;background:#2d1820;color:#f7ece0;font:600 13px Barlow,sans-serif;cursor:pointer;box-shadow:none}
+#barchat button:hover{background:#3d2029;border-color:#ffcf6b99}
+#barchat kbd{background:#ffcf6b;color:#2a1600;border-radius:4px;padding:0 7px;font:800 13px Barlow,sans-serif}
+#barchat form{display:flex;gap:6px;margin-top:8px}
+#barchat input{flex:1;min-width:0;background:#120a0d;border:1px solid #ffcf6b66;border-radius:8px;color:#fff;font:15px Barlow,sans-serif;padding:9px 11px;outline:none}
+#barchat input:focus{border-color:#ffcf6b}
+#barchat form button{flex:none;justify-content:center;background:#ffcf6b;color:#2a1600;font-weight:800}
+`;
+const OPTS = [['Order something', () => order()], ['What\u2019s the word on the street?', () => topic('word')], ['How\u2019s your night going?', () => topic('night')], ['Tell me a joke', () => topic('joke')], ['See you, Sal', () => BR.stand()]];
+const build = () => {
+  const st = document.createElement('style'); st.textContent = CSS; st.dataset.game = '1'; document.head.appendChild(st);
+  ui = document.createElement('div'); ui.id = 'barchat';
+  ui.innerHTML = '<div class="who"><i></i><span>Sal \u00b7 bartender</span></div><p class="me"></p><p class="say"></p><div class="opts"></div><form><input maxlength="140" autocomplete="off" placeholder="Say something to Sal and press Enter"><button type="submit">Say it</button></form>';
+  document.body.appendChild(ui);
+  const box = ui.querySelector('.opts');
+  OPTS.forEach(([label, fn], i) => { const b = document.createElement('button'); b.innerHTML = '<kbd>' + (i + 1) + '</kbd><span></span>'; b.lastChild.textContent = label; b.onclick = fn; box.appendChild(b); });
+  const inp = ui.querySelector('input');
+  for (const ev of ['keydown', 'keyup']) inp.addEventListener(ev, e => { e.stopPropagation(); if (ev === 'keydown' && e.key === 'Escape') inp.blur(); });
+  ui.querySelector('form').addEventListener('submit', e => { e.preventDefault(); const v = inp.value.trim().slice(0, 140); inp.value = ''; inp.blur(); if (v) typed(v); });   // let go of the keys: 1-5 pick options again
+};
+// Sal talks: the line types out, with a soft blip now and then
+const say = (line, me) => {
+  const m = ui.querySelector('.me'); m.textContent = me ? 'You: \u201c' + me + '\u201d' : ''; m.style.display = me ? 'block' : 'none';
+  typeEl = ui.querySelector('.say'); typeFull = line; typeT = 0; typeEl.textContent = '';
+};
+const xp = () => { const s = BR.seated; if (s && s.xp < 10) { s.xp += 2; G.game.addXp(2, 'chatting with Sal'); } };
+const chatTick = (dt) => {
+  const s = BR.seated; s.t += dt;
+  if (menuOpen && !G.shops.open) { menuOpen = false; ui.classList.add('on'); say(pickNew(['Enjoy.', 'There you go. Anything else?', 'On the house? Nice try. That one\u2019s on you.', 'Careful, that one\u2019s strong.'], 'served')); }
+  if (typeEl && typeEl.textContent.length < typeFull.length) {
+    typeT += dt * 70; const n = Math.min(typeFull.length, Math.floor(typeT)); if (n > typeEl.textContent.length && n % 6 === 0 && G.audio.on) G.audio.tone(330 + Math.random() * 60, 0.03, 'triangle', 0.02);
+    typeEl.textContent = typeFull.slice(0, n);
+  }
+};
+
+// ---------- what Sal says ----------
+const greet = () => {
+  const h = G.tod.hour, g = G.game, first = BR.visits === 1;
+  let l = first ? 'First time at the Velvet Lounge? I\u2019m Sal. I pour the drinks and I hear everything. ' : G.pick(['Back again! ', 'Hey, look who it is. ', 'My favourite customer. Don\u2019t tell the others. ']);
+  l += h < 5 ? 'Night owl, huh? Last call is whenever I say it is.' : h < 12 ? 'Bit early for the hard stuff, but I make a mean coffee.' : h < 18 ? 'Quiet afternoon. Grab a stool, stay a while.' : 'Busy night. What can I get you?';
+  if (g.heat > 0) l += ' ...Are those sirens for you? Sit tight. The cops never check in here.';
+  else if (G.body && G.body.booze >= 4) l += ' You look like you\u2019ve had a few. Water\u2019s on the house.';
+  return l;
+};
+const WORD = () => {
+  const g = G.game, list = [
+    'Banks pay more at night, but the vault takes longer to crack. Don\u2019t ask me how I know.',
+    'Cops can\u2019t see you indoors. Half my regulars come in here just to cool off, if you know what I mean.',
+    'Dex over at the garage is planning something big. Board full of photos and red string. Classic Dex.',
+    'Rosa runs street races. She bets on people. Lately she\u2019s been betting on you.',
+    'Somebody stopped a mugger on the boulevard last week. Got a reward for it, too. Heroes drink free. Well, half price.',
+    'Sharks out past the surf again. Marisol keeps losing crates out there.',
+    'Pixel Palace has a punching machine. Score 2,400 and they pay you thirty bucks. My knuckles are still sore.',
+    'Keep your phone on. People in this town are always texting about work.',
+  ];
+  if (G.crime && G.crime.truck) list.push('Word is an armored truck is making its rounds right now. Five grand in the back. I didn\u2019t tell you that.');
+  else list.push('Armored trucks roll by day. Ram one enough and it pops like a pi\u00f1ata. Five grand, so I hear.');
+  if (g.money > 20000) list.push('You\u2019ve been throwing a lot of money around lately. People notice. Just saying.');
+  if (g.priors) list.push('Heard you had a little chat with Judge Vance. She\u2019s tough. Keep your nose clean, kid.');
+  if (G.weather && G.weather.rain > 0.3) list.push('Roads get slick in the rain. Had three fender benders out front last week.');
+  return list;
+};
+const NIGHT = [
+  'Slow one. A guy came in earlier, ordered a glass of milk and tipped me twenty bucks. I don\u2019t ask questions.',
+  'My cat knocked a whole bottle of rum off the counter this morning. She\u2019s banned from the bar now. She doesn\u2019t care.',
+  'Eleven years I\u2019ve been pouring drinks here. Saw a guy ride a motorcycle right through that door once.',
+  'The jukebox plays three songs, and the regulars fight over all three of them.',
+  'I\u2019m learning to surf. Day four. The ocean is winning.',
+  'Somebody left a wallet here yesterday. A library card and a photo of a fish. I\u2019m keeping it safe for them.',
+  'Not bad. Somebody sank the eight ball on the break over there. Whole bar went nuts.',
+];
+const JOKES = [
+  'Why don\u2019t skeletons fight each other? They don\u2019t have the guts.',
+  'What do you call a fake noodle? An impasta.',
+  'Why did the scarecrow win an award? He was outstanding in his field.',
+  'I used to be a banker, but I lost interest.',
+  'Why can\u2019t you trust atoms? They make up everything.',
+  'What do you call a cop who\u2019s always in bed? Undercover.',
+  'Parallel lines have so much in common. Shame they\u2019ll never meet.',
+  'A sandwich walks into a bar. I say, sorry, we don\u2019t serve food here.',
+];
+const topic = (k, me) => {
+  if (!BR.seated) return;
+  const line = k === 'word' ? pickNew(WORD(), 'word') : k === 'night' ? pickNew(NIGHT, 'night') : pickNew(JOKES, 'joke');
+  say(line, me); xp();
+};
+const order = () => {
+  const s = BR.seated; if (!s || !s.pl) return;
+  menuOpen = true; ui.classList.remove('on'); G.shops.openPlace(s.pl);
+};
+// typed: Sal picks up on what you say
+const has = (t, ...w) => w.some(x => t.includes(x));
+const typed = (raw) => {
+  const t = ' ' + raw.toLowerCase().replace(/[^a-z0-9' ?]/g, ' ').replace(/\s+/g, ' ') + ' ', g = G.game;
+  let l;
+  if (has(t, ' bye', 'see ya', 'see you', 'later', 'goodbye', ' cya', 'gotta go', 'leaving')) { say('Take care out there.', raw); setTimeout(() => BR.stand(), 1400); return; }
+  if (has(t, 'stupid', 'idiot', 'shut up', 'dumb', 'loser', 'hate you', 'trash', 'ugly')) l = 'Hey. Be nice, or I\u2019m switching the jukebox to polka.';
+  else if (has(t, 'joke', 'funny', 'make me laugh')) return topic('joke', raw);
+  else if (has(t, 'rumor', 'rumour', 'gossip', 'news', ' word', 'tip', 'heard anything', 'whats new', "what's new")) return topic('word', raw);
+  else if (has(t, 'your night', 'your day', 'about you', 'yourself', 'your life', 'story')) return topic('night', raw);
+  else if (has(t, 'your name', 'who are you', 'whats your name', "what's your name")) l = 'Sal. Short for Salvatore. Nobody calls me that except my mom.';
+  else if (has(t, 'how are you', 'how r u', 'hows it going', "how's it going", 'how you doing', 'wyd', 'whats up', "what's up", ' sup ')) l = G.pick(['Can\u2019t complain. Well, I can, but nobody listens. You?', 'Living the dream. Wiping the same glass for ten minutes. You?']);
+  else if (has(t, ' hi ', ' hello', ' hey', ' yo ', 'howdy', 'good evening', 'good morning')) l = G.pick(['Hey yourself. What\u2019s on your mind?', 'Hey! Pull up a stool. Oh, you already did.']);
+  else if (has(t, 'sad', 'bad day', 'rough', 'tired', 'lonely', 'stressed', 'upset', 'not good', 'not great', 'terrible')) l = 'Rough one, huh? Sit as long as you like. Talking helps. So does a hot coffee, and a good night\u2019s sleep.';
+  else if (has(t, 'good', 'great', 'fine', 'not bad', 'awesome', 'chillin', 'chilling')) l = 'Good to hear. Most people in here are running from something.';
+  else if (has(t, 'broke', 'money', 'cash', 'poor', 'rich')) l = g.money < 200 ? 'Broke? Check your phone. People are always texting about jobs in this town.' : 'Money comes, money goes. Mostly it goes to me, one drink at a time.';
+  else if (has(t, 'job', 'work', 'mission', 'gig')) l = 'Jobs come in by text. Deliveries, races, the odd... less legal thing. Pick the ones that suit you.';
+  else if (has(t, 'cop', 'police', 'wanted', 'chase', 'arrest', 'busted')) l = g.heat > 0 ? 'Relax. They never come in here. Sit, breathe, and let them drive around in circles.' : 'Cops? Haven\u2019t seen any tonight. Let\u2019s keep it that way.';
+  else if (has(t, 'rain', 'weather', 'storm', 'sunny', 'hot out', 'cold')) l = G.weather && G.weather.kind === 'storm' ? 'Listen to that thunder. Nobody\u2019s going to the beach tonight.' : G.weather && G.weather.rain > 0.3 ? 'Coming down out there. Good night to stay in.' : 'Beautiful out. That\u2019s Palmera Bay for you. Sunsets so nice the city posts them online.';
+  else if (has(t, 'hungry', 'food', ' eat', 'snack', 'wings', 'nachos')) l = 'Kitchen\u2019s open. Pick \u201cOrder something\u201d and I\u2019ll get you sorted.';
+  else if (has(t, 'recommend', 'what should i', 'best drink', 'favorite drink', 'favourite drink', 'what do you have', 'menu')) l = 'House margarita. Or a coffee if you\u2019re driving. Please be the coffee one if you\u2019re driving.';
+  else if (has(t, 'drunk', 'wasted', 'dizzy', 'too many')) l = 'Then that was your last one. Water\u2019s on the house.';
+  else if (has(t, 'pool', 'arcade', 'game', 'play')) l = 'Pool tables are five bucks a rack. Pixel Palace down the street has the arcade and that punching machine.';
+  else if (has(t, 'love', 'girlfriend', 'boyfriend', 'crush', 'date', 'single', 'married')) l = 'Ah, romance. Best advice I\u2019ve got: be honest, be kind, and show up on time.';
+  else if (has(t, 'secret')) l = 'Best secret in Palmera Bay? The tacos at the beach cart. Don\u2019t tell anyone.';
+  else if (has(t, 'thank', ' ty ', 'appreciate')) l = 'Anytime.';
+  else if (has(t, 'sorry')) l = 'Nothing to be sorry about. You haven\u2019t broken a glass yet.';
+  else if (t.includes('?')) l = G.pick(['Good question. Ask me again when it\u2019s quieter.', 'Beats me. I just pour the drinks.', 'Hmm. I\u2019d say yes. Maybe. Ask me after closing.']);
+  else l = G.pick(['Ha. You\u2019re alright, you know that?', 'Huh. Tell me more.', 'I hear that a lot in here.', 'Can\u2019t say I\u2019ve thought about it like that.', 'Fair enough. Another round?']);
+  say(l, raw); xp();
+};
+
+// ---------- sitting down and getting up ----------
+BR.canSit = (pl) => pl && pl.type === 'bar' && BR.stools && BR.inside(G.player.x, G.player.z);
+BR.sit = (pl) => {
+  const p = G.player; if (!BR.stools || p.car) return;
+  if (!ui) build();
+  const s = BR.stools.slice().sort((a, b) => G.d2(a.x, a.z, p.x, p.z) - G.d2(b.x, b.z, p.x, p.z))[0];
+  BR.visits++;
+  BR.seated = { s, pl, t: 0, xp: 0, last: {} };
+  p.x = s.x; p.z = s.z; p.h = s.h; p.vx = p.vz = 0;
+  G.keys = {}; G.pressed = {};
+  try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
+  ui.classList.add('on'); say(greet());
+  G.audio.sfx('door');
+};
+BR.stand = (quiet) => {
+  const p = G.player, st = BR.seated; if (!st) return;
+  BR.seated = null; menuOpen = false;
+  if (ui) ui.classList.remove('on');
+  p.x = st.s.x; p.z = st.s.z + 0.75; p.h = 0;   // step down off the stool, back into the room
+  if (G.shops.open && !quiet) G.shops.close();
+  G.keys = {}; G.pressed = {};
+};
+// each frame while seated (js/game.js): hold the pose, keys pick an option
+// the camera while seated: off to the room side of your stool, looking along the counter at you and the bartender
+let camP = null;
+BR.camera = (camera, dt) => {
+  const st = BR.seated; if (!st || !BR.home) return;
+  const s = st.s, side = s.x > BR.home.x + 0.3 ? -1 : 1, want = new THREE.Vector3(s.x + side * 2.6, 2.0, s.z + 2.0);
+  if (!camP || st.t < 0.05) camP = camera.position.clone();
+  camP.lerp(want, Math.min(1, dt * 3)); camera.position.copy(camP);
+  camera.lookAt(s.x - side * 0.15, 1.5, s.z - 0.95);
+};
+BR.pose = (p, dt) => { const st = BR.seated; if (st && G.act.sit) G.act.sit(p, st.s, dt); };
+BR.keys = () => {
+  if (G.hit('Escape')) { BR.stand(); return; }
+  const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].findIndex(k => G.hit(k));
+  if (i >= 0) OPTS[i][1]();
 };
 })();
